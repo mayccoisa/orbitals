@@ -13,7 +13,7 @@ const desktopSrc = R('desktop/desktop-settings.js') + R('desktop/desktop-setting
 
 const ALIAS = {
   'local.tagDrive': 'local.tagDriveAsFeature', steamPath: 'steam.path', raTest: 'ra.test', raSave: 'ra.save', raEmu: 'ra.emulators',
-  steamTest: 'steam.test', steamSave: 'steam.save', achImport: 'ach.import', recompOpen: 'recomp.open', recompPick: 'recomp.launcher',
+  steamTest: 'steam.test', steamSave: 'steam.save', achImport: 'ach.import', steamLogin: 'steam.login', recompOpen: 'recomp.open', recompPick: 'recomp.launcher',
   recompAdd: 'recomp.dirs', capDest: 'captures.destinationFolder', openMemcard: 'memcard.open', openMusic: 'music.open'
 };
 // Chaves de configuração que a régua cobre (o resto das linhas dos dois modos é navegação e fica fora).

@@ -59,7 +59,6 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Verificar agora": "Check now",
   "Abrir fila na Steam": "Open queue on Steam",
   "Veja todos os jogos da sua conta Steam": "See every game on your Steam account",
-  "Configure uma Steam Web API Key opcional para listar aqui os jogos que não estão instalados e disparar a instalação direto do Orbitals.": "Set an optional Steam Web API Key to list uninstalled games here and start the install straight from Orbitals.",
   "Configurar API Key": "Set API Key",
   "Status da Steam local": "Local Steam status",
   "Conta detectada": "Detected account",

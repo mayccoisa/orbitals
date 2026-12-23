@@ -198,10 +198,12 @@ function createProfiles({ dataDir, log = () => {}, now = Date.now, initial = () 
 
   // the active account, synchronous, from memory ('' until load() finished)
   const activeId = () => (state ? state.active : '');
+  // the first account: what the PC already had before profiles is its (D4)
+  const firstId = () => (state ? state.accounts[0].id : '');
   const scanEvery = () => { const a = state && state.accounts.find(x => x.id === state.active); return (a && a.scanEvery) || DEFAULT_EVERY; };
   const autoLoginId = () => (state && state.autoLogin ? state.autoLogin : '');
 
-  return { load, list, active, activeId, scanEvery, autoLoginId, add, update, switchTo, setAutoLogin, whoAt, flush: () => writing, file };
+  return { load, list, active, activeId, firstId, scanEvery, autoLoginId, add, update, switchTo, setAutoLogin, whoAt, flush: () => writing, file };
 }
 
 module.exports = { createProfiles, normalize, cleanName, cleanStyle, VALID_STYLES, MAX_ACCOUNTS };

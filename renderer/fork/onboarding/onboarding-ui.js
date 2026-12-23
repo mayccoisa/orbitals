@@ -518,7 +518,7 @@ window.FORK_ONBOARDING = (() => {
     if (!doTest) { accMsg.steam = t('Conta da Steam salva.'); await show('accounts'); return; }
     accMsg.steam = t('Testando…');
     await show('accounts');
-    const r = f.steamDownloadsRefreshOwned ? await f.steamDownloadsRefreshOwned({ force: true }).catch(e => ({ error: e && e.message })) : null;
+    const r = f.steamDownloadsRefreshOwned ? await f.steamDownloadsRefreshOwned({ force: true, chave: true }).catch(e => ({ error: e && e.message })) : null;
     accMsg.steam = r && r.error ? t('Não conectou: {erro}', { erro: r.error }) : t('Steam conectada.');
     await show('accounts');
   }

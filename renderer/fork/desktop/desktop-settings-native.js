@@ -33,7 +33,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     const f = api();
     const safe = p => Promise.resolve(p).catch(() => null);
     if (!f) { snap = { loaded: true }; return; }
-    const [ach, guide, prof, recomp, caps, raEmu, info, emuVal, ally, scan] = await Promise.all([
+    const [ach, guide, prof, recomp, caps, raEmu, info, emuVal, ally, scan, , steamLg] = await Promise.all([
       f.achievementsList ? safe(f.achievementsList({ page: 0 })) : null,
       f.guideGetConfig ? safe(f.guideGetConfig()) : null,
       f.profilesList ? safe(f.profilesList()) : null,
@@ -44,10 +44,12 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
       f.emuValidate ? safe(f.emuValidate()) : null,
       f.allyGetState ? safe(f.allyGetState()) : null,
       f.libraryScanState ? safe(f.libraryScanState()) : null,
-      window.FORK_HUB && window.FORK_HUB.loadLibraryScan ? safe(window.FORK_HUB.loadLibraryScan()) : null
+      window.FORK_HUB && window.FORK_HUB.loadLibraryScan ? safe(window.FORK_HUB.loadLibraryScan()) : null,
+      f.steamLoginState ? safe(f.steamLoginState()) : null,
+      window.FORK_HUB && window.FORK_HUB.loadSteamLogin ? safe(window.FORK_HUB.loadSteamLogin()) : null
     ]);
     const consoles = new Map(((info && Array.isArray(info.consoles)) ? info.consoles : []).filter(c => c && c.id).map(c => [c.id, c]));
-    snap = { loaded: true, achSettings: (ach && ach.settings) || {}, guide: guide || {}, profiles: prof, recomp, caps: caps || {}, raEmu: Array.isArray(raEmu) ? raEmu : null, consoles, emuVal: emuVal || {}, ally, scan };
+    snap = { loaded: true, achSettings: (ach && ach.settings) || {}, guide: guide || {}, profiles: prof, recomp, caps: caps || {}, raEmu: Array.isArray(raEmu) ? raEmu : null, consoles, emuVal: emuVal || {}, ally, scan, steamLg };
   }
 
   function saveCfg() {
@@ -185,6 +187,12 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
       + `<div class="fkds-dashed-row">${btn('raEmu', busy.raEmu ? t('Verificando…') : t('Verificar de novo'))}</div>`;
   }
 
+  // Conta da Steam do perfil ativo (login por QR): texto e botão vêm da própria janela, iguais nos dois modos
+  function steamLinha() {
+    const l = window.FORK_STEAM_QR ? window.FORK_STEAM_QR.linha(snap.steamLg) : { sub: '', btn: t('Entrar') };
+    return row(t('Entrar com o celular'), esc(l.sub), btn('steamLogin', esc(l.btn)));
+  }
+
   function renderAchievements(env) {
     const cfg = getCfg();
     const ra = cfg.ra || {};
@@ -199,7 +207,8 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
       + row(t('Chave da Web API'), t('Em retroachievements.org, Configurações, Chaves. Fica criptografada.'), `<input class="fkds-input" type="password" data-dn-in="ra.key" value="" placeholder="${keyPh(ra.key)}" aria-label="${t('Chave da Web API do RetroAchievements')}">`)
       + `<div class="fkds-dashed-row">${btn('raSave', t('Salvar conta'))}${btn('raTest', busy.raTest ? t('Testando…') : t('Testar conexão'))}</div>`))
       + sec('Steam', t('Conquistas e lista de jogos da sua conta Steam.'), card(
-        row('SteamID64', sd.accountName ? esc(t('Conta {conta}', { conta: sd.accountName })) : t('Preenchido sozinho quando a Steam é encontrada'), `<input class="fkds-input" data-dn-in="steam.id" value="${esc(sd.steamId || '')}" placeholder="76561198000000000" aria-label="SteamID64">`)
+        steamLinha()
+        + row('SteamID64', sd.accountName ? esc(t('Conta {conta}', { conta: sd.accountName })) : t('Preenchido sozinho quando a Steam é encontrada'), `<input class="fkds-input" data-dn-in="steam.id" value="${esc(sd.steamId || '')}" placeholder="76561198000000000" aria-label="SteamID64">`)
         + row(t('Chave da Web API'), sd.hasApiKey ? t('Salva e criptografada') : t('Opcional, lista também os jogos não instalados'), `<input class="fkds-input" type="password" data-dn-in="steam.key" value="" placeholder="${keyPh(sd.hasApiKey)}" aria-label="${t('Chave da Web API da Steam')}">`)
         + `<div class="fkds-dashed-row">${btn('steamSave', t('Salvar conta'))}${btn('steamTest', busy.steamTest ? t('Testando…') : t('Testar conexão'))}${btn('achImport', busy.achImport ? t('Importando…') : t('Importar histórico'))}</div>`))
       + sec(t('Login nos emuladores'), t('O aviso dentro do jogo depende do login no próprio emulador.'), card(raEmuRows()))
@@ -411,12 +420,24 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
           return t('Conta da Steam salva.');
         }
         if (!f.steamDownloadsRefreshOwned) return '';
-        const r = await step('steamTest', () => f.steamDownloadsRefreshOwned({ force: true }).catch(e => ({ error: e && e.message })));
+        const r = await step('steamTest', () => f.steamDownloadsRefreshOwned({ force: true, chave: true }).catch(e => ({ error: e && e.message })));
         if (window.FORK_BG_ACTIVITY && window.FORK_BG_ACTIVITY.toast) {
           if (r && r.error) window.FORK_BG_ACTIVITY.toast(t('Falha ao sincronizar Steam'), String(r.error), { kind: 'err', dedupeKey: 'steam:sync:err' });
           else window.FORK_BG_ACTIVITY.toast(t('Conta Steam sincronizada'), t('Conexão com a Steam confirmada.'), { dedupeKey: 'steam:sync:ok' });
         }
         return r && r.error ? t('Não conectou: {erro}', { erro: r.error }) : t('Steam conectada.');
+      }
+      case 'steamLogin': {
+        if (!window.FORK_HUB || !window.FORK_HUB.openSteamLogin) return '';
+        await window.FORK_HUB.openSteamLogin({
+          onDone: async () => {
+            const [st, dl] = await Promise.all([f.steamLoginState().catch(() => null), f.steamDownloadsState({ force: true }).catch(() => null)]);
+            snap.steamLg = st;
+            if (dl) env.set('steamDl', dl);
+            rerender();
+          }
+        });
+        return null;
       }
       case 'achImport': {
         if (!f.achievementsImport) return '';

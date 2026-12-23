@@ -6,11 +6,13 @@
 
 const fs = require('fs');
 const fsp = require('fs/promises');
+const crypto = require('crypto');
 const os = require('os');
 const path = require('path');
 const vdf = require('../vdf');
 const { isTool, steamRoot, probeLibraries } = require('../steam');
-const { mapLimit } = require('./util/fsx');
+const fsx = require('./util/fsx');
+const { mapLimit } = fsx;
 
 const OWNED_CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutos (para jogos recém-comprados aparecerem rápido)
 const APPID_RE = /^\d{1,10}$/;
@@ -203,17 +205,27 @@ function createSteamDownloadsManager(opts = {}) {
   const openExternal = typeof opts.openExternal === 'function' ? opts.openExternal : async () => {};
   const fileUrl = typeof opts.fileUrl === 'function' ? opts.fileUrl : null;
   const safeStorage = opts.safeStorage || null;
-  const fetchFn = typeof opts.fetch === 'function' ? opts.fetch : (typeof fetch === 'function' ? fetch : null);
+  const fetchFn = typeof opts.fetch === 'function' ? opts.fetch : (typeof fetch === 'function' ? (...a) => globalThis.fetch(...a) : null);
   const log = typeof opts.log === 'function' ? opts.log : () => {};
   const onChanged = typeof opts.onChanged === 'function' ? opts.onChanged : () => {};
   const onCompleted = typeof opts.onCompleted === 'function' ? opts.onCompleted : () => {};
+
+  // STEAM-QR-PLAN D2 e D7: a lista de jogos é de cada perfil. O Steam ID e a chave deste arquivo, e a lista que já
+  // existia, são do primeiro perfil; os outros têm lista só com login próprio (steam-login.js).
+  const getPerfil = typeof opts.getPerfil === 'function' ? opts.getPerfil : async () => ({ id: '', primeiro: true });
+  const login = opts.login || null; // { conta(perfil), comAcesso(perfil, fn) }
 
   const configFile = path.join(dataDir, 'steam-downloads.json');
   const ownedCacheFile = path.join(dataDir, 'steam-owned-cache.json');
 
   let config = { steamId: '', apiKeyEnc: '', apiKeyPlain: '' };
-  let ownedCache = { fetchedAt: 0, steamId: '', games: [] };
+  const semLista = () => ({ fetchedAt: 0, steamId: '', games: [] });
+  let ownedCache = semLista();   // do primeiro perfil
+  const outrasListas = new Map(); // id do perfil -> lista
   let lastSnapshot = null;
+  let ultimaEmitida = '';        // assinatura do último estado que a tela recebeu
+  let instalados = new Set();    // appids com manifesto, da última leitura
+  let gravandoLista = Promise.resolve();
   let prevStates = new Map(); // appid -> state
   let lastKnownByAppId = new Map(); // appid -> último item válido (evita sumir durante escrita atômica da Steam)
   let watchers = [];
@@ -263,16 +275,48 @@ function createSteamDownloadsManager(opts = {}) {
     }
     try {
       const rawOwned = JSON.parse(fs.readFileSync(ownedCacheFile, 'utf8'));
-      if (rawOwned && Array.isArray(rawOwned.games)) {
-        ownedCache = {
-          fetchedAt: Number(rawOwned.fetchedAt) || 0,
-          steamId: String(rawOwned.steamId || ''),
-          games: rawOwned.games
-        };
-      }
+      ownedCache = lerLista(rawOwned);
     } catch { /* sem cache ainda */ }
   }
+  function lerLista(raw) {
+    if (!raw || !Array.isArray(raw.games)) return semLista();
+    return { fetchedAt: Number(raw.fetchedAt) || 0, steamId: String(raw.steamId || ''), games: raw.games };
+  }
   loadConfigSync();
+
+  const arquivoDaLista = perfil => (perfil.primeiro ? ownedCacheFile : path.join(dataDir, `steam-owned-cache.${perfil.id}.json`));
+  // A conta que vale para o perfil: o login por QR na frente; sem ele, a chave, que é só do primeiro perfil.
+  async function contaDoPerfil(perfil) {
+    let c = null;
+    try { c = login ? await login.conta(perfil.id) : null; }
+    catch (e) { log('[fork:steam-downloads] conta do perfil não lida:', e.message); return { via: 'erro', steamId: '', expirada: false }; }
+    if (c) return { via: 'qr', steamId: c.steamId, expirada: c.expirada };
+    return { via: '', steamId: '', expirada: false };
+  }
+  async function listaDe(perfil, conta) {
+    let l = ownedCache;
+    if (!perfil.primeiro) {
+      if (!outrasListas.has(perfil.id)) outrasListas.set(perfil.id, lerLista(await fsx.readJson(arquivoDaLista(perfil), null)));
+      l = outrasListas.get(perfil.id);
+      if (!conta.via) return semLista(); // perfil sem login vê só os instalados
+    }
+    if (conta.via === 'erro') return l; // arquivo preso por um instante: fica a última lista deste perfil
+    // a lista guardada é de outra conta da Steam: não vale para quem entrou agora
+    return conta.via === 'qr' && l.steamId !== conta.steamId ? semLista() : l;
+  }
+  async function guardarLista(perfil, lista) {
+    if (perfil.primeiro) ownedCache = lista; else outrasListas.set(perfil.id, lista);
+    // em fila: uma busca e um Desconectar próximos terminam no disco na ordem em que aconteceram
+    gravandoLista = gravandoLista.then(() => fsx.writeJsonAtomic(arquivoDaLista(perfil), lista))
+      .catch(e => log('[fork:steam-downloads] owned cache write failed:', e.message));
+    await gravandoLista;
+  }
+  const marcaDaConta = id => crypto.createHash('sha256').update(String(id)).digest('hex').slice(0, 10); // distingue contas sem mostrar o Steam ID
+  const naoInstalados = lista => (lista.games || []).filter(g => g && APPID_RE.test(String(g.appid)) && !instalados.has(String(g.appid)));
+  async function perfilPorId(id) {
+    const p = await getPerfil(id);
+    return { id: String(p.id || ''), primeiro: p.primeiro !== false };
+  }
 
   async function saveConfigAsync(patch = {}) {
     const next = { ...config };
@@ -409,16 +453,22 @@ function createSteamDownloadsManager(opts = {}) {
     }
   }
 
-  async function getPublicConfig() {
+  // de: o perfil e a conta já lidos por quem monta o retrato, para a lista e a marca da conta saírem da mesma leitura
+  async function getPublicConfig(de) {
     const rootDir = await resolveSteamRoot();
     const detected = await detectSteamIdAsync(rootDir);
     const hasApiKey = !!decryptKey(config);
+    const steamId = config.steamId || detected.steamId || '';
+    const perfil = de ? de.perfil : await perfilPorId();
+    const conta = de ? de.conta : await contaDoPerfil(perfil);
     return {
       steamDetected: !!rootDir,
-      steamId: config.steamId || detected.steamId || '',
+      steamId,
       detectedSteamId: detected.steamId || '',
       accountName: detected.accountName || '',
-      hasApiKey
+      hasApiKey,
+      // de onde vem a lista do perfil ativo: 'qr', 'chave' ou '' (nenhuma conta). perfil e conta dizem à tela de quem ela é
+      lista: { via: conta.via === 'qr' ? 'qr' : (!conta.via && perfil.primeiro && hasApiKey && steamId ? 'chave' : ''), perfil: perfil.id, conta: conta.via === 'qr' ? marcaDaConta(conta.steamId) : '' }
     };
   }
 
@@ -453,9 +503,12 @@ function createSteamDownloadsManager(opts = {}) {
 
     prevStates = new Map(items.map(it => [it.appid, it.state]));
     syncActivePoller(active.length > 0);
+    instalados = installedIds;
 
-    const notInstalled = (ownedCache.games || [])
-      .filter(g => g && APPID_RE.test(String(g.appid)) && !installedIds.has(String(g.appid)))
+    const perfil = await perfilPorId();
+    const conta = await contaDoPerfil(perfil);
+    const lista = await listaDe(perfil, conta);
+    const notInstalled = naoInstalados(lista)
       .map(g => ({
         appid: String(g.appid),
         gameId: 'steam-' + g.appid,
@@ -468,7 +521,7 @@ function createSteamDownloadsManager(opts = {}) {
       }));
     const newNotInstalledCount = notInstalled.filter(g => g.isNew).length;
 
-    const pubCfg = await getPublicConfig();
+    const pubCfg = await getPublicConfig({ perfil, conta });
     const snapshot = {
       steamDetected: !!rootDir,
       librariesCount: libs.length,
@@ -480,8 +533,8 @@ function createSteamDownloadsManager(opts = {}) {
       badgesByGameId,
       notInstalled,
       newNotInstalledCount,
-      ownedCount: (ownedCache.games || []).length,
-      ownedFetchedAt: ownedCache.fetchedAt || 0,
+      ownedCount: (lista.games || []).length,
+      ownedFetchedAt: lista.fetchedAt || 0,
       config: pubCfg,
       updatedAt: Date.now()
     };
@@ -491,13 +544,15 @@ function createSteamDownloadsManager(opts = {}) {
       p: paused.map(x => [x.appid, x.progressPct]),
       u: updates.map(x => x.appid),
       s: speed.mbPerSec,
-      n: notInstalled.length
+      n: notInstalled.length,
+      o: [perfil.id, lista.steamId, lista.fetchedAt] // trocar de perfil troca a lista, mesmo com o mesmo tamanho
     });
-    const changed = !lastSnapshot || lastSnapshot._sig !== sig;
-    snapshot._sig = sig;
+    snapshot._perfil = perfil.id;
     lastSnapshot = snapshot;
 
-    if (changed && options.emit !== false) {
+    // compara com o que a tela já recebeu, não com a última leitura: uma leitura sem emitir engoliria o aviso
+    if (ultimaEmitida !== sig && options.emit !== false) {
+      ultimaEmitida = sig;
       try { onChanged(stripInternal(snapshot)); } catch (e) { log('[fork:steam-downloads] onChanged failed:', e.message); }
     }
     return stripInternal(snapshot);
@@ -505,35 +560,72 @@ function createSteamDownloadsManager(opts = {}) {
 
   function stripInternal(snap) {
     if (!snap) return null;
-    const { _sig, ...rest } = snap;
+    const { _perfil, ...rest } = snap;
     return rest;
   }
 
+  const pedirJogos = (campo, valor, steamId) => fetchFn(`https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?${campo}=${encodeURIComponent(valor)}&steamid=${encodeURIComponent(steamId)}&include_appinfo=1&include_played_free_games=1&include_free_sub=1&format=json`,
+    { redirect: 'error', signal: AbortSignal.timeout(12000) });
+
+  // "Testar conexão" da chave, que é da casa (amigos e conquistas) mesmo quando a lista do perfil vem do login por QR.
+  async function testarChave() {
+    const { apiKey, steamId } = await getCredentials();
+    if (!apiKey) return { ok: false, reason: 'missing_api_key', error: 'Cole a chave da Web API da Steam para testar.' };
+    if (!steamId) return { ok: false, reason: 'missing_steam_id', error: 'SteamID64 não detectado. Informe seu SteamID nas configurações.' };
+    if (!fetchFn) return { ok: false, reason: 'no_fetch', error: 'Cliente HTTP indisponível.' };
+    let res;
+    try { res = await pedirJogos('key', apiKey, steamId); }
+    catch (e) { throw new Error(`Sem resposta da Steam (${(e && e.name) || 'rede'}).`); } // e.message pode citar o endereço com a chave
+    if (!res.ok) throw new Error(`Steam Web API respondeu HTTP ${res.status}`);
+    return { ok: true, chave: true };
+  }
+
+  // Busca os jogos da conta. O perfil é fixado no começo: trocar de perfil no meio não mistura as listas.
   async function refreshOwned(options = {}) {
-    const pubCfg = await getPublicConfig();
+    const perfil = await perfilPorId(options.perfil);
+    const conta = await contaDoPerfil(perfil);
+    if (options.chave && (conta.via || !perfil.primeiro || !decryptKey(config))) return testarChave();
     const apiKey = decryptKey(config);
-    const steamId = pubCfg.steamId;
-    if (!apiKey) {
-      return { ok: false, reason: 'missing_api_key', error: 'Configure sua Steam Web API Key para listar jogos não instalados.' };
+    const daCasa = perfil.primeiro ? (await getPublicConfig()).steamId : '';
+    const steamId = conta.via === 'qr' ? conta.steamId : (perfil.primeiro ? daCasa : '');
+    // login vencido: a chave ainda serve quando é da mesma conta (só o primeiro perfil tem chave)
+    const porChave = perfil.primeiro && !!apiKey && (conta.via !== 'qr' || (conta.expirada && daCasa === conta.steamId));
+    if (conta.via === 'erro') return { ok: false, reason: 'account_unreadable', error: 'Não deu para ler a conta da Steam neste PC. Tente de novo.' };
+    if (conta.via === 'qr' && conta.expirada && !porChave) {
+      return { ok: false, reason: 'login_expired', error: 'O acesso à Steam venceu. Entre de novo.' };
     }
-    if (!steamId) {
-      return { ok: false, reason: 'missing_steam_id', error: 'SteamID64 não detectado. Informe seu SteamID nas configurações.' };
+    if (conta.via !== 'qr') {
+      if (!perfil.primeiro) return { ok: false, reason: 'missing_account', error: 'Entre na Steam para listar os jogos não instalados.' };
+      if (!apiKey) return { ok: false, reason: 'missing_api_key', error: 'Entre na Steam para listar os jogos não instalados.' };
+      if (!steamId) return { ok: false, reason: 'missing_steam_id', error: 'SteamID64 não detectado. Informe seu SteamID nas configurações.' };
     }
-    const fresh = !options.force && ownedCache.steamId === steamId && (Date.now() - ownedCache.fetchedAt) < OWNED_CACHE_TTL_MS && ownedCache.games.length > 0;
+    const atual = await listaDe(perfil, conta);
+    const fresh = !options.force && atual.steamId === steamId && (Date.now() - atual.fetchedAt) < OWNED_CACHE_TTL_MS && atual.games.length > 0;
     if (fresh) {
       const snap = await refresh({ emit: true });
-      return { ok: true, cached: true, count: ownedCache.games.length, state: snap };
+      return { ok: true, cached: true, steamId, count: atual.games.length, notInstalled: naoInstalados(atual), state: snap };
     }
     if (!fetchFn) {
       return { ok: false, reason: 'no_fetch', error: 'Cliente HTTP indisponível.' };
     }
-    const url = `https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?key=${encodeURIComponent(apiKey)}&steamid=${encodeURIComponent(steamId)}&include_appinfo=1&include_played_free_games=1&include_free_sub=1&format=json`;
-    const res = await fetchFn(url, { signal: AbortSignal.timeout(12000) });
+    const pedir = (campo, valor) => pedirJogos(campo, valor, steamId);
+    let res;
+    try { res = porChave ? await pedir('key', apiKey) : await login.comAcesso(perfil.id, acesso => pedir('access_token', acesso)); }
+    catch (e) {
+      if (e && e.codigo === 'expirada') return { ok: false, reason: 'login_expired', error: 'O acesso à Steam venceu. Entre de novo.' };
+      // a mensagem do fetch pode citar o endereço, que leva a chave ou o acesso
+      throw new Error(`Sem resposta da Steam (${(e && (e.codigo || e.name)) || 'rede'}).`);
+    }
     if (!res.ok) {
       throw new Error(`Steam Web API respondeu HTTP ${res.status}`);
     }
     const json = await res.json();
-    const rawGames = (json && json.response && Array.isArray(json.response.games)) ? json.response.games : [];
+    // conta sem nenhum jogo vem com game_count 0; sem os dois campos, a Steam não respondeu a lista e a última boa fica
+    const r = json && json.response;
+    if (!r || (!Array.isArray(r.games) && r.game_count !== 0)) {
+      if (atual.games.length) throw new Error('A Steam não devolveu a lista de jogos.');
+    }
+    const rawGames = r && Array.isArray(r.games) ? r.games : [];
     const games = rawGames
       .filter(g => g && APPID_RE.test(String(g.appid)) && g.name && !isTool(String(g.appid), g.name))
       .map(g => ({
@@ -544,18 +636,21 @@ function createSteamDownloadsManager(opts = {}) {
       }))
       .sort((a, b) => (b.playtimeMinutes - a.playtimeMinutes) || a.title.localeCompare(b.title));
 
-    ownedCache = { fetchedAt: Date.now(), steamId, games };
-    try {
-      await fsp.mkdir(path.dirname(ownedCacheFile), { recursive: true });
-      const tmp = ownedCacheFile + '.tmp';
-      await fsp.writeFile(tmp, JSON.stringify(ownedCache), 'utf8');
-      await fsp.rename(tmp, ownedCacheFile);
-    } catch (e) {
-      log('[fork:steam-downloads] owned cache write failed:', e.message);
-    }
+    // saiu ou trocou de conta enquanto a Steam respondia: esta lista não é mais de ninguém
+    const depois = await contaDoPerfil(perfil);
+    if (depois.via !== conta.via || depois.steamId !== conta.steamId) return { ok: false, reason: 'account_changed', error: 'A conta da Steam mudou durante a busca.' };
+    const nova = { fetchedAt: Date.now(), steamId, games };
+    await guardarLista(perfil, nova);
 
     const snap = await refresh({ emit: true });
-    return { ok: true, cached: false, count: games.length, state: snap };
+    // notInstalled é do perfil desta busca; state é do perfil ativo agora, que pode já ser outro
+    return { ok: true, cached: false, steamId, count: games.length, notInstalled: naoInstalados(nova), state: snap };
+  }
+
+  // Desconectar: os jogos daquela conta saem da Biblioteca do perfil.
+  async function esquecerLista(id) {
+    await guardarLista(await perfilPorId(id), semLista());
+    return refresh({ emit: true });
   }
 
   async function triggerAction({ action, appid } = {}) {
@@ -612,10 +707,11 @@ function createSteamDownloadsManager(opts = {}) {
   }
 
   return {
-    getState: async (o = {}) => (lastSnapshot && !o.force ? stripInternal(lastSnapshot) : refresh({ emit: false })),
+    getState: async (o = {}) => (lastSnapshot && !o.force && lastSnapshot._perfil === (await perfilPorId()).id ? stripInternal(lastSnapshot) : refresh({ emit: false })),
     refresh,
     refreshOwned,
-    getConfig: getPublicConfig,
+    esquecerLista,
+    getConfig: () => getPublicConfig(),
     getCredentials,
     setConfig: saveConfigAsync,
     triggerAction,

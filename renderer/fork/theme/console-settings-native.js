@@ -23,17 +23,22 @@
   async function load() {
     const f = api() || {};
     const safe = p => Promise.resolve(p).catch(() => null);
-    const [recomp, raEmu, info, local, steamDl, emuVal] = await Promise.all([
+    const [recomp, raEmu, info, local, steamDl, emuVal, steamLg] = await Promise.all([
       f.recompState ? safe(f.recompState()) : null,
       snap.raEmu !== undefined ? snap.raEmu : (bs() && bs().raEmulators ? safe(bs().raEmulators()) : null),
       bs() && bs().getConfig ? safe(bs().getConfig()) : null,
       f.localState ? safe(f.localState()) : null,
       f.steamDownloadsState ? safe(f.steamDownloadsState({ force: true })) : null,
-      f.emuValidate ? safe(f.emuValidate()) : null
+      f.emuValidate ? safe(f.emuValidate()) : null,
+      f.steamLoginState ? safe(f.steamLoginState()) : null,
+      root.FORK_HUB && root.FORK_HUB.loadSteamLogin ? safe(root.FORK_HUB.loadSteamLogin()) : null
     ]);
     const consoles = new Map(((info && Array.isArray(info.consoles)) ? info.consoles : []).filter(c => c && c.id).map(c => [c.id, c]));
-    snap = { recomp, raEmu: Array.isArray(raEmu) ? raEmu : null, consoles, local, steamDl, emuVal: emuVal || {} };
+    snap = { recomp, raEmu: Array.isArray(raEmu) ? raEmu : null, consoles, local, steamDl, emuVal: emuVal || {}, steamLg };
   }
+
+  // Conta da Steam do perfil ativo (login por QR): texto e botão vêm da própria janela, iguais nos dois modos
+  const steamLinha = () => (root.FORK_STEAM_QR ? root.FORK_STEAM_QR.linha(snap.steamLg) : { sub: '', btn: t('Entrar') });
 
   function saveCfg() {
     const cfg = getCfg();
@@ -164,7 +169,8 @@
         { id: 'txt:ra.user', cfg: 'ra.user', type: 'link', title: t('Usuário'), sub: t('Seu nome de usuário no site'), val: ra.user || t('Não preenchido') },
         { id: 'txt:ra.key', cfg: 'ra.key', type: 'link', title: t('Chave da Web API'), sub: t('Fica guardada e nunca volta para a tela'), val: ra.key ? t('Salva') : t('Não preenchida') },
         { id: 'raTest', cfg: 'ra.test', type: 'action', title: t('Testar conexão'), sub: busy.raMsg || 'Confere usuário e chave no site', btn: busy.raTest ? t('Testando…') : t('Testar') },
-        { section: 'Steam', id: 'txt:steam.id', cfg: 'steam.id', type: 'link', title: 'SteamID64', sub: t('Número de 17 dígitos do seu perfil'), val: sd.steamId || t('Não preenchido') },
+        { section: 'Steam', id: 'steamLogin', cfg: 'steam.login', type: 'action', title: t('Entrar com o celular'), ...steamLinha() },
+        { id: 'txt:steam.id', cfg: 'steam.id', type: 'link', title: 'SteamID64', sub: t('Número de 17 dígitos do seu perfil'), val: sd.steamId || t('Não preenchido') },
         { id: 'txt:steam.key', cfg: 'steam.key', type: 'link', title: t('Chave da Web API da Steam'), sub: t('Fica guardada e nunca volta para a tela'), val: sd.hasApiKey || sd.apiKey ? t('Salva') : t('Não preenchida') },
         { id: 'steamTest', cfg: 'steam.test', type: 'action', title: t('Testar conexão'), sub: busy.steamMsg || 'Busca seus jogos na Steam', btn: busy.steamTest ? t('Testando…') : t('Testar') },
         { id: 'achImport', cfg: 'ach.import', type: 'action', title: t('Importar histórico'), sub: t('Traz as conquistas que você já tinha'), btn: busy.achImport ? t('Importando…') : t('Importar') }
@@ -342,9 +348,14 @@
       }
       case 'steamTest': {
         if (!f.steamDownloadsRefreshOwned) return '';
-        const r = await step('steamTest', () => f.steamDownloadsRefreshOwned({ force: true }).catch(e => ({ error: e && e.message })));
+        const r = await step('steamTest', () => f.steamDownloadsRefreshOwned({ force: true, chave: true }).catch(e => ({ error: e && e.message })));
         busy.steamMsg = r && r.error ? t('Não conectou: {erro}', { erro: r.error }) : t('Steam conectada.');
         return busy.steamMsg;
+      }
+      case 'steamLogin': {
+        if (!root.FORK_HUB || !root.FORK_HUB.openSteamLogin) return '';
+        await root.FORK_HUB.openSteamLogin({ onDone: () => load().then(paint) });
+        return '';
       }
       case 'achImport': {
         if (!f.achievementsImport) return '';
