@@ -26,7 +26,7 @@ window.FORK_RECOMP = (() => {
   function actionHtml(g) {
     const r = info(g);
     if (!r || !r.update) return '';
-    const hint = 'ok:' + (r.manual ? t('Extrair e trocar') : t('Abrir o RecompLauncher'));
+    const hint = 'ok:' + (r.manual ? t('Extrair e trocar') : t('Atualizar'));
     const v = esc(r.latest), label = r.manual ? t('Extrair e trocar para {v}', { v }) : t('Atualizar para {v}', { v });
     return `<button type="button" class="fkc-btn fkg-recomp-update" data-recomp-update="${r.manual ? 'manual' : 'launcher'}" data-recomp-id="${esc(g.id)}" data-fx data-fx-group="game-actions" data-fx-id="game-recomp-update" data-fx-hints="${hint};lbrb:${t('Trocar de seção')};back:${t('Voltar')}">${ICON}<span>${label}</span></button>`;
   }
@@ -71,6 +71,7 @@ window.FORK_RECOMP = (() => {
       try {
         const r = await a.recompUpdateOne(id);
         manualOk = true;
+        if (r && r.skippedCompile) return t('Atualizado para {v}, sem compilar: {motivo}', { v: r.version || '', motivo: r.skippedCompile });
         return r && r.compiled
           ? t('Atualizado e compilado ({v})', { v: r.version || '' })
           : t('Atualizado para {v}', { v: (r && r.version) || '' });

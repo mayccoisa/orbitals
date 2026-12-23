@@ -341,6 +341,15 @@
     const updBtn = rcUpd
       ? `<button type="button" class="fkd-btn fkd-upd" data-recomp-update="${rcUpd.manual ? 'manual' : 'launcher'}" data-recomp-id="${esc(game.id)}">${ICONS.dl}<span>${rcUpd.manual ? t('Extrair e trocar para {v}', { v: esc(rcUpd.latest) }) : t('Atualizar para {v}', { v: esc(rcUpd.latest) })}</span></button>`
       : (steamUpd ? `<button type="button" class="fkd-btn fkd-upd" data-dg="steam-update">${ICONS.dl}<span>${t('Atualizar')}</span></button>` : '');
+    const updDate = Number(game.lastUpdatedAt) > 0
+      ? new Date(Number(game.lastUpdatedAt)).toLocaleDateString(loc(), { day: '2-digit', month: '2-digit', year: 'numeric' })
+      : '';
+    const updTitle = game.updaterName
+      ? (updDate ? t('{arq} · última atualização em {data}', { arq: game.updaterName, data: updDate }) : game.updaterName)
+      : (updDate ? t('Última atualização em {data}', { data: updDate }) : t('Executar arquivo de atualização'));
+    const localUpdBtn = !ni && game.hasUpdater
+      ? `<button type="button" class="fkd-btn fkd-upd" data-dg="local-updater" title="${esc(updTitle)}">${ICONS.dl}<span>${updDate ? t('Atualizar · {data}', { data: updDate }) : t('Atualizar')}</span></button>`
+      : '';
 
     st.host.innerHTML = `
       <div class="fkd-game" data-game-id="${esc(game.id)}">
@@ -361,6 +370,7 @@
               <div class="fkd-act-row">
                 ${ni ? `<button type="button" class="fkd-play" data-dg="install">${ICONS.dl}<span>${t('Instalar')}</span></button>` : `<button type="button" class="fkd-play" data-dg="play">${ICONS.play}<span>${t('Jogar')}</span></button>`}
                 ${updBtn}
+                ${localUpdBtn}
                 <button type="button" class="fkd-sq ${st.fav ? 'on' : ''}" data-dg="fav" aria-pressed="${st.fav}" title="${st.fav ? t('Tirar dos favoritos') : t('Favoritar')}" aria-label="${st.fav ? t('Tirar dos favoritos') : t('Favoritar')}">${st.fav ? ICONS.starOn : ICONS.star}</button>
                 <button type="button" class="fkd-sq" data-dg="more" title="${t('Mais opções')}" aria-label="${t('Mais opções')}">${ICONS.more}</button>
               </div>
@@ -395,6 +405,28 @@
       else if (forkApi() && forkApi().steamAction) forkApi().steamAction({ action: 'openDownloads', appid });
     });
     if (root.FORK_RECOMP) root.FORK_RECOMP.wire(h);
+    on('[data-dg="local-updater"]', async e => {
+      const btn = e.currentTarget;
+      const api = forkApi();
+      if (!api || !api.localRunUpdater || btn.getAttribute('aria-busy') === 'true') return;
+      const span = btn.querySelector('span');
+      btn.setAttribute('aria-busy', 'true');
+      if (span) span.textContent = t('Abrindo atualizador…');
+      try {
+        const res = await api.localRunUpdater(st.game.id);
+        if (res && res.ok) {
+          if (res.lastUpdatedAt) st.game.lastUpdatedAt = res.lastUpdatedAt;
+          if (span) span.textContent = t('Atualizador aberto');
+          setTimeout(() => { if (st && st.host && st.host.isConnected) draw(); }, 1800);
+        } else if (span) {
+          span.textContent = (res && res.error) || t('Não foi possível abrir o atualizador');
+        }
+      } catch (err) {
+        if (span) span.textContent = err.message || t('Não foi possível abrir o atualizador');
+      } finally {
+        btn.removeAttribute('aria-busy');
+      }
+    });
     on('[data-dg="fav"]', () => toggleFav());
     on('[data-dg="more"]', e => { if (root.FORK_DESKTOP_GAME_MENU) root.FORK_DESKTOP_GAME_MENU.open(helpers(), e.currentTarget); });
     h.querySelectorAll('[data-dsess]').forEach(b => b.addEventListener('click', () => openSession(Number(b.dataset.dsess) || 0)));

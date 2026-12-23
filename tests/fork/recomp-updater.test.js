@@ -14,7 +14,8 @@ const {
   createRecompUpdater,
   pickAsset,
   parseProgressLine,
-  resolvePrepareCommand
+  resolvePrepareCommand,
+  batArgs
 } = require('../../main/fork/recomp-updater');
 
 function makeZipBuf(entries) {
@@ -202,4 +203,105 @@ test('recompUpdater baixa, valida SHA-256, preserva saves, atualiza library.json
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+// ---- revisão de 23/12/2026: o que a primeira versão apagava ou deixava pela metade ----
+function cenario(files, zip, over = {}) {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'orb-rupd2-'));
+  const dir = path.join(base, 'jogo');
+  const put = (root, map) => { for (const [f, c] of Object.entries(map)) { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.writeFileSync(path.join(root, f), c); } };
+  put(dir, files);
+  const file = path.join(base, 'library.json');
+  fs.writeFileSync(file, JSON.stringify({ installed: { jogo: { tag: 'v1', files: Object.keys(files) } } }));
+  const game = { id: 'recomp-jogo', key: 'jogo', title: 'Jogo', dir, latest: 'v2', update: true, asset: 'jogo-windows.zip' };
+  const url = 'https://github.com/a/b/releases/download/v2/jogo-windows.zip';
+  const updater = createRecompUpdater({
+    recomp: { file, info: () => game, entries: () => [game], releasesFor: () => [{ tag: 'v2', assets: [{ name: 'jogo-windows.zip', url }] }], refresh: async () => {} },
+    dataDir: base,
+    fetchFn: async () => ({ ok: true, url, headers: { get: () => '3' }, arrayBuffer: async () => Buffer.from('zip') }),
+    extract: async (_z, work) => { put(work, zip); return { root: work }; },
+    isLauncherRunning: async () => false,
+    ...over
+  });
+  return {
+    base, dir, updater, game,
+    read: f => { try { return fs.readFileSync(path.join(dir, f), 'utf8'); } catch (e) { return e.code; } },
+    lib: () => JSON.parse(fs.readFileSync(file, 'utf8')).installed.jogo,
+    sobras: () => fs.readdirSync(base).filter(n => /atualizando|antes|zip/.test(n)),
+    end: () => fs.rmSync(base, { recursive: true, force: true })
+  };
+}
+
+test('atualizar não apaga save nem configuração que vieram no pacote antigo', async () => {
+  const c = cenario(
+    { 'jogo.exe': 'v1', 'settings.ini': 'meu', 'saves/slot1.sav': 'meu', 'dados/progresso/p1.dat': 'meu', 'velho.dll': 'x', 'recomplauncher.json': '{"saves":["{install}/dados/progresso/"]}' },
+    { 'jogo.exe': 'v2', 'settings.ini': 'padrao', 'saves/slot1.sav': 'vazio', 'dados/progresso/p1.dat': 'vazio' }
+  );
+  try {
+    await c.updater.updateOne('recomp-jogo', { compile: false });
+    assert.equal(c.read('jogo.exe'), 'v2');
+    for (const f of ['settings.ini', 'saves/slot1.sav', 'dados/progresso/p1.dat']) assert.equal(c.read(f), 'meu', f);
+    assert.equal(c.read('velho.dll'), 'ENOENT');
+    assert.equal(c.lib().tag, 'v2');
+    assert.deepEqual(c.sobras(), []);
+  } finally { c.end(); }
+});
+
+test('segunda atualização seguida também mantém os saves', async () => {
+  const c = cenario({ 'jogo.exe': 'v1', 'config.ini': 'meu' }, { 'jogo.exe': 'v2', 'config.ini': 'padrao' });
+  try {
+    await c.updater.updateOne('recomp-jogo', { compile: false });
+    await c.updater.updateOne('recomp-jogo', { compile: false });
+    assert.equal(c.read('config.ini'), 'meu');
+  } finally { c.end(); }
+});
+
+test('erro no meio da troca devolve o jogo inteiro à versão anterior', async () => {
+  const c = cenario({ 'a.exe': 'v1', 'm.dll': 'v1', 'velho.dll': 'v1' }, { 'a.exe': 'v2', 'm.dll': 'v2', 'novo.dll': 'v2' });
+  const real = fs.promises.copyFile;
+  try {
+    fs.promises.copyFile = async (s, d) => { if (/novo\.dll$/.test(d)) throw new Error('disco cheio'); return real(s, d); };
+    await assert.rejects(c.updater.updateOne('recomp-jogo', { compile: false }), /disco cheio/);
+    fs.promises.copyFile = real;
+    assert.deepEqual([c.read('a.exe'), c.read('m.dll'), c.read('velho.dll'), c.read('novo.dll')], ['v1', 'v1', 'v1', 'ENOENT']);
+    assert.equal(c.lib().tag, 'v1');
+    assert.deepEqual(c.sobras(), []);
+  } finally { fs.promises.copyFile = real; c.end(); }
+});
+
+test('RecompLauncher aberto durante o download: nada é trocado', async () => {
+  let n = 0;
+  const c = cenario({ 'a.exe': 'v1' }, { 'a.exe': 'v2' }, { isLauncherRunning: async () => ++n > 1 });
+  try {
+    await assert.rejects(c.updater.updateOne('recomp-jogo', { compile: false }), /RecompLauncher/);
+    assert.equal(c.read('a.exe'), 'v1');
+    assert.equal(c.lib().tag, 'v1');
+  } finally { c.end(); }
+});
+
+test('compilação que falha não desfaz a atualização e explica o motivo', async () => {
+  const man = JSON.stringify({ prepare: { program: ['b.exe'], args: [] } });
+  const spawnFn = () => { const p = new EventEmitter(); p.stdout = new EventEmitter(); p.stderr = new EventEmitter(); p.kill = () => {}; setImmediate(() => p.emit('close', 3)); return p; };
+  const c = cenario({ 'a.exe': 'v1' }, { 'a.exe': 'v2', 'b.exe': 'x', 'recomplauncher.json': man }, { spawnFn });
+  try {
+    const r = await c.updater.updateOne('recomp-jogo', { compile: true });
+    assert.equal(r.ok, true);
+    assert.equal(r.compiled, false);
+    assert.match(r.skippedCompile, /código 3/);
+    assert.equal(c.lib().tag, 'v2');
+    assert.equal(c.lib().set_up, undefined);
+  } finally { c.end(); }
+});
+
+test('.bat de compilação roda em pasta com espaço, parêntese e &', { skip: process.platform !== 'win32' }, async () => {
+  const c = cenario({ 'a.exe': 'v1' }, {});
+  try {
+    for (const nome of ['Jogo (Fan)', 'Tom&Jerry', 'Pasta Simples']) {
+      const d = path.join(c.base, nome), bat = path.join(d, 'up.bat');
+      fs.mkdirSync(d);
+      fs.writeFileSync(bat, '@>rodou.txt echo %1\r\n');
+      await new Promise((ok, no) => require('child_process').spawn(process.env.ComSpec || 'cmd.exe', batArgs(bat, [path.join(d, 'meu dump (USA).z64')]), { cwd: d, stdio: 'ignore', windowsVerbatimArguments: true }).on('error', no).on('close', ok));
+      assert.match(fs.readFileSync(path.join(d, 'rodou.txt'), 'utf8'), /meu dump \(USA\)\.z64/, nome);
+    }
+  } finally { c.end(); }
 });

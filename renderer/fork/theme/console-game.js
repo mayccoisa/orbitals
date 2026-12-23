@@ -350,7 +350,9 @@
     const g = owner.game, info = gameInfo(g, owner.shelf), g0 = g.info || {};
     const rc = root.FORK_RECOMP ? root.FORK_RECOMP.facts(g) : null;
     const sheet = [[t('Plataforma'), platName(owner.shelf)], [t('Desenvolvedora'), g0.dev], [t('Distribuidora'), g0.pub], [t('Lançamento'), longDate(g0.release, g0.year)], [t('Gêneros'), info.genres.join(', ')]]
-      .concat(rc ? rc.facts : []).filter(x => x[1]);
+      .concat(rc ? rc.facts : [])
+      .concat(Number(g.lastUpdatedAt) > 0 ? [[t('Última atualização'), new Date(Number(g.lastUpdatedAt)).toLocaleString(LOC(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })]] : [])
+      .filter(x => x[1]);
     const ni = g.installed === false;
     const store = (g.kind === 'steam' || /^steam-/.test(String(g.id))) ? 'Steam' : ((owner.shelf && (owner.shelf.name || owner.shelf.title)) || t('loja'));
     const note = ni ? `<p class="fkg-install-note">${t('Você tem este jogo na {loja}.', { loja: esc(store) })}<br>${t('Instalar abre a {loja}.', { loja: esc(store) })}</p>` : '';
@@ -720,6 +722,28 @@
         const appid = e.target.closest('[data-steam-update]').getAttribute('data-steam-update') || '';
         if (root.FORK_STEAM_DOWNLOADS && root.FORK_STEAM_DOWNLOADS.trigger) root.FORK_STEAM_DOWNLOADS.trigger('openDownloads', appid);
         else if (forkApi() && forkApi().steamAction) forkApi().steamAction({ action: 'openDownloads', appid });
+      }
+      else if (e.target && e.target.closest && e.target.closest('[data-local-updater]')) {
+        const btn = e.target.closest('[data-local-updater]');
+        const api = forkApi();
+        if (!api || !api.localRunUpdater || btn.getAttribute('aria-busy') === 'true') return;
+        const span = btn.querySelector('span');
+        btn.setAttribute('aria-busy', 'true');
+        if (span) span.textContent = t('Abrindo atualizador…');
+        api.localRunUpdater(btn.getAttribute('data-local-updater') || '').then(res => {
+          if (res && res.ok) {
+            if (res.lastUpdatedAt && st && st.game) st.game.lastUpdatedAt = res.lastUpdatedAt;
+            const d = res.lastUpdatedAt ? new Date(res.lastUpdatedAt).toLocaleDateString(LOC(), { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
+            if (span) span.textContent = t('Atualizador aberto');
+            setTimeout(() => { if (span && span.isConnected) span.textContent = d ? t('Atualizar · {data}', { data: d }) : t('Atualizar'); }, 2200);
+          } else if (span) {
+            span.textContent = (res && res.error) || t('Não foi possível abrir o atualizador');
+          }
+        }).catch(err => {
+          if (span) span.textContent = (err && err.message) || t('Não foi possível abrir o atualizador');
+        }).finally(() => {
+          btn.removeAttribute('aria-busy');
+        });
       }
       else if (e.target && e.target.closest && e.target.closest('[data-fav]')) toggleFav();
       else if (e.target && e.target.closest && e.target.closest('[data-gmenu]')) openMenu();

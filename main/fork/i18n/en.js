@@ -322,5 +322,13 @@ module.exports = {
   "{n} com erro": "{n} failed",
   "Atualização de recompilações concluída": "Recompilation update finished",
   "1 jogo da Steam tem atualização disponível": "1 Steam game has an update available",
-  "{n} jogos da Steam têm atualização disponível": "{n} Steam games have an update available"
+  "{n} jogos da Steam têm atualização disponível": "{n} Steam games have an update available",
+  // [FORK] plataforma Fan Games e atualizador por jogo
+  "Adicionar pasta monitorada de Fan Games": "Add monitored Fan Games folder",
+  "Selecionar arquivo de atualização do jogo": "Select game update file",
+  "Atualizadores": "Updaters",
+  "Não foi possível abrir o atualizador": "Could not open updater",
+  "Jogo inválido.": "Invalid game.",
+  "Nenhum arquivo de atualização configurado para este jogo.": "No update file configured for this game.",
+  "Arquivo de atualização não encontrado.": "Update file not found."
 };

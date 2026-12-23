@@ -170,8 +170,9 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
   function defaultState() {
     return {
       pastas: [],
+      pastasFanGames: [],
       tagDriveAsFeature: false,
-      games: [], // { id, title, exePath, installDir, monitoredParent, driveTag, addedAt }
+      games: [], // { id, title, exePath, installDir, monitoredParent, driveTag, addedAt, platform?, updaterPath? }
       historicoImportacoes: [] // { dataImportacao, nomeJogo, origem, pastaMonitoradaPai }
     };
   }
@@ -182,6 +183,7 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
       const raw = readJsonSafeSync(storePath, {});
       state = {
         pastas: Array.isArray(raw.pastas) ? raw.pastas : [],
+        pastasFanGames: Array.isArray(raw.pastasFanGames) ? raw.pastasFanGames : [],
         tagDriveAsFeature: !!raw.tagDriveAsFeature,
         games: Array.isArray(raw.games) ? raw.games : [],
         historicoImportacoes: Array.isArray(raw.historicoImportacoes) ? raw.historicoImportacoes : [],
@@ -255,6 +257,7 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
     const s = getState();
     return {
       pastas: s.pastas,
+      pastasFanGames: s.pastasFanGames || [],
       tagDriveAsFeature: s.tagDriveAsFeature,
       gamesCount: s.games.length,
       games: s.games,
@@ -330,17 +333,20 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
 
   async function scanRun() {
     const s = getState();
-    if (!s.pastas.length) return { ok: true, found: [], stats: await getFolderStats() };
+    const fanFolders = Array.isArray(s.pastasFanGames) ? s.pastasFanGames : [];
+    const allFolders = [...s.pastas, ...fanFolders];
+    if (!allFolders.length) return { ok: true, found: [], stats: await getFolderStats() };
 
     const monitoredNormMap = new Map();
-    for (const p of s.pastas) monitoredNormMap.set(normalizePath(p), p);
+    const fanNormSet = new Set(fanFolders.map(normalizePath));
+    for (const p of allFolders) monitoredNormMap.set(normalizePath(p), p);
 
     const existingRoots = new Set(s.games.map(g => normalizePath(g.installDir)));
     const foundMap = new Map();
 
     let done = 0;
-    for (const pasta of s.pastas) {
-      progress({ phase: 'scan', folder: pasta, index: done, total: s.pastas.length });
+    for (const pasta of allFolders) {
+      progress({ phase: 'scan', folder: pasta, index: done, total: allFolders.length });
       done++;
       if (!(await fsx.isDir(pasta))) continue;
       const exes = (await safeEnumerateExes(pasta, 4)).filter(f => !isExplosiveFile(f));
@@ -363,6 +369,7 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
             caminhoExe: file,
             pastaRaiz: resolved.gameRoot,
             pastaMonitoradaPai: resolved.monitoredParent,
+            platform: fanNormSet.has(normalizePath(resolved.monitoredParent)) ? 'fangames' : 'local',
             driveTag: driveTagOf(resolved.gameRoot),
             jaExiste,
             selecionado: !jaExiste,
@@ -373,7 +380,7 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
         }
       });
     }
-    progress({ phase: 'done', index: s.pastas.length, total: s.pastas.length });
+    progress({ phase: 'done', index: allFolders.length, total: allFolders.length });
 
     const raw = [...foundMap.values()];
     // fatia 3: o jogo que mudou de pasta aparece como "mudou de lugar", nunca como novo (importar duplicaria)
@@ -399,11 +406,15 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
   // an exe the page sends back must be a real .exe inside one of the monitored folders
   function exeAllowed(exe) {
     const s = getState();
-    return /\.exe$/i.test(String(exe || '')) && s.pastas.some(p => isInside(exe, p));
+    const all = [...s.pastas, ...(Array.isArray(s.pastasFanGames) ? s.pastasFanGames : [])];
+    return /\.exe$/i.test(String(exe || '')) && all.some(p => isInside(exe, p));
   }
 
   async function importGames(items) {
     const s = getState();
+    const fanFolders = Array.isArray(s.pastasFanGames) ? s.pastasFanGames : [];
+    const allFolders = [...s.pastas, ...fanFolders];
+    const fanNormSet = new Set(fanFolders.map(normalizePath));
     const existingRoots = new Set(s.games.map(g => normalizePath(g.installDir)));
     let imported = 0;
     let rejected = 0;
@@ -412,7 +423,7 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
       if (!item || !item.pastaRaiz || !item.caminhoExe) continue;
       const root = String(item.pastaRaiz);
       const exe = String(item.caminhoExe);
-      const exeSt = exeAllowed(exe) && isInside(exe, root) && s.pastas.some(p => isInside(root, p)) ? await fsx.statOrNull(exe) : null;
+      const exeSt = exeAllowed(exe) && isInside(exe, root) && allFolders.some(p => isInside(root, p)) ? await fsx.statOrNull(exe) : null;
       if (!exeSt || !exeSt.isFile()) {
         rejected++;
         continue;
@@ -420,7 +431,8 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
       const norm = normalizePath(root);
       if (existingRoots.has(norm)) continue;
 
-      const monitoredParent = s.pastas.find(p => isInside(root, p)) || path.dirname(root);
+      const monitoredParent = allFolders.find(p => isInside(root, p)) || path.dirname(root);
+      const isFan = item.platform === 'fangames' || fanNormSet.has(normalizePath(monitoredParent));
       const driveTag = s.tagDriveAsFeature ? driveTagOf(root) : (item.driveTag ? String(item.driveTag).slice(0, 16) : '');
       const gameObj = {
         id: makeGameId(root),
@@ -428,6 +440,7 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
         exePath: exe,
         installDir: root,
         monitoredParent,
+        ...(isFan ? { platform: 'fangames' } : {}),
         driveTag,
         exeSize: exeSt.size,
         addedAt: Date.now()
@@ -981,6 +994,86 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
     return total;
   }
 
+  const UPDATER_EXT_RE = /\.(exe|bat|cmd|lnk)$/i;
+
+  async function addFanGameFolder(folderPath) {
+    const clean = String(folderPath || '').trim();
+    if (!clean) return { ok: false, error: 'Pasta inválida.' };
+    const resolved = path.resolve(clean);
+    const bad = dangerousRootReason(resolved);
+    if (bad) return { ok: false, error: `Pasta recusada (${bad}).` };
+    if (!(await fsx.isDir(resolved))) return { ok: false, error: 'A pasta selecionada não existe.' };
+    const s = getState();
+    if (!Array.isArray(s.pastasFanGames)) s.pastasFanGames = [];
+    const norm = normalizePath(resolved);
+    if (!s.pastasFanGames.some(p => normalizePath(p) === norm)) {
+      s.pastasFanGames.push(resolved);
+      await persist();
+    }
+    return { ok: true, state: await getSummaryState() };
+  }
+
+  async function removeFanGameFolder(folderPath) {
+    const norm = normalizePath(folderPath);
+    const s = getState();
+    s.pastasFanGames = (Array.isArray(s.pastasFanGames) ? s.pastasFanGames : []).filter(p => normalizePath(p) !== norm);
+    await persist();
+    return { ok: true, state: await getSummaryState() };
+  }
+
+  async function setGamePlatform(id, platform) {
+    const targetPlat = platform === 'fangames' ? 'fangames' : 'local';
+    const s = getState();
+    const g = s.games.find(x => x.id === String(id || ''));
+    if (!g) return { ok: false, error: 'Jogo não encontrado.' };
+    if (targetPlat === 'fangames') g.platform = 'fangames';
+    else delete g.platform;
+    await persist();
+    if (onLibraryChanged) onLibraryChanged();
+    return { ok: true, id: g.id, platform: targetPlat, state: await getSummaryState() };
+  }
+
+  async function setGameUpdater(id, updaterPath) {
+    const s = getState();
+    const g = s.games.find(x => x.id === String(id || ''));
+    if (!g) return { ok: false, error: 'Jogo não encontrado.' };
+    const clean = String(updaterPath || '').trim();
+    if (!clean) {
+      delete g.updaterPath;
+      await persist();
+      if (onLibraryChanged) onLibraryChanged();
+      return { ok: true, id: g.id, updaterPath: '' };
+    }
+    const resolved = path.resolve(clean);
+    if (!UPDATER_EXT_RE.test(resolved)) {
+      return { ok: false, error: 'Escolha um arquivo .exe, .bat, .cmd ou .lnk.' };
+    }
+    if (!(await fsx.isFile(resolved))) {
+      return { ok: false, error: 'Arquivo de atualização não encontrado.' };
+    }
+    g.updaterPath = resolved;
+    await persist();
+    if (onLibraryChanged) onLibraryChanged();
+    return { ok: true, id: g.id, updaterPath: resolved };
+  }
+
+  async function markUpdaterRun(id, ts = Date.now()) {
+    const s = getState();
+    const g = s.games.find(x => x.id === String(id || ''));
+    if (!g) return { ok: false };
+    g.lastUpdatedAt = Number(ts) > 0 ? Math.round(Number(ts)) : Date.now();
+    await persist();
+    if (onLibraryChanged) onLibraryChanged();
+    return { ok: true, id: g.id, lastUpdatedAt: g.lastUpdatedAt };
+  }
+
+  function getGameUpdater(id) {
+    const s = getState();
+    const g = s.games.find(x => x.id === String(id || ''));
+    if (!g) return null;
+    return { id: g.id, title: g.title, dir: g.installDir || '', updaterPath: g.updaterPath || '', lastUpdatedAt: Number(g.lastUpdatedAt) || 0 };
+  }
+
   function getShelfEntries() {
     const s = getState();
     return s.games.map(g => ({
@@ -989,6 +1082,9 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
       exe: g.exePath,
       dir: g.installDir,
       source: 'local',
+      platform: g.platform === 'fangames' ? 'fangames' : 'local',
+      updaterPath: g.updaterPath || '',
+      lastUpdatedAt: Number(g.lastUpdatedAt) || 0,
       driveTag: g.driveTag || '',
       monitoredParent: g.monitoredParent || '',
       added: g.addedAt || 0,
@@ -1003,6 +1099,12 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
     gamesCount,
     addFolder,
     removeFolder,
+    addFanGameFolder,
+    removeFanGameFolder,
+    setGamePlatform,
+    setGameUpdater,
+    markUpdaterRun,
+    getGameUpdater,
     setConfig,
     applyDriveTagsToAll,
     scanNow,
@@ -1023,7 +1125,8 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
     importFolderCandidates,
     installBytes,
     getShelfEntries,
-    getFolders: () => getState().pastas.slice(),
+    getFolders: () => [...getState().pastas, ...(Array.isArray(getState().pastasFanGames) ? getState().pastasFanGames : [])],
+    getFanGameFolders: () => (Array.isArray(getState().pastasFanGames) ? getState().pastasFanGames.slice() : []),
     flush: () => writeChain,
     _internal: { isExplosiveFile, nameMatchScore, normalizePath, driveTagOf, getGameRootInternal, cleanExeTitle }
   };

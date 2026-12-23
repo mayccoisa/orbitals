@@ -23,6 +23,11 @@
     if (pc && has.coverOwn) out.push('cover-own');
     if (pc && has.picker) out.push('icon-search', 'hero-search'); // ícone e fundo só com o picker de busca de imagens
     if (g.installed !== false && has.openGameFolder) out.push('folder');
+    if (String(g.source || '') === 'local') {
+      if (has.localPickUpdater) out.push('pick-updater');
+      if (g.hasUpdater && has.localClearUpdater) out.push('clear-updater');
+      if (has.localSetPlatform) out.push('toggle-fangame');
+    }
     return out;
   }
   function statusOf(cfg, id) {
@@ -37,6 +42,9 @@
     'app-window': '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M10 4v4"/><path d="M2 8h20"/><path d="M6 4v4"/>',
     wallpaper: '<circle cx="8" cy="9" r="2"/><path d="m9 17 6.1-6.1a2 2 0 0 1 2.81.01L22 15V5a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h8"/><path d="M8 21h8"/><path d="M12 17v4"/>',
     'hard-drive': '<line x1="22" x2="2" y1="12" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" x2="6.01" y1="16" y2="16"/><line x1="10" x2="10.01" y1="16" y2="16"/>',
+    'refresh-cw': '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+    'circle-x': '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>',
+    heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
     'chevron-right': '<path d="m9 18 6-6-6-6"/>',
     search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
     'folder-open': '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>'
@@ -62,7 +70,8 @@
     + ".fkgm-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }.fkgm-thumb .fk-defcover-t { display: none; }"
     + ".fkgm-name { margin: 0; font-size: max(21px, calc(30 * var(--fku))); font-weight: 600; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: normal; word-break: normal; }"
     + ".fkgm-plat { display: flex; align-items: center; gap: 10px; margin: max(6px, calc(8 * var(--fku))) 0 0; font-size: max(15px, calc(19 * var(--fku))); font-weight: 500; color: var(--fkc-ink-2); }"
-    + ".fkgm-scroll { flex: 1; min-height: 0; overflow: visible; padding: max(14px, calc(22 * var(--fku))) max(14px, calc(24 * var(--fku))); display: flex; flex-direction: column; gap: max(6px, calc(8 * var(--fku))); }"
+    + ".fkgm-scroll { flex: 1; min-height: 0; overflow: hidden auto; scrollbar-width: none; scroll-padding: 16px; padding: max(14px, calc(22 * var(--fku))) max(14px, calc(24 * var(--fku))); display: flex; flex-direction: column; gap: max(6px, calc(8 * var(--fku))); }"
+    + ".fkgm-scroll > * { flex: none; }" // menu maior que a tela do Ally: rola com o foco em vez de espremer
     + ".fkgm-sec { margin: 0; padding: max(12px, calc(18 * var(--fku))) max(10px, calc(14 * var(--fku))) max(6px, calc(8 * var(--fku))); font-size: max(15px, calc(19 * var(--fku))); font-weight: 500; color: var(--fkc-ink-2); }"
     + ".fkgm-anchor { position: relative; display: block; }.fkgm-anchor .fksm { top: 0; }" // o dropdown abre sobre a linha e cabe na altura até 1280x800
     + ".fkgm-oi { appearance: none; border: 0; background: transparent; color: var(--fkc-ink); font: inherit; width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: max(14px, calc(18 * var(--fku))); min-height: max(62px, calc(88 * var(--fku))); padding: max(8px, calc(12 * var(--fku))) max(14px, calc(18 * var(--fku))); border-radius: var(--fkgm-r); text-align: start; cursor: pointer; }"
@@ -99,7 +108,11 @@
   const msg = () => '<p class="fkgm-msg" data-gm-msg role="status" hidden></p>';
 
   function has() {
-    return { status: !!app().gameStatus, rename: !!app().renameGame, coverSearch: !!(app().pcCoverOptions && app().pcCoverUse), coverOwn: !!app().pcCoverOwn, picker: !!coverPicker, openGameFolder: !!(app().fork && app().fork.openGameFolder) };
+    const f = app().fork || {};
+    return {
+      status: !!app().gameStatus, rename: !!app().renameGame, coverSearch: !!(app().pcCoverOptions && app().pcCoverUse), coverOwn: !!app().pcCoverOwn, picker: !!coverPicker,
+      openGameFolder: !!f.openGameFolder, localPickUpdater: !!f.localPickUpdater, localClearUpdater: !!f.localClearUpdater, localSetPlatform: !!f.localSetPlatform
+    };
   }
   function statusEnd(h) {
     const S = root.FORK_GAME_STATUS;
@@ -129,6 +142,12 @@
     if (acts.includes('icon-search')) rows.push(row('icon-search', 'app-window', t('Ícone'), t('Imagem pequena usada nas listas')));
     if (acts.includes('hero-search')) rows.push(row('hero-search', 'wallpaper', t('Imagem de fundo'), t('A arte que fica atrás desta tela')));
     if (acts.includes('folder')) rows.push(row('folder', 'folder-open', t('Abrir pasta do jogo'), t('Mostrar os arquivos locais deste jogo no Explorer')));
+    if (acts.includes('pick-updater')) rows.push(row('pick-updater', 'refresh-cw', h.game.hasUpdater ? t('Trocar arquivo de atualização') : t('Selecionar arquivo de atualização'), t('Escolher o executável ou script que atualiza este jogo')));
+    if (acts.includes('clear-updater')) rows.push(row('clear-updater', 'circle-x', t('Remover arquivo de atualização'), t('Desvincular o atualizador deste jogo')));
+    if (acts.includes('toggle-fangame')) {
+      const isFan = h.game.platform === 'fangames' || (h.shelf && h.shelf.id === 'fangames');
+      rows.push(row('toggle-fangame', isFan ? 'hard-drive' : 'heart', isFan ? t('Mover para Jogos Locais') : t('Mover para Fan Games'), isFan ? t('Voltar este jogo para a plataforma Jogos Locais') : t('Colocar este jogo na plataforma Fan Games')));
+    }
     if (!rows.length) rows.push(`<p class="fkgm-sec">${t('Este jogo não tem opções aqui.')}</p>`);
     return `${headHtml(h)}<div class="fkgm-scroll">${rows.join('')}${msg()}</div>${foot([['ok', t('Abrir')], ['back', t('Fechar')]])}`;
   }
@@ -300,6 +319,51 @@
         f.openGameFolder({ id: m.h.game.id, systemId: (m.h.shelf && m.h.shelf.id) || m.h.platId || '', file: m.h.game.file || '' })
           .then(res => { if (!res || !res.ok) say((res && res.error) || t('Pasta local deste jogo não encontrada.')); })
           .catch(e => { console.warn('[fork:console-game-menu] abrir pasta:', e && e.message); say(t('Não foi possível abrir a pasta.')); });
+      }
+    }
+    else if (a === 'pick-updater') {
+      const f = app().fork;
+      if (f && f.localPickUpdater) {
+        f.localPickUpdater(m.h.game.id).then(res => {
+          if (res && res.ok) {
+            m.h.game.hasUpdater = true;
+            m.h.game.updaterName = String(res.updaterPath || '').split(/[\\/]/).pop() || '';
+            refreshLibrary();
+            showMain('gm-pick-updater');
+            say(t('Arquivo de atualização vinculado.'));
+          } else if (res && !res.canceled) {
+            say((res && res.error) || t('Não foi possível vincular o arquivo.'));
+          }
+        }).catch(e => { console.warn('[fork:console-game-menu] pick-updater:', e && e.message); say(t('Não foi possível vincular o arquivo.')); });
+      }
+    }
+    else if (a === 'clear-updater') {
+      const f = app().fork;
+      if (f && f.localClearUpdater) {
+        f.localClearUpdater(m.h.game.id).then(res => {
+          if (res && res.ok) {
+            m.h.game.hasUpdater = false;
+            m.h.game.updaterName = '';
+            refreshLibrary();
+            showMain('gm-pick-updater');
+            say(t('Arquivo de atualização removido.'));
+          }
+        }).catch(e => console.warn('[fork:console-game-menu] clear-updater:', e && e.message));
+      }
+    }
+    else if (a === 'toggle-fangame') {
+      const f = app().fork;
+      if (f && f.localSetPlatform) {
+        const isFan = m.h.game.platform === 'fangames' || (m.h.shelf && m.h.shelf.id === 'fangames');
+        const nextPlat = isFan ? 'local' : 'fangames';
+        f.localSetPlatform(m.h.game.id, nextPlat).then(res => {
+          if (res && res.ok) {
+            m.h.game.platform = nextPlat;
+            refreshLibrary();
+            showMain('gm-toggle-fangame');
+            say(nextPlat === 'fangames' ? t('Jogo movido para Fan Games.') : t('Jogo movido para Jogos Locais.'));
+          }
+        }).catch(e => console.warn('[fork:console-game-menu] toggle-fangame:', e && e.message));
       }
     }
   }

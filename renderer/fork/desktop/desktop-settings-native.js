@@ -115,6 +115,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     const pastas = Array.isArray(loc.pastas) ? loc.pastas : [];
     const rc = snap.recomp || {};
     const launcher = rc.launcher || {};
+    const up = window.FORK_RECOMP_SETROWS.view(rc, busy.recompUpdAll, t);
     const all = systemsList();
     const list = all.filter(x => x.shown);
     const rest = all.filter(x => !x.shown).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
@@ -159,6 +160,8 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
         btn('openLocalModal', t('Gerenciar jogos locais')) + btn('openLibLogs', t('Logs da biblioteca')))
       + sec(t('Recompilações'), t('Jogos recompilados para PC e as pastas que o Orbitals acompanha.'), card(
         row('RecompLauncher', launcher.found ? (launcher.libraryDir ? t({ one: '{n} jogo em {pasta}', other: '{n} jogos em {pasta}' }, { n: Number(launcher.games) || 0, pasta: esc(launcher.libraryDir) }) : t({ one: '{n} jogo', other: '{n} jogos' }, { n: Number(launcher.games) || 0 })) : t('Não encontrado neste PC'), launcher.found ? btn('recompOpen', t('Abrir')) : btn('recompPick', t('Localizar')))
+        + row(t('Atualizar todas as recompilações'), esc(up.sub), btn('recompUpdAll', up.btn))
+        + row(t('Compilar depois de atualizar'), up.compileSub, sw('recomp.autoCompile', up.compile, t('Compilar depois de atualizar')))
         + (rc.dirs || []).map(d => row(esc(d), t('Pasta monitorada'), `<button type="button" class="fkds-btn danger" data-dn-rmrecomp="${esc(d)}">${t('Remover')}</button>`)).join('')
         + `<div class="fkds-dashed-row">${btn('recompAdd', '+ ' + t('Adicionar pasta'), ' fkds-dashed-btn')}</div>`))
       + sec(t('Na biblioteca'), '', card(
@@ -306,6 +309,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
       return next ? t('Jogos não instalados à mostra.') : t('Jogos não instalados escondidos.');
     }
     const [ns, key] = id.split('.');
+    if (ns === 'recomp') return window.FORK_RECOMP_SETROWS.setCompile(f, snap, t);
     if (ns === 'ui') {
       await saveUiPatch({ [key]: next });
       if (key === 'reducedMotion') {
@@ -384,6 +388,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
       case 'openLibLogs': env.openTool('local-logs'); return '';
       case 'recompOpen': if (f.recompOpenLauncher) await f.recompOpenLauncher(); return '';
       case 'recompPick': if (f.recompPickLauncher) await f.recompPickLauncher(); snap.recomp = f.recompState ? await f.recompState() : snap.recomp; return '';
+      case 'recompUpdAll': return window.FORK_RECOMP_SETROWS.updateAll(f, snap, busy.recompUpdAll, fn => step('recompUpdAll', fn), t);
       case 'recompAdd': { if (!f.recompAddDir) return ''; const r = await f.recompAddDir(); if (r && r.dirs) snap.recomp = Object.assign({}, snap.recomp, { dirs: r.dirs }); return r && r.canceled ? '' : t('Pasta adicionada.'); }
       case 'raSave': case 'raTest': {
         cfg.ra = cfg.ra || { user: '', key: '', enabled: true };

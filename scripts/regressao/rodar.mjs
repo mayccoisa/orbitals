@@ -43,6 +43,7 @@ const { FLUXOS_CAPAS } = await import('./fluxos-capas.mjs'); // capa do mesmo ta
 const { FLUXOS_FUNDO } = await import('./fluxos-fundo.mjs');
 const { FLUXOS_CONSOLE_TELAS } = await import('./fluxos-console-telas.mjs'); // Notícias, coleção e Loja na tela do Ally
 const { FLUXOS_ICONES } = await import('./fluxos-icones.mjs'); // ícones no tamanho certo, na tela do Ally
+const { FLUXOS_ATUALIZAR } = await import('./fluxos-atualizar-jogo.mjs'); // Fan Games e botão Atualizar
 const { FLUXOS_BOOT } = await import('./fluxos-boot.mjs'); // boot console: volume sem Explorer e versão antiga
 const { semearLocais, limparCompilado } = await import('./semente-local.mjs');
 const mapa = JSON.parse(fs.readFileSync(path.join(AQUI, 'mapa.json'), 'utf8'));
@@ -51,7 +52,7 @@ if (docDesatualizado) console.warn('AVISO: docs/MAPA-INTERACOES.md está desatua
 const casoIds = casoArg ? casoArg.split(',').map(x => x.trim()).filter(Boolean) : [];
 const diag = args.includes('--diag');
 const fluxosArg = args.includes('--so-fluxos') ? 'so' : args.includes('--sem-fluxos') ? 'sem' : 'com';
-const todosCasos = [...(fluxosArg === 'so' ? [] : mapa.casos), ...(fluxosArg === 'sem' ? [] : [...FLUXOS, ...FLUXOS_BIBLIOTECA, ...FLUXOS_JOGAR, ...FLUXOS_PAGINA, ...FLUXOS_INPUT, ...FLUXOS_POLIMENTO, ...FLUXOS_NOTIFICACOES, ...FLUXOS_BOOT, ...FLUXOS_CAPAS, ...FLUXOS_ICONES, ...FLUXOS_FUNDO, ...FLUXOS_CONSOLE_TELAS])];
+const todosCasos = [...(fluxosArg === 'so' ? [] : mapa.casos), ...(fluxosArg === 'sem' ? [] : [...FLUXOS, ...FLUXOS_BIBLIOTECA, ...FLUXOS_JOGAR, ...FLUXOS_PAGINA, ...FLUXOS_INPUT, ...FLUXOS_POLIMENTO, ...FLUXOS_NOTIFICACOES, ...FLUXOS_BOOT, ...FLUXOS_CAPAS, ...FLUXOS_ICONES, ...FLUXOS_FUNDO, ...FLUXOS_CONSOLE_TELAS, ...FLUXOS_ATUALIZAR])];
 // Caso sem passo nenhum passaria sem testar nada (os casos de Tema Raro e Perfil ficaram assim com `run` no lugar de `rodar` até 20/12/2026).
 for (const c of todosCasos) if (!(c.rodar || (c.entrada && c.entrada.length) || (c.espera && c.espera.length))) throw new Error(`caso ${c.id} não tem rodar, entrada nem espera: não testaria nada`);
 const casos = todosCasos.filter(c => (temaArg === 'todos' || c.tema === temaArg) && (!casoIds.length || casoIds.includes(c.id)));

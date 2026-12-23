@@ -49,7 +49,7 @@
       ${ups ? `<div class="cb-section"><div class="cb-sec-head">${t('Versões novas encontradas')}</div>${ups}</div>` : ''}
       ${games ? `<div class="cb-section"><div class="cb-sec-head">${t('Jogos nas pastas')}</div>${games}</div>` : ''}
       ${swaps ? `<div class="cb-section"><div class="cb-sec-head">${t('Trocas feitas')}</div>${swaps}</div>` : ''}</div>`;
-    host.querySelectorAll('[data-rc-update-all]').forEach(b => b.addEventListener('click', () => act(a => a.recompUpdateAll(), r => t('{n} atualizada(s), {c} compilada(s){e}.', { n: r.updated || 0, c: r.compiled || 0, e: r.failed ? `, ${r.failed} com erro` : '' }), t('Atualizando recompilações em segundo plano…'))));
+    host.querySelectorAll('[data-rc-update-all]').forEach(b => b.addEventListener('click', () => act(a => a.recompUpdateAll(), r => t('{n} atualizada(s), {c} compilada(s){e}.', { n: r.updated || 0, c: r.compiled || 0, e: r.failed ? ', ' + t({ one: '1 com erro', other: '{n} com erro' }, { n: r.failed }) : '' }), t('Atualizando recompilações em segundo plano…'))));
     host.querySelectorAll('[data-rc-cancel-all]').forEach(b => b.addEventListener('click', () => { const a = api(); if (a && a.recompUpdateCancel) a.recompUpdateCancel(); }));
     host.querySelectorAll('[data-rc-toggle-compile]').forEach(b => b.addEventListener('click', () => act(a => a.recompUpdateConfig({ autoCompileAfterUpdate: !autoCompile }), r => r.autoCompileAfterUpdate ? t('Compilação automática ativada.') : t('Compilação automática desativada.'))));
     host.querySelectorAll('[data-rc-add]').forEach(b => b.addEventListener('click', () => act(a => a.recompAddDir(), r => (r && r.canceled ? '' : t('Pasta adicionada.')))));

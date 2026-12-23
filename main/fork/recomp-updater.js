@@ -155,8 +155,9 @@ async function defaultIsLauncherRunning() {
   try {
     const { stdout } = await execFileAsync('tasklist', ['/FI', 'IMAGENAME eq recomplauncher.exe', '/FO', 'CSV', '/NH'], { windowsHide: true, timeout: 5000 });
     return /recomplauncher\.exe/i.test(String(stdout || ''));
-  } catch {
-    return false;
+  } catch (e) {
+    // sem saber se ele está aberto, não dá para gravar o library.json com segurança
+    throw new Error('Não deu para conferir se o RecompLauncher está fechado: ' + e.message);
   }
 }
 
@@ -204,33 +205,71 @@ async function downloadFile(fetchFn, url, destTmp, { onProgress, signal } = {}) 
   return { bytes: received, sha256: hash.digest('hex') };
 }
 
-// Aplica os arquivos extraídos sobre a pasta do jogo, preservando saves e retornando a lista de arquivos instalados
-async function overlayExtracted(srcDir, dstDir, protectedRelPaths = new Set()) {
-  const installedFiles = [];
-  const normRel = p => p.split(path.sep).join('/').toLowerCase();
+const relKey = rel => String(rel || '').replace(/\\/g, '/').replace(/^\.?\//, '').toLowerCase();
 
-  const walk = async (curSrc, relPrefix) => {
-    const ents = await fsp.readdir(curSrc, { withFileTypes: true });
-    for (const e of ents) {
-      const rel = relPrefix ? path.join(relPrefix, e.name) : e.name;
-      const srcPath = path.join(curSrc, e.name);
-      const dstPath = path.join(dstDir, rel);
-      const relNorm = normRel(rel);
-      const isProtected = protectedRelPaths.has(relNorm) || (!relPrefix && e.isDirectory() && USER_DIR.test(e.name)) || (!relPrefix && e.isFile() && USER_FILE.test(e.name));
-      if (e.isDirectory()) {
-        if (isProtected && await fsx.exists(dstPath)) continue;
-        await fsp.mkdir(dstPath, { recursive: true });
-        await walk(srcPath, rel);
-      } else if (e.isFile()) {
-        if (isProtected && await fsx.exists(dstPath)) continue;
-        await fsp.mkdir(path.dirname(dstPath), { recursive: true });
-        await fsp.copyFile(srcPath, dstPath);
-        installedFiles.push(rel.split(path.sep).join('/'));
-      }
+// Do jogador: pasta ou arquivo de save/configuração na raiz do jogo, ou o que o manifesto lista em `saves` (e tudo
+// que estiver dentro). A mesma regra vale para sobrescrever e para limpar o que sobrou da versão antiga.
+function isUserPath(rel, protectedRels = new Set()) {
+  const k = relKey(rel);
+  if (!k) return false;
+  const parts = k.split('/');
+  if (parts.length > 1 ? USER_DIR.test(parts[0]) : (USER_FILE.test(k) || USER_DIR.test(k))) return true;
+  for (let i = parts.length; i > 0; i--) if (protectedRels.has(parts.slice(0, i).join('/'))) return true;
+  return false;
+}
+
+// Troca de arquivos com volta: o que sai do jogo vai para `backupDir` (mesmo disco, só renomeia); se algo falhar no
+// meio, `undo` devolve tudo e o jogo continua na versão que estava.
+function createSwap(gameDir, backupDir) {
+  const moved = [], created = [];
+  const aside = async rel => {
+    const bak = path.join(backupDir, rel);
+    await fsp.mkdir(path.dirname(bak), { recursive: true });
+    await fsp.rename(path.join(gameDir, rel), bak);
+    moved.push(rel);
+  };
+  return {
+    aside,
+    async put(srcPath, rel) {
+      const dst = path.join(gameDir, rel);
+      if (await fsx.exists(dst)) await aside(rel);
+      await fsp.mkdir(path.dirname(dst), { recursive: true });
+      created.push(rel);
+      await fsp.copyFile(srcPath, dst);
+    },
+    async undo() {
+      const failed = [];
+      for (const rel of created.splice(0).reverse()) await fsp.rm(path.join(gameDir, rel), { force: true }).catch(e => failed.push(`${rel}: ${e.message}`));
+      for (const rel of moved.splice(0).reverse()) await fsp.rename(path.join(backupDir, rel), path.join(gameDir, rel)).catch(e => failed.push(`${rel}: ${e.message}`));
+      return failed;
+    }
+  };
+}
+
+// Aplica os arquivos extraídos sobre a pasta do jogo, sem tocar no que é do jogador. Devolve todos os arquivos do
+// pacote que são do jogo (o que é do jogador fica fora da lista).
+async function overlayExtracted(srcDir, dstDir, protectedRels, swap) {
+  const installed = [];
+  const walk = async (cur, prefix) => {
+    for (const e of await fsp.readdir(cur, { withFileTypes: true })) {
+      const rel = prefix ? path.join(prefix, e.name) : e.name;
+      if (e.isDirectory()) { await walk(path.join(cur, e.name), rel); continue; }
+      if (!e.isFile()) continue;
+      const mine = isUserPath(rel, protectedRels);
+      if (mine && await fsx.exists(path.join(dstDir, rel))) continue;
+      await swap.put(path.join(cur, e.name), rel);
+      if (!mine) installed.push(rel.split(path.sep).join('/'));
     }
   };
   await walk(srcDir, '');
-  return installedFiles;
+  return installed;
+}
+
+// Linha para o cmd.exe rodar um .bat: cada parte entre aspas e o /s tirando só o par de fora, para pasta com espaço,
+// parêntese ou & funcionar (igual a main/launcher.js).
+function batArgs(program, args) {
+  const q = s => '"' + String(s).replace(/"/g, '') + '"';
+  return ['/d', '/s', '/c', '"' + [program, ...args].map(q).join(' ') + '"'];
 }
 
 // Atualiza o library.json do RecompLauncher de forma atômica, criando backup antes
@@ -241,7 +280,6 @@ async function updateLibraryJson(libraryFile, gameKey, patch, now = Date.now) {
   if (!lib || !lib.installed || !lib.installed[gameKey]) return false;
 
   const entry = lib.installed[gameKey];
-  const prevFiles = Array.isArray(entry.files) ? entry.files.slice() : [];
   if (patch.tag && entry.tag && entry.tag !== patch.tag) entry.prev_tag = entry.tag;
   if (patch.tag) entry.tag = patch.tag;
   if (patch.version) entry.version = patch.version;
@@ -255,7 +293,13 @@ async function updateLibraryJson(libraryFile, gameKey, patch, now = Date.now) {
   const bakFile = `${libraryFile}.orbitals.bak`;
   await fsp.writeFile(bakFile, raw, 'utf8');
   await fsx.writeJsonAtomic(libraryFile, lib);
-  return { prevFiles };
+  return true;
+}
+
+async function installedFiles(libraryFile, gameKey) {
+  const lib = JSON.parse((await fsp.readFile(libraryFile, 'utf8')).replace(/^\uFEFF/, ''));
+  const entry = lib && lib.installed && lib.installed[gameKey];
+  return entry && Array.isArray(entry.files) ? entry.files.map(String) : [];
 }
 
 function createRecompUpdater({
@@ -309,14 +353,25 @@ function createRecompUpdater({
     try { onProgress({ ...status }); } catch (e) { log('[fork:recomp-updater] onProgress:', e.message); }
   }
 
+  // o .bat abre outros programas: fechar só o cmd.exe deixaria a compilação rodando sozinha
+  function killTree(child) {
+    if (!child) return;
+    if (process.platform === 'win32' && child.pid) {
+      execFile('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true }, e => { if (e) log('[fork:recomp-updater] taskkill:', e.message); });
+      return;
+    }
+    try { child.kill(); } catch (e) { log('[fork:recomp-updater] kill:', e.message); }
+  }
+
   async function runCompile(cmd, game) {
     return new Promise((resolve, reject) => {
       const bin = cmd.isBat ? (process.env.ComSpec || 'cmd.exe') : cmd.program;
-      const argv = cmd.isBat ? ['/d', '/c', cmd.program, ...cmd.args] : cmd.args;
+      const argv = cmd.isBat ? batArgs(cmd.program, cmd.args) : cmd.args;
       const child = spawnFn(bin, argv, {
         cwd: cmd.cwd,
         windowsHide: true,
         shell: false,
+        windowsVerbatimArguments: cmd.isBat,
         stdio: ['ignore', 'pipe', 'pipe']
       });
       activeChild = child;
@@ -326,7 +381,8 @@ function createRecompUpdater({
       const timer = setTimeout(() => {
         if (settled) return;
         settled = true;
-        try { child.kill(); } catch {}
+        activeChild = null;
+        killTree(child);
         reject(new Error('Compilação excedeu o tempo limite.'));
       }, cmd.timeoutSec * 1000);
 
@@ -378,6 +434,9 @@ function createRecompUpdater({
     const slug = game.id.replace(/[^a-z0-9_-]/gi, '').slice(0, 60) || 'recomp';
     const zipTmp = path.join(dlDir || path.dirname(game.dir), `${slug}-${now()}.zip.tmp`);
     const workDir = `${game.dir}.atualizando-${now()}`;
+    const backupDir = `${game.dir}.antes-${now()}`;
+    let swap = null;
+    let keepBackup = false;
     activeAbort = new AbortController();
 
     try {
@@ -397,6 +456,10 @@ function createRecompUpdater({
       }
 
       if (cancelFlag) throw new Error('Atualização cancelada.');
+      if (typeof fsp.statfs === 'function') {
+        const disk = await fsp.statfs(path.dirname(game.dir));
+        if (disk.bavail * disk.bsize < dl.bytes * 3) throw new Error('Pouco espaço livre no disco para extrair a versão nova.');
+      }
 
       emit({ phase: 'extracting', current: { id: game.id, title: game.title }, pct: 0, message: 'Extraindo atualização…' });
       const res = await extract(zipTmp, workDir, null, { maxBytes: MAX_UNPACKED_BYTES, maxEntries: 60000 });
@@ -407,33 +470,40 @@ function createRecompUpdater({
       try {
         const curMan = JSON.parse(await fsp.readFile(path.join(game.dir, 'recomplauncher.json'), 'utf8'));
         for (const s of (Array.isArray(curMan.saves) ? curMan.saves : [])) {
-          const clean = String(s || '').replace(/^\{install\}[\\/]/i, '').replace(/\\/g, '/').toLowerCase();
+          const clean = relKey(String(s || '').replace(/^\{install\}[\\/]/i, '')).replace(/\/+$/, '');
           if (clean) protectedRels.add(clean);
         }
-      } catch { /* sem manifesto anterior */ }
+      } catch (e) {
+        // sem manifesto é normal; manifesto que não dá para ler não pode virar "nenhum save para proteger"
+        if (e.code !== 'ENOENT') throw new Error('Não deu para ler o recomplauncher.json do jogo; nada foi trocado.');
+      }
+      if (cancelFlag) throw new Error('Atualização cancelada.');
+      // o download demora: o jogo ou o RecompLauncher podem ter aberto nesse meio tempo
+      if (isGameRunning()) throw new Error('Feche o jogo antes de atualizar.');
+      if (await isLauncherRunning()) throw new Error('Feche o RecompLauncher antes de atualizar pelo Orbitals.');
 
-      const newFiles = await overlayExtracted(unpacked, game.dir, protectedRels);
       const newVersion = String(game.latest || '').replace(/^v/i, '') || game.latest;
+      swap = createSwap(game.dir, backupDir);
+      const newFiles = await overlayExtracted(unpacked, game.dir, protectedRels, swap);
 
-      const libRes = await updateLibraryJson(recomp.file, game.key, {
+      // O que era da versão anterior e não veio na nova sai junto, menos o que é do jogador
+      const newSet = new Set(newFiles.map(relKey));
+      for (const oldRel of await installedFiles(recomp.file, game.key)) {
+        const key = relKey(oldRel);
+        if (!key || newSet.has(key) || isUserPath(key, protectedRels)) continue;
+        const full = path.resolve(game.dir, oldRel);
+        if (!isInsideDir(full, game.dir) || !(await fsx.isFile(full))) continue;
+        await swap.aside(path.relative(game.dir, full));
+      }
+
+      if (!(await updateLibraryJson(recomp.file, game.key, {
         tag: game.latest,
         version: newVersion,
         asset: asset.name,
         sha256: dl.sha256,
         files: newFiles
-      }, now);
-
-      // Remove arquivos obsoletos que pertenciam à versão anterior e não estão na nova (nunca toca em saves)
-      if (libRes && Array.isArray(libRes.prevFiles)) {
-        const newSet = new Set(newFiles.map(f => f.toLowerCase()));
-        for (const oldRel of libRes.prevFiles) {
-          const norm = String(oldRel || '').replace(/\\/g, '/').toLowerCase();
-          if (!norm || newSet.has(norm) || protectedRels.has(norm)) continue;
-          const full = path.resolve(game.dir, oldRel);
-          if (!isInsideDir(full, game.dir)) continue;
-          await fsp.unlink(full).catch(() => {});
-        }
-      }
+      }, now))) throw new Error('O jogo não está mais na biblioteca do RecompLauncher; nada foi trocado.');
+      swap = null; // gravado: daqui para a frente a versão nova é a que vale
 
       let compiled = false;
       let skippedCompile = '';
@@ -444,9 +514,16 @@ function createRecompUpdater({
         const cmd = resolvePrepareCommand(manifest, game, game.dir);
         if (cmd.ok) {
           emit({ phase: 'compiling', current: { id: game.id, title: game.title }, pct: 0, message: 'Iniciando compilação…' });
-          await runCompile(cmd, game);
-          await updateLibraryJson(recomp.file, game.key, { setUp: game.latest }, now);
-          compiled = true;
+          // a atualização já valeu: compilação que falha vira aviso, não "não atualizou"
+          try {
+            await runCompile(cmd, game);
+            if (await isLauncherRunning()) throw new Error('O RecompLauncher abriu durante a compilação; confira o jogo por lá.');
+            await updateLibraryJson(recomp.file, game.key, { setUp: game.latest }, now);
+            compiled = true;
+          } catch (e) {
+            log('[fork:recomp-updater] compilação de', game.title, ':', e.message);
+            skippedCompile = e.message;
+          }
         } else if (cmd.reason === 'missing_input') {
           skippedCompile = 'Arquivo do jogo original (dump/ROM) não encontrado para compilar automaticamente.';
         }
@@ -454,10 +531,22 @@ function createRecompUpdater({
 
       await recomp.refresh({ force: true });
       return { id: game.id, title: game.title, ok: true, version: game.latest, compiled, skippedCompile };
+    } catch (e) {
+      if (swap) {
+        const failed = await swap.undo();
+        if (failed.length) {
+          keepBackup = true;
+          log('[fork:recomp-updater] não voltou tudo de', game.title, '; cópia em', backupDir, ':', failed.slice(0, 5).join(' | '));
+          throw new Error(`${e.message} Parte dos arquivos antigos ficou guardada em ${backupDir}.`);
+        }
+      }
+      throw e;
     } finally {
       activeAbort = null;
-      await fsp.unlink(zipTmp).catch(() => {});
-      await fsp.rm(workDir, { recursive: true, force: true }).catch(() => {});
+      const clean = (p, dir) => fsp.rm(p, { recursive: dir, force: true }).catch(err => log('[fork:recomp-updater] temporário não removido:', p, err.message));
+      await clean(zipTmp, false);
+      await clean(workDir, true);
+      if (!keepBackup) await clean(backupDir, true);
     }
   }
 
@@ -550,8 +639,8 @@ function createRecompUpdater({
 
   function cancel() {
     cancelFlag = true;
-    if (activeAbort) { try { activeAbort.abort(); } catch {} }
-    if (activeChild) { try { activeChild.kill(); } catch {} }
+    if (activeAbort) activeAbort.abort();
+    killTree(activeChild);
     return { ok: true };
   }
 
@@ -575,7 +664,8 @@ module.exports = {
   pickAsset,
   parseProgressLine,
   resolvePrepareCommand,
-  overlayExtracted,
+  isUserPath,
+  batArgs,
   updateLibraryJson,
   DOWNLOAD_URL_RE
 };
