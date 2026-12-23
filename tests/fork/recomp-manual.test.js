@@ -90,7 +90,7 @@ test('recomp manual: Extrair e trocar unpacks next to the old folder, carries sa
     const m = createRecompManual({ dataDir: s.data, extract: extractZipSafe, notify: n => notes.push(n) });
     await m.addDir(s.root);
     await m.scan();
-    assert.deepEqual(notes.map(n => [n.kind, n.game.latest, n.manual]), [['one', '0.1.6', true]]);
+    assert.deepEqual(notes.map(n => [n.kind, n.games && n.games[0] && n.games[0].latest, n.manual]), [['many', '0.1.6', true]]);
     const id = m.entries()[0].id;
     const r = await m.apply(id);
     assert.equal(r.version, '0.1.6');

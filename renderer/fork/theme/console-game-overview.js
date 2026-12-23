@@ -55,11 +55,24 @@
     return actBtn('fav', ` fkg-icon-btn${fav ? ' sel' : ''}`, `data-fav aria-pressed="${fav}" aria-label="${lbl}" title="${lbl}"`, lbl, fav ? star.replace('fill="none"', 'fill="currentColor"') : star);
   }
 
+  function steamUpdateAppId(g) {
+    if (!g || g.installed === false) return '';
+    const isSteam = g.kind === 'steam' || /^steam-\d+$/.test(String(g.id || ''));
+    if (!isSteam) return '';
+    const b = root.FORK_STEAM_DOWNLOADS && typeof root.FORK_STEAM_DOWNLOADS.getBadge === 'function' ? root.FORK_STEAM_DOWNLOADS.getBadge(g.id) : null;
+    if (!b || b.state !== 'update_required') return '';
+    const m = /^steam-(\d+)$/.exec(String(g.id || ''));
+    return String(g.appid || (m ? m[1] : '')).trim();
+  }
+
   function actionsHtml(owner, h) {
     const g = owner.game, link = trailerLink(null, (g.info || {}).video), menu = t('Opções do jogo');
+    const recompBtn = root.FORK_RECOMP ? root.FORK_RECOMP.actionHtml(g) : '';
+    const steamUpd = !recompBtn ? steamUpdateAppId(g) : '';
+    const steamBtn = steamUpd ? actBtn('steam-update', ' fkg-recomp-update', `data-steam-update="${h.esc(steamUpd)}"`, t('Atualizar na Steam'), `${ICON('download')}<span>${t('Atualizar')}</span>`) : '';
     return actionIds(g, true, !!h.hasMenu).map(id => {
       const ni = id === 'install', lbl = ni ? t('Instalar') : t('Jogar');
-      if (ni || id === 'play') return actBtn('play', ` fkg-play${ni ? ' fkg-install' : ''}`, 'data-play data-fx-default', lbl, `${ni ? ICON('download') : ICO_PLAY}<span>${lbl}</span>`);
+      if (ni || id === 'play') return actBtn('play', ` fkg-play${ni ? ' fkg-install' : ''}`, 'data-play data-fx-default', lbl, `${ni ? ICON('download') : ICO_PLAY}<span>${lbl}</span>`) + recompBtn + steamBtn;
       if (id === 'trailer') return actBtn('trailer', '', `data-trailer-full${link ? '' : ' hidden'}`, t('Ver trailer com som'), `${ICO_FILM}<span>${t('Trailer')}</span>`);
       if (id === 'fav') return favButtonHtml(h.isFavorite(g));
       return actBtn('menu', ' fkg-icon-btn', `data-gmenu aria-haspopup="dialog" aria-label="${menu}" title="${menu}"`, menu, root.FORK_GAME_STATUS ? root.FORK_GAME_STATUS.svg('sliders-horizontal') : ICON('tag'));

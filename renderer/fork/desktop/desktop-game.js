@@ -335,6 +335,12 @@
     const meta = [inf.dev, String(inf.release || inf.year || '').slice(0, 4)].filter(x => x && x !== '').join(' · ');
     const tags = rules.stateTags({ status: st.status, fav: st.fav, vault: !!st.vault, manual: hasManual(), modsActive: st.modsActive });
     const ni = game.installed === false, store = (shelf && shelf.name) || 'Steam';
+    const rcUpd = !ni && game.recomp && game.recomp.update ? game.recomp : null;
+    const steamBadge = !ni && !rcUpd && (game.kind === 'steam' || /^steam-\d+$/.test(String(game.id || ''))) && root.FORK_STEAM_DOWNLOADS && typeof root.FORK_STEAM_DOWNLOADS.getBadge === 'function' ? root.FORK_STEAM_DOWNLOADS.getBadge(game.id) : null;
+    const steamUpd = steamBadge && steamBadge.state === 'update_required';
+    const updBtn = rcUpd
+      ? `<button type="button" class="fkd-btn fkd-upd" data-recomp-update="${rcUpd.manual ? 'manual' : 'launcher'}" data-recomp-id="${esc(game.id)}">${ICONS.dl}<span>${rcUpd.manual ? t('Extrair e trocar para {v}', { v: esc(rcUpd.latest) }) : t('Atualizar para {v}', { v: esc(rcUpd.latest) })}</span></button>`
+      : (steamUpd ? `<button type="button" class="fkd-btn fkd-upd" data-dg="steam-update">${ICONS.dl}<span>${t('Atualizar')}</span></button>` : '');
 
     st.host.innerHTML = `
       <div class="fkd-game" data-game-id="${esc(game.id)}">
@@ -354,6 +360,7 @@
               ${ni ? `<div class="fkd-act-top">${t('Você tem este jogo na {loja}.<br>Instalar abre a {loja}.', { loja: esc(store) })}</div>` : ''}
               <div class="fkd-act-row">
                 ${ni ? `<button type="button" class="fkd-play" data-dg="install">${ICONS.dl}<span>${t('Instalar')}</span></button>` : `<button type="button" class="fkd-play" data-dg="play">${ICONS.play}<span>${t('Jogar')}</span></button>`}
+                ${updBtn}
                 <button type="button" class="fkd-sq ${st.fav ? 'on' : ''}" data-dg="fav" aria-pressed="${st.fav}" title="${st.fav ? t('Tirar dos favoritos') : t('Favoritar')}" aria-label="${st.fav ? t('Tirar dos favoritos') : t('Favoritar')}">${st.fav ? ICONS.starOn : ICONS.star}</button>
                 <button type="button" class="fkd-sq" data-dg="more" title="${t('Mais opções')}" aria-label="${t('Mais opções')}">${ICONS.more}</button>
               </div>
@@ -381,6 +388,13 @@
     on('[data-dg="back"]', () => goBack());
     on('[data-dg="play"]', () => { const { game, shelf, ctx } = st; if (ctx && ctx.launchGame) ctx.launchGame(game, shelf); });
     on('[data-dg="install"]', () => { const { game, ctx } = st; if (ctx && ctx.installGame) ctx.installGame(game); });
+    on('[data-dg="steam-update"]', () => {
+      const m = /^steam-(\d+)$/.exec(String((st && st.game && st.game.id) || ''));
+      const appid = String((st && st.game && st.game.appid) || (m ? m[1] : '')).trim();
+      if (root.FORK_STEAM_DOWNLOADS && root.FORK_STEAM_DOWNLOADS.trigger) root.FORK_STEAM_DOWNLOADS.trigger('openDownloads', appid);
+      else if (forkApi() && forkApi().steamAction) forkApi().steamAction({ action: 'openDownloads', appid });
+    });
+    if (root.FORK_RECOMP) root.FORK_RECOMP.wire(h);
     on('[data-dg="fav"]', () => toggleFav());
     on('[data-dg="more"]', e => { if (root.FORK_DESKTOP_GAME_MENU) root.FORK_DESKTOP_GAME_MENU.open(helpers(), e.currentTarget); });
     h.querySelectorAll('[data-dsess]').forEach(b => b.addEventListener('click', () => openSession(Number(b.dataset.dsess) || 0)));

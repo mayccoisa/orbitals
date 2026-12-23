@@ -345,5 +345,23 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Nenhum jogo encontrado.": "No games found.",
   "Ordenar anotações": "Sort notes",
   "Mais notas": "Most notes",
-  "A–Z": "A–Z"
+  "A–Z": "A–Z",
+  // [FORK] atualizador e compilador de recomps
+  "Atualizando ({i}/{tot}): {jogo}": "Updating ({i}/{tot}): {jogo}",
+  "Clique para cancelar.": "Click to cancel.",
+  "Atualizar 1 recompilação agora": "Update 1 recompilation now",
+  "Atualizar todas as {n} recompilações agora": "Update all {n} recompilations now",
+  "Baixa e extrai por debaixo dos panos e inicia a compilação em fila quando disponível.": "Downloads and extracts in the background and queues compilation when available.",
+  "Compilar automaticamente após atualizar: {est}": "Compile automatically after updating: {est}",
+  "Quando a recompilação tiver receita de preparo (prepare) e o arquivo original já salvo, inicia a compilação automaticamente em fila (1 por vez).": "When the recompilation has a prepare recipe and the original game file saved, automatically starts compiling in a queue (1 at a time).",
+  "{n} atualizada(s), {c} compilada(s){e}.": "{n} updated, {c} compiled{e}.",
+  "Atualizando recompilações em segundo plano…": "Updating recompilations in the background…",
+  "Compilação automática ativada.": "Automatic compilation enabled.",
+  "Compilação automática desativada.": "Automatic compilation disabled.",
+  "Baixando {pct}%…": "Downloading {pct}%…",
+  "Extraindo atualização…": "Extracting update…",
+  "Compilando {pct}%…": "Compiling {pct}%…",
+  "Atualizado e compilado ({v})": "Updated and compiled ({v})",
+  "Atualizado para {v}": "Updated to {v}",
+  "Não deu para atualizar": "Could not update"
 });
