@@ -21,12 +21,12 @@ const NI = [
   { gameId: 'steam-1', appid: '1', title: 'Já instalado', installed: false }
 ];
 
-function boot({ withRules = true, profile = { id: 'p1', name: 'A' }, gameStats = {} } = {}) {
+function boot({ extra = [], confirm = null, withRules = true, profile = { id: 'p1', name: 'A' }, gameStats = {} } = {}) {
   const calls = { actions: [], launches: [], updates: [], state: 0 };
   let steamListener = null, ctx = null;
   const hubEl = { classList: { contains: c => c === 'open', add() {}, remove() {} }, setAttribute() {}, querySelector: () => null, querySelectorAll: () => [] };
   const shelves = [
-    { id: 'pc', kind: 'steam', name: 'PC', games: [{ kind: 'steam', id: 'steam-1', appid: '1', title: 'Portal' }, { kind: 'steam', source: 'epic', id: 'epic-1', title: 'RL' }] },
+    { id: 'pc', kind: 'steam', name: 'PC', games: [{ kind: 'steam', id: 'steam-1', appid: '1', title: 'Portal' }, { kind: 'steam', source: 'epic', id: 'epic-1', title: 'RL' }, ...extra] },
     { id: 'snes', kind: 'console', name: 'SNES', games: [{ kind: 'rom', id: 'snes:a', title: 'Mario' }] }
   ];
   const sb = {
@@ -53,6 +53,8 @@ function boot({ withRules = true, profile = { id: 'p1', name: 'A' }, gameStats =
     FORK_LAYOUT_RECOMP_HUB: { mount(_e, c) { ctx = c; }, unmount() {}, render() {}, handleAction: () => false }
   };
   sb.window = sb;
+  if (confirm) sb.FORK_CONFIRM = confirm;
+  if (withRules) vm.runInNewContext(read('renderer/fork/util/mesmo-jogo.js'), sb);
   if (withRules) vm.runInNewContext(read('renderer/fork/util/lojas-rules.js'), sb);
   vm.runInNewContext(read('renderer/fork/layouts/manager.js'), sb);
   sb.FORK_HUB.init();
@@ -192,4 +194,35 @@ test('manager: horas por biblioteca saem das sessões; a de PC vai para a loja d
   assert.equal(p.snes.yearSec, 5);
   assert.equal(p.all.yearSec, 1122, 'Toda a Biblioteca soma cada sessão uma vez');
   assert.equal(p.all.totalSec, 1217);
+});
+
+test('card único (D9): instalado em duas lojas vira um card, e Jogar pergunta a loja', async () => {
+  const asked = [];
+  const h = boot({
+    extra: [{ kind: 'steam', source: 'epic', id: 'epic-p', title: 'Portal™' }],
+    gameStats: { 'epic-p': { systemId: 'pc', totalSec: 9, sessions: 1, lastMs: 50 } },
+    confirm: { pick: async o => { asked.push(plain(o)); return 'epic-p'; } }
+  });
+  await tick(); await tick(); await tick();
+  const ctx = h.ctx(), full = ctx.getStorePlatformsFull();
+  const all = ids(full.find(p => p.id === 'all'));
+  assert.ok(all.includes('epic-p') && !all.includes('steam-1'), 'fica a cópia jogada por último');
+  assert.ok(ids(full.find(p => p.id === 'steam')).includes('steam-1'), 'a loja continua com o dela');
+  await ctx.launchGame({ id: 'steam-1', title: 'Portal' }, null);
+  same(asked[0].options, [{ id: 'epic-p', label: 'Epic Games' }, { id: 'steam-1', label: 'Steam' }]);
+  same(h.calls.launches, ['epic-p']);
+});
+
+test('card único (D9): com uma cópia só instalada, Jogar e abrir usam essa sem perguntar', async () => {
+  const h = boot({ extra: [{ kind: 'steam', source: 'epic', id: 'epic-h', title: 'Hades' }], confirm: { pick: async () => { throw new Error('não devia perguntar'); } } });
+  await tick();
+  const ctx = h.ctx();
+  ctx.getStorePlatforms(); await tick(); await tick();
+  const ni = ctx.getStorePlatformsFull().find(p => p.id === 'steam').games.find(g => g.id === 'steam-10');
+  assert.equal(ni.installed, false);
+  assert.equal(ctx.installedCopy(ni).id, 'epic-h');
+  await ctx.launchGame(ni, null);
+  same(h.calls.launches, ['epic-h']);
+  same(h.calls.actions, []);
+  same(R.storesFact(ctx, ni), ['Lojas', 'Epic Games (instalado), Steam']);
 });

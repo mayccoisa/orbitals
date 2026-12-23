@@ -575,14 +575,28 @@ window.FORK_HUB = (() => {
     return lojasSt;
   }
   const lojasDo = (m, a, b) => { const st = lojas(); return st ? st[m](a, b) : null; };
-  const installGame = g => LR() && LR().installGame(forkApi(), g);
+  const installGame = g => pickStore(g, c => LR() && LR().installGame(forkApi(), c ? c.game : g));
+  // [FORK] D9: mesmo jogo em duas lojas (util/mesmo-jogo.js)
+  const MJ = () => window.FORK_MESMO_JOGO;
+  const storeGroups = () => { buildSplitPlatforms(); return splitMemo.groups; };
+  const gameStores = g => (g && storeGroups().get(g.id)) || null;
+  // Só uma cópia, ou só uma instalada: then(cópia ou null) na hora. Várias: pergunta a loja antes; desistir não faz nada.
+  function pickStore(game, then) {
+    const c = MJ() ? MJ().choose(storeGroups(), game) : { go: null };
+    if (!c.ask || !window.FORK_CONFIRM) return then(c.go || null);
+    return window.FORK_CONFIRM.pick({
+      title: c.install ? t('Instalar por qual loja?') : t('Jogar por qual loja?'), item: game.title,
+      options: c.ask.map(x => ({ id: x.id, label: x.name }))
+    }).then(id => { const x = c.ask.find(y => y.id === id); return x ? then(x) : null; });
+  }
   function buildSplitPlatforms(full) {
     const raw = (bridge() && bridge().getShelves ? bridge().getShelves() : []) || [];
     const sig = shelvesSignature(raw);
-    if (!splitMemo || !sameSignature(splitMemo.sig, sig)) {
-      const all = buildSplitPlatformsFrom(raw);
+    // a cópia principal de um jogo repetido depende de qual foi jogada por último: horas novas refazem a lista
+    if (!splitMemo || !sameSignature(splitMemo.sig, sig) || splitMemo.mj !== !!MJ() || (splitMemo.groups.size && splitMemo.stats !== cache.gameStats)) {
+      const { out: all, groups } = buildSplitPlatformsFrom(raw);
       lojasDo('scan', all);
-      splitMemo = { sig, all, out: LR() ? LR().installedView(all) : all };
+      splitMemo = { sig, groups, mj: !!MJ(), stats: cache.gameStats, all, out: LR() ? LR().installedView(all) : all };
     }
     return full ? splitMemo.all : splitMemo.out;
   }
@@ -625,7 +639,9 @@ window.FORK_HUB = (() => {
     }
 
     if (lojasNI && LR()) out = LR().mergeNotInstalled(out, lojasNI);
-    const allGames = [];
+    const gs = cache.gameStats || {};
+    const groups = MJ() ? MJ().groupStores(out, id => (gs[id] || {}).lastMs) : new Map();
+    let allGames = [];
     const seenIds = new Set();
     for (const p of out) {
       const realShelf = p._realShelf || p;
@@ -641,6 +657,7 @@ window.FORK_HUB = (() => {
       }
     }
 
+    if (groups.size) allGames = MJ().oneCard(allGames, groups);
     if (allGames.length) {
       out.unshift({
         id: 'all',
@@ -651,7 +668,7 @@ window.FORK_HUB = (() => {
       });
     }
 
-    return out;
+    return { out, groups };
   }
 
   function openTool(toolId, opts = {}) {
@@ -868,6 +885,11 @@ window.FORK_HUB = (() => {
       getStorePlatforms: () => buildSplitPlatforms(),
       getStorePlatformsFull: () => buildSplitPlatforms(true),
       installGame,
+      pickStore,
+      getGameStores: gameStores,
+      oneCard: (list, gameOf) => (MJ() ? MJ().oneCard(list, storeGroups(), gameOf) : list),
+      // a cópia instalada, quando a que foi aberta não está no disco
+      installedCopy: g => { const l = g && g.installed === false && gameStores(g); return (l && l[0].installed && l[0]) || null; },
       getShowNotInstalled: id => !!lojasDo('getShow', id),
       setShowNotInstalled: (id, on) => lojasDo('setShow', id, on),
       isNewGame: g => !!lojasDo('isNew', g),
@@ -899,7 +921,9 @@ window.FORK_HUB = (() => {
         return false;
       },
       playSfx: name => bridge() && bridge().playSfx && bridge().playSfx(name),
-      launchGame: (game, shelf) => {
+      launchGame: (game, shelf, chosen) => {
+        const copies = chosen ? null : gameStores(game);
+        if (copies && copies[0].installed) return pickStore(game, c => makeContext().launchGame(c.game, c.shelf, true));
         if (game && game.installed === false) return installGame(game);
         if (!bridge()) return;
         if (blockRelaunch(game)) return; // D6: o jogo já está em sessão
@@ -915,6 +939,8 @@ window.FORK_HUB = (() => {
       },
       openDetails: (game, shelf) => {
         if (!game) return;
+        const own = makeContext().installedCopy(game);
+        if (own) { game = own.game; shelf = own.shelf; }
         const realShelf = (game && game._realShelf) || (shelf && shelf._realShelf) || shelf;
         // Modo Desktop (D1, D11): jogo abre como página no menu lateral, sem gravar o layout
         if (activeTheme !== 'console' && window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.openGame) {
@@ -1560,6 +1586,7 @@ window.FORK_HUB = (() => {
   const CONSOLE_JS = [
     'fork/util/arte-fundo.js',
     'fork/theme/focus-engine.js',
+    'fork/util/mesmo-jogo.js',
     'fork/util/lojas-rules.js',
     'fork/theme/console-home.js',
     'fork/theme/console-collections.js',
@@ -1770,6 +1797,7 @@ window.FORK_HUB = (() => {
       .then(() => (window.FORK_ARTE ? null : add('link', { rel: 'stylesheet', href: 'fork/util/arte-fundo.css' }).then(() => add('script', { src: 'fork/util/arte-fundo.js' })))) // arte de fundo ajustada à tela
       .then(() => add('script', { src: 'fork/util/achievement-rules.js' }))
       .then(() => add('script', { src: 'fork/desktop/desktop-game-rules.js' }))
+      .then(() => (MJ() ? null : add('script', { src: 'fork/util/mesmo-jogo.js' })))
       .then(() => (LR() ? null : add('script', { src: 'fork/util/lojas-rules.js' })))
       .then(() => (window.FORK_CONSOLE_MANUAL ? null : add('script', { src: 'fork/theme/console-manual.js' }))) // mergeManualSources e PDF
       .then(() => (window.FORK_CONSOLE_MODS ? null : add('script', { src: 'fork/theme/console-mods.js' }))) // conflictSummary

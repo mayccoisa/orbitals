@@ -294,7 +294,7 @@
     const el = root.document.createElement('div');
     el.className = 'fkc-search-layer';
     el.setAttribute('data-fx-hints', `ok:${t('Selecionar')};x:${t('Apagar')};y:${t('Espaço')};rb:${t('Resultados')};back:${t('Fechar')}`);
-    const entries = flattenShelves(ctx && ctx.getShelves ? ctx.getShelves() : []);
+    const flat = flattenShelves(ctx && ctx.getShelves ? ctx.getShelves() : []), entries = ctx && ctx.oneCard ? ctx.oneCard(flat, e => e.game) : flat;
     st = { rootEl, ctx, engine, el, entries, results: [], query: String(initialQuery || ''), opener: engine.focused ? engine.focused() : null };
     el.innerHTML = buildMarkup();
     shell.appendChild(el);

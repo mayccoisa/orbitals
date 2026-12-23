@@ -221,7 +221,7 @@
       ${stripHtml(strip)}
       <div class="fkd-ov-grid">
         ${timeCardHtml({ totalSec, sessions, longestSec: Number(act.longestSec) || 0 }, stats)}
-        ${sideHtml(checks, rules.techFacts(game, shelf))}
+        ${sideHtml(checks, [root.FORK_LOJAS_RULES ? root.FORK_LOJAS_RULES.storesFact(ctx, game) : null].filter(Boolean).concat(rules.techFacts(game, shelf)))}
       </div>`;
   }
 

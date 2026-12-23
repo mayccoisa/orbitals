@@ -27,6 +27,27 @@
     });
   }
 
+  /** Escolher um entre poucos: um botão por opção, o primeiro com o foco. → Promise<id ou null>. */
+  function pick({ title, item = '', text = '', options }) {
+    if (!root.FORK_MODAL) return Promise.resolve(null);
+    return new Promise(resolve => {
+      const tv = root.document.body.classList.contains('fkc-console-theme'), opener = root.document.activeElement;
+      let got = null;
+      const back = root.FORK_MODAL.open({
+        id: 'fkConfirm', ariaLabel: title,
+        onClose: () => { if (opener && opener.isConnected && opener.focus) opener.focus({ preventScroll: true }); resolve(got); },
+        html: `<div class="fk-modal fkcf fkcf-pick${tv ? ' is-console' : ''}">
+          <div class="fkcf-head"><h2>${esc(title)}</h2></div>${item ? `<p class="fkcf-item">${esc(item)}</p>` : ''}${text ? `<p>${esc(text)}</p>` : ''}
+          <div class="fkcf-opts">${options.map((o, i) => `<button type="button" class="fk-btn${i ? '' : ' fk-pad-focus'}" data-cfo="${i}"><span>${esc(o.label)}</span>${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</button>`).join('')}</div>
+          <div class="fkcf-acts"><button type="button" class="fk-btn" data-cf="no">${esc(t('Cancelar'))}</button></div>
+        </div>`
+      });
+      back.querySelectorAll('[data-cfo]').forEach(b => b.addEventListener('click', () => { got = options[+b.dataset.cfo].id; back._fkClose(); }));
+      back.querySelector('[data-cf="no"]').addEventListener('click', () => back._fkClose());
+      back.querySelector('[data-cfo]').focus({ preventScroll: true });
+    });
+  }
+
   /** Textos dos mods e dos saves, iguais nos dois modos. */
   const removeMod = mod => ask({
     title: t('Remover este mod?'), item: mod && mod.name, action: t('Remover mod'),
@@ -44,5 +65,5 @@
     note: t('Antes, o Orbitals guarda uma cópia do save atual.')
   });
 
-  root.FORK_CONFIRM = { ask, removeMod, deleteSave, restoreSave, TRASH };
+  root.FORK_CONFIRM = { ask, pick, removeMod, deleteSave, restoreSave, TRASH };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -229,6 +229,8 @@
     const w = Object.create(base);
     w.openDetails = (g, shelf, initialTab) => {
       if (!g) return;
+      const own = base.installedCopy && base.installedCopy(g); // mesmo jogo em outra loja, instalado: abre esse
+      if (own) { g = own.game; shelf = own.shelf; }
       const realShelf = (g && g._realShelf) || (shelf && shelf._realShelf) || shelf;
       if (game() && engine && rootEl && game().open(g, realShelf, base, engine, $('.fkc'), initialTab)) return;
       base.openDetails(g, shelf);

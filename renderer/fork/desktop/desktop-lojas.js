@@ -59,13 +59,15 @@
 
   const show = (ctx, id) => !!(ctx && ctx.getShowNotInstalled && ctx.getShowNotInstalled(id));
   const fullFlat = ctx => flatten(ctx && ctx.getStorePlatformsFull ? ctx.getStorePlatformsFull() : [], ctx && ctx.getPlatformMeta ? ctx.getPlatformMeta() : null);
-  const inLib = (items, id) => (id === 'all' ? items : items.filter(x => x.platId === id));
+  // Toda a Biblioteca conta o jogo repetido em duas lojas uma vez só (D9); a loja conta os dela
+  const inLib = (items, id, ctx) => (id !== 'all' ? items.filter(x => x.platId === id) : ctx && ctx.oneCard ? ctx.oneCard(items, x => x.g) : items);
 
   // Lista que a grade da biblioteca usa: completa, com os não instalados só se a preferência da biblioteca estiver ligada.
   function libAll(ctx, libId, fallback) {
     if (!ctx || !ctx.getStorePlatformsFull) return fallback;
     const on = show(ctx, libId || 'all');
-    return fullFlat(ctx).filter(x => on || isInst(x.g));
+    const items = fullFlat(ctx).filter(x => on || isInst(x.g));
+    return !libId || libId === 'all' ? inLib(items, 'all', ctx) : items;
   }
 
   function decorateCardNodes(cards, byId, ctx, isNew) {
@@ -93,7 +95,7 @@
   }
 
   function decorateLibrary(mainEl, ctx, libId, searching) {
-    const items = inLib(fullFlat(ctx), libId);
+    const items = inLib(fullFlat(ctx), libId, ctx);
     if (!items.length) return;
     const isNew = ctx.isNewGame ? g => ctx.isNewGame(g) : null;
     const c = counts(items, isNew), on = show(ctx, libId);
@@ -134,10 +136,10 @@
   function decoratePlatforms(mainEl, ctx) {
     const all = fullFlat(ctx);
     const isNew = ctx.isNewGame ? g => ctx.isNewGame(g) : null;
-    const tot = counts(all, isNew);
+    const tot = counts(inLib(all, 'all', ctx), isNew);
     mainEl.querySelectorAll('[data-rcplat]').forEach(card => {
       const n = card.querySelector('.rcd-plat-count');
-      const items = inLib(all, card.dataset.rcplat || 'all');
+      const items = inLib(all, card.dataset.rcplat || 'all', ctx);
       if (n && items.length) n.innerHTML = platCountHtml(counts(items, isNew));
     });
     const sub = mainEl.querySelector('.rcd-head .rcd-sub');
@@ -155,12 +157,13 @@
   let ready = null;
   function ensure(ctx) {
     if (!ready) {
-      ready = LR() ? Promise.resolve() : new Promise(resolve => {
+      const add = src => new Promise(resolve => {
         const n = document.createElement('script');
-        n.src = 'fork/util/lojas-rules.js';
+        n.src = src;
         n.onload = n.onerror = () => resolve();
         document.head.appendChild(n);
       });
+      ready = (root.FORK_MESMO_JOGO ? Promise.resolve() : add('fork/util/mesmo-jogo.js')).then(() => (LR() ? null : add('fork/util/lojas-rules.js')));
     }
     return ready.then(() => { if (ctx && ctx.getShowNotInstalled) ctx.getShowNotInstalled('all'); });
   }

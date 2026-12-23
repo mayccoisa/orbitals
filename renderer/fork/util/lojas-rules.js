@@ -134,6 +134,13 @@
     return touched ? out : platforms;
   }
 
+  // Linha "Lojas" da ficha do jogo (D9), nos dois modos: só quando ele existe em mais de uma. null = não há o que mostrar.
+  function storesFact(ctx, game) {
+    const list = ctx && ctx.getGameStores ? ctx.getGameStores(game) : null;
+    if (!list) return null;
+    return [t('Lojas'), list.map(x => (x.installed ? t('{loja} (instalado)', { loja: x.name }) : x.name)).join(', ')];
+  }
+
   // Nunca lança jogo não instalado: pede à Steam a instalação (steam://install, allowlist do steam-downloads).
   function installGame(fork, game) {
     const appid = game && (game.appid || String(game.id || '').replace(/^steam-/, ''));
@@ -184,7 +191,7 @@
   const api = {
     NEW_DAYS, isInstalled, mergeNotInstalled, showNotInstalled, setShowNotInstalled, visibleGames,
     countLibrary, countLabel, hiddenLabel, newLabel, settingsLibraries, accountStores, settingsRows, recordSeen, isNew, markOpened, countNew,
-    installedView, installGame, createStore
+    installedView, storesFact, installGame, createStore
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FORK_LOJAS_RULES = api;
