@@ -49,9 +49,16 @@ body.fk-theme-console .fk-bg-pill:not(.is-docked) {
   left: 24px;
 }
 /* Se uma gaveta lateral ou modal estiver aberta, recolhe discretamente */
-body:has(.fkf-layer, .fk-modal-backdrop) .fk-bg-pill:not(.is-docked) {
+body:has(.fkf-layer, .fk-modal-backdrop:not(.fkcs-backdrop)) .fk-bg-pill:not(.is-docked) {
   opacity: 0;
   pointer-events: none;
+}
+/* Nas Configurações do Console o andamento continua à vista, na faixa das dicas (que ficam à direita) */
+body:has(> .fkcs-backdrop) .fk-bg-pill:not(.is-docked) {
+  z-index: 1201;
+  bottom: 12px;
+  left: max(24px, 5vw);
+  font-size: max(14px, 0.9vw);
 }
 
 .fk-bg-row {

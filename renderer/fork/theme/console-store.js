@@ -126,22 +126,19 @@
   }
 
   let st = null;
-  let layerEl = null;
-  let layerMode = ''; // 'offer' | 'steamid' | 'filter'
-  let layerOpener = null;
-  let layerData = null;
+  const L = { el: null, mode: '', opener: null, data: null }; // camada aberta; mode: 'offer' | 'steamid' | 'filter'
 
   function isLayerOpen() {
-    return !!(layerEl && layerEl.isConnected && !layerEl.hidden);
+    return !!(L.el && L.el.isConnected && !L.el.hidden);
   }
 
   function isKeyboardOpen() {
-    return isLayerOpen() && (layerMode === 'steamid' || layerMode === 'filter');
+    return isLayerOpen() && (L.mode === 'steamid' || L.mode === 'filter');
   }
 
   function acceptsKey(key) {
     if (!isKeyboardOpen()) return false;
-    return layerMode === 'steamid' ? /^[0-9]$/.test(key) : /^[a-z0-9 ]$/i.test(key);
+    return L.mode === 'steamid' ? /^[0-9]$/.test(key) : /^[a-z0-9 ]$/i.test(key);
   }
 
   function sortLabel(id) {
@@ -342,17 +339,20 @@
   }
 
   function closeLayer() {
-    if (!layerEl) return;
-    const el = layerEl;
-    const prev = layerOpener;
+    if (!L.el) return;
+    const el = L.el;
+    const prev = L.opener;
     const eng = st && st.engine;
-    layerEl = null;
-    layerMode = '';
-    layerOpener = null;
-    layerData = null;
+    L.el = null;
+    L.mode = '';
+    L.opener = null;
+    L.data = null;
     el.hidden = true;
+    el.classList.remove('is-page');
+    const view = el.querySelector('.fks-viewer');
     el.innerHTML = '';
     if (eng) {
+      if (view) eng.popLayer(view);
       eng.popLayer(el);
       if (prev && prev.isConnected) eng.focus(prev, 'restore');
     }
@@ -372,126 +372,16 @@
     return el;
   }
 
-  function paintOfferModal() {
-    if (!isLayerOpen() || layerMode !== 'offer' || !layerData) return;
-    const { item, detail, loading, shots, activeShot } = layerData;
-    const matched = st ? matchLibraryByApp(item, st.libIdx) : null;
-    const title = (detail && detail.name) || item.name || t('Oferta');
-    const stageUrl = safeImg((shots[activeShot] && shots[activeShot].full) || (detail && detail.headerImage) || item.image);
-    const steamLogo = platLogoOf('steam');
-    const disc = detail && detail.discountPct > 0 ? detail.discountPct : item.discountPct;
-    const origPrice = (detail && detail.originalPriceText) || item.originalPriceText;
-    const nowPrice = (detail && detail.priceText) || item.priceText || t('Ver na Steam');
-    const desc = (detail && detail.shortDescription) || (loading ? t('Carregando sinopse e capturas da Steam…') : t('Abra na Steam para ver todos os detalhes desta página.'));
-    const facts = [];
-    if (detail && detail.developers && detail.developers.length) facts.push(t('Estúdio: {v}', { v: detail.developers.join(', ') }));
-    if (detail && detail.genres && detail.genres.length) facts.push(t('Gêneros: {v}', { v: detail.genres.join(' · ') }));
-    if (detail && detail.metacritic) facts.push(`Metacritic: ${detail.metacritic}`);
-    const steamUrl = safeUrl(item.url) || (item.appid ? `https://store.steampowered.com/app/${item.appid}/` : '');
-
-    layerEl.innerHTML = `<div class="fks-backdrop" data-fks-close></div>
-      <div class="fks-offer-dialog" role="dialog" aria-modal="true" aria-label="${esc(title)}">
-        <div class="fks-offer-media">
-          <div class="fks-offer-stage">${stageUrl ? `<img src="${esc(stageUrl)}" alt="${esc(title)}">` : ico('store')}</div>
-          ${shots.length ? `<div class="fks-offer-shots">${shots.map((s, i) => `<button type="button" class="fks-shot-btn${i === activeShot ? ' sel' : ''}" data-sshot="${i}" data-fx data-fx-group="store-offer" data-fx-id="so-shot-${i}" data-fx-hints="ok:${t('Ampliar captura')};back:${t('Fechar')}"><img src="${esc(safeImg(s.thumb || s.full))}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
-        </div>
-        <div class="fks-offer-copy">
-          <div class="fks-hero-pills">
-            ${(item.isComingSoon || (st && st.tab === 'upcoming')) ? '' : `<span class="fks-pill">${steamLogo ? `<img class="fkc-plat-inline" src="${esc(steamLogo)}" alt="${esc(t('Loja Steam'))}">` : esc(t('Loja Steam'))}</span>`}
-            ${item.inWishlist ? `<span class="fks-pill is-sel">${ico('heart')}${t('Na lista de desejos')}</span>` : ''}
-            ${matched ? `<span class="fks-pill">${ico('library')}${t('Na sua biblioteca')}</span>` : ''}
-            ${detail && detail.controllerLabel ? `<span class="fks-pill">${ico('game')}${esc(detail.controllerLabel)}</span>` : ''}
-          </div>
-          <h2 class="fks-offer-title">${esc(title)}</h2>
-          <div class="fks-offer-price-box">
-            ${item.isComingSoon
-              ? `<span class="fks-price-now">${esc((detail && detail.releaseDateText) || item.releaseDateText || t('Em breve'))}</span>`
-              : `${disc > 0 ? `<span class="fks-off">-${Number(disc)}%</span>` : ''}${disc > 0 && origPrice ? `<span class="fks-price-old">${esc(origPrice)}</span>` : ''}<span class="fks-price-now">${esc(nowPrice)}</span>`}
-          </div>
-          <p class="fks-offer-desc">${esc(desc)}</p>
-          ${facts.length ? `<div class="fks-offer-facts">${esc(facts.join(' · '))}</div>` : ''}
-          <div class="fks-offer-actions">
-            ${steamUrl ? `<button type="button" class="fkc-btn fks-btn-primary" data-so="open" data-fx data-fx-group="store-offer" data-fx-id="so-open" data-fx-default data-fx-hints="ok:${t('Abrir na Steam')};back:${t('Fechar')}">${ico('external')}<span>${t('Abrir na Steam')}</span></button>` : ''}
-            ${matched ? `<button type="button" class="fkc-btn" data-so="lib" data-fx data-fx-group="store-offer" data-fx-id="so-lib" data-fx-hints="ok:${t('Abrir na Biblioteca')};back:${t('Fechar')}">${ico('library')}<span>${t('Ver na Biblioteca')}</span></button>` : ''}
-            <button type="button" class="fkc-btn" data-fks-close data-fx data-fx-group="store-offer" data-fx-id="so-close" data-fx-hints="ok:${t('Fechar')};back:${t('Fechar')}">${t('Fechar')}</button>
-          </div>
-        </div>
-      </div>`;
-
-    layerEl.querySelectorAll('[data-fks-close]').forEach(b => b.addEventListener('click', closeLayer));
-    layerEl.querySelectorAll('[data-sshot]').forEach(b => b.addEventListener('click', () => {
-      if (!layerData) return;
-      layerData.activeShot = Number(b.getAttribute('data-sshot')) || 0;
-      paintOfferModal();
-      const target = layerEl && layerEl.querySelector(`[data-fx-id="so-shot-${layerData.activeShot}"]`);
-      if (target && st && st.engine) st.engine.focus(target, 'restore');
-    }));
-    const openBtn = layerEl.querySelector('[data-so="open"]');
-    if (openBtn && steamUrl) openBtn.addEventListener('click', () => {
-      if (root.boxshelf && root.boxshelf.openExternal) root.boxshelf.openExternal(steamUrl);
-    });
-    const libBtn = layerEl.querySelector('[data-so="lib"]');
-    if (libBtn && matched && st && st.ctx && st.ctx.openDetails) {
-      libBtn.addEventListener('click', () => {
-        const ctx = st.ctx;
-        closeLayer();
-        ctx.openDetails(matched.game, matched.shelf);
-      });
-    }
-  }
-
+  // A página do jogo (oferta ou lançamento) mora em console-store-page.js
+  let pageMod = null;
   function openOfferModal(item, opener) {
-    if (!st || !st.engine || !item) return;
-    if (isLayerOpen()) closeLayer();
-    const el = ensureLayerRoot();
-    if (!el) return;
-    layerEl = el;
-    layerMode = 'offer';
-    layerOpener = opener || st.engine.focused();
-    const token = Symbol('offer');
-    const pre = item.detail && typeof item.detail === 'object' ? item.detail : null;
-    layerData = {
-      token,
-      item,
-      detail: pre,
-      loading: !pre,
-      shots: pre && Array.isArray(pre.screenshots) ? pre.screenshots : [],
-      activeShot: 0
-    };
-    el.hidden = false;
-    paintOfferModal();
-    st.engine.pushLayer(el, act => {
-      if (act === 'back') { closeLayer(); return true; }
-      return false;
-    }, 'store-offer');
-    const openDef = el.querySelector('[data-fx-default]');
-    if (openDef) st.engine.focus(openDef, 'restore');
-
-    const api = forkApi();
-    if (!pre && api && api.storeDetail && item.appid) {
-      api.storeDetail({ appid: item.appid }).then(res => {
-        if (!isLayerOpen() || !layerData || layerData.token !== token) return;
-        layerData.loading = false;
-        if (res && res.ok && res.detail) {
-          layerData.detail = res.detail;
-          layerData.shots = Array.isArray(res.detail.screenshots) ? res.detail.screenshots : [];
-        }
-        const curId = st && st.engine && st.engine.focused() && st.engine.focused().getAttribute('data-fx-id');
-        paintOfferModal();
-        const restore = curId ? el.querySelector(`[data-fx-id="${curId}"]`) : el.querySelector('[data-fx-default]');
-        if (restore && st && st.engine) st.engine.focus(restore, 'restore');
-      }).catch(() => {
-        if (isLayerOpen() && layerData && layerData.token === token) { layerData.loading = false; paintOfferModal(); }
-      });
-    } else {
-      layerData.loading = false;
-      paintOfferModal();
-    }
+    if (!pageMod && root.FORK_CONSOLE_STORE_PAGE) pageMod = root.FORK_CONSOLE_STORE_PAGE.create({ t, esc, ico, platLogoOf, safeImg, safeUrl, forkApi, matchLibraryByApp, isLayerOpen, ensureLayerRoot, closeLayer, L, state: () => st });
+    if (pageMod) pageMod.open(item, opener);
   }
 
   function paintPadModal() {
-    if (!isLayerOpen() || !layerData || (layerMode !== 'steamid' && layerMode !== 'filter')) return;
-    const isId = layerMode === 'steamid';
+    if (!isLayerOpen() || !L.data || (L.mode !== 'steamid' && L.mode !== 'filter')) return;
+    const isId = L.mode === 'steamid';
     const keysHtml = isId
       ? NUM_KEYS.map((ch, i) => `<button type="button" class="fkc-skey" data-pk="${ch}" data-fx data-fx-group="store-kb" data-fx-id="pk-${ch}"${i === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:${t('Digitar {ch}', { ch })};x:${t('Apagar')};back:${t('Cancelar')}">${ch}</button>`).join('')
       : ALPHA_ROWS.flat().map((ch, i) => `<button type="button" class="fkc-skey" data-pk="${ch}" data-fx data-fx-group="store-kb" data-fx-id="pk-${ch}"${i === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:${t('Digitar {ch}', { ch })};x:${t('Apagar')};y:${t('Espaço')};back:${t('Cancelar')}">${ch}</button>`).join('');
@@ -501,13 +391,13 @@
       ? t('Informe seu SteamID64 (17 dígitos; perfil e lista de desejos públicos) ou detecte a conta instalada neste PC.')
       : t('Digite pelo teclado na tela ou diretamente pelo teclado físico para filtrar os jogos desta aba.');
 
-    layerEl.innerHTML = `<div class="fks-backdrop" data-fks-close></div>
+    L.el.innerHTML = `<div class="fks-backdrop" data-fks-close></div>
       <div class="fks-pad-dialog" role="dialog" aria-modal="true" aria-label="${isId ? t('Vincular conta Steam') : t('Filtrar Loja')}">
         <div class="fks-pad-head">
           <h2>${isId ? t('Conta Steam') : t('Filtrar na Loja')}</h2>
         </div>
         <p class="fks-pad-sub">${sub}</p>
-        <input type="text" class="fks-kb-input" value="${esc(layerData.value)}" placeholder="${isId ? t('Ex.: {id}', { id: '76561198000000000' }) : t('Nome do jogo…')}" autocomplete="off" spellcheck="false">
+        <input type="text" class="fks-kb-input" value="${esc(L.data.value)}" placeholder="${isId ? t('Ex.: {id}', { id: '76561198000000000' }) : t('Nome do jogo…')}" autocomplete="off" spellcheck="false">
         <div class="${gridClass}" role="group" aria-label="${t('Teclado')}">${keysHtml}
           ${!isId ? `<button type="button" class="fkc-skey fkc-skey-wide" data-pk=" " data-fx data-fx-group="store-kb" data-fx-id="pk-space" data-fx-hints="ok:${t('Espaço')}">${t('Espaço')}</button>` : ''}
           <button type="button" class="fkc-skey${!isId ? ' fkc-skey-wide' : ''}" data-pk="BACK" data-fx data-fx-group="store-kb" data-fx-id="pk-back" data-fx-hints="ok:${t('Apagar')}">${t('Apagar')}</button>
@@ -521,54 +411,54 @@
         </div>
       </div>`;
 
-    const inp = layerEl.querySelector('.fks-kb-input');
+    const inp = L.el.querySelector('.fks-kb-input');
     if (inp) inp.addEventListener('input', () => {
-      if (!layerData) return;
-      layerData.value = isId ? inp.value.replace(/\D+/g, '').slice(0, 20) : inp.value.slice(0, 50);
-      if (inp.value !== layerData.value) inp.value = layerData.value;
+      if (!L.data) return;
+      L.data.value = isId ? inp.value.replace(/\D+/g, '').slice(0, 20) : inp.value.slice(0, 50);
+      if (inp.value !== L.data.value) inp.value = L.data.value;
     });
-    layerEl.querySelectorAll('[data-fks-close]').forEach(b => b.addEventListener('click', closeLayer));
-    layerEl.querySelectorAll('[data-pk]').forEach(b => b.addEventListener('click', () => {
+    L.el.querySelectorAll('[data-fks-close]').forEach(b => b.addEventListener('click', closeLayer));
+    L.el.querySelectorAll('[data-pk]').forEach(b => b.addEventListener('click', () => {
       const k = b.getAttribute('data-pk');
       if (k === 'BACK') backspace();
-      else if (k === 'CLEAR') { layerData.value = ''; syncPadInput(); }
+      else if (k === 'CLEAR') { L.data.value = ''; syncPadInput(); }
       else typeChar(k);
     }));
-    layerEl.querySelectorAll('[data-pact]').forEach(b => b.addEventListener('click', () => commitPadAction(b.getAttribute('data-pact'))));
+    L.el.querySelectorAll('[data-pact]').forEach(b => b.addEventListener('click', () => commitPadAction(b.getAttribute('data-pact'))));
   }
 
   function syncPadInput() {
-    if (!isKeyboardOpen() || !layerData) return;
-    const inp = layerEl.querySelector('.fks-kb-input');
-    if (inp && inp.value !== layerData.value) inp.value = layerData.value;
+    if (!isKeyboardOpen() || !L.data) return;
+    const inp = L.el.querySelector('.fks-kb-input');
+    if (inp && inp.value !== L.data.value) inp.value = L.data.value;
   }
 
   function typeChar(ch) {
-    if (!isKeyboardOpen() || !layerData || ch == null) return false;
+    if (!isKeyboardOpen() || !L.data || ch == null) return false;
     const v = String(ch);
-    if (layerMode === 'steamid') {
+    if (L.mode === 'steamid') {
       if (!/^[0-9]$/.test(v)) return false;
-      layerData.value = (layerData.value + v).slice(0, 20);
+      L.data.value = (L.data.value + v).slice(0, 20);
     } else {
-      if (v === ' ' && (!layerData.value || layerData.value.endsWith(' '))) return true;
-      layerData.value = (layerData.value + v).slice(0, 50);
+      if (v === ' ' && (!L.data.value || L.data.value.endsWith(' '))) return true;
+      L.data.value = (L.data.value + v).slice(0, 50);
     }
     syncPadInput();
     return true;
   }
 
   function backspace() {
-    if (!isKeyboardOpen() || !layerData) return false;
-    if (!layerData.value) return true;
-    layerData.value = layerData.value.slice(0, -1);
+    if (!isKeyboardOpen() || !L.data) return false;
+    if (!L.data.value) return true;
+    L.data.value = L.data.value.slice(0, -1);
     syncPadInput();
     return true;
   }
 
   async function commitPadAction(act) {
-    if (!st || !layerData) return;
-    if (layerMode === 'filter' && act === 'apply') {
-      st.query = layerData.value.trim();
+    if (!st || !L.data) return;
+    if (L.mode === 'filter' && act === 'apply') {
+      st.query = L.data.value.trim();
       closeLayer();
       paint();
       focusGridOrTop();
@@ -577,7 +467,7 @@
     const api = forkApi();
     if (!api || !api.storeSetConfig) { closeLayer(); return; }
     if (act === 'apply') {
-      const id = parseSteamIdInput(layerData.value);
+      const id = parseSteamIdInput(L.data.value);
       await api.storeSetConfig({ steamId: id });
       st.statusMsg = id ? t('SteamID salvo. Sincronizando Lista de desejos…') : t('Conta Steam desvinculada.');
       closeLayer();
@@ -605,10 +495,10 @@
     if (isLayerOpen()) closeLayer();
     const el = ensureLayerRoot();
     if (!el) return;
-    layerEl = el;
-    layerMode = mode;
-    layerOpener = opener || st.engine.focused();
-    layerData = { value: mode === 'steamid' ? String((st.data && st.data.steamId) || '') : String(st.query || '') };
+    L.el = el;
+    L.mode = mode;
+    L.opener = opener || st.engine.focused();
+    L.data = { value: mode === 'steamid' ? String((st.data && st.data.steamId) || '') : String(st.query || '') };
     el.hidden = false;
     paintPadModal();
     st.engine.pushLayer(el, act => {

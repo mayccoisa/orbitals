@@ -173,6 +173,58 @@ async function varredura(page, h, tema, botao) {
 
 export const FLUXOS_BIBLIOTECA = [
   {
+    id: 'fluxo-console-config-escanear', tema: 'console', toca: [...VAR, 'renderer/fork/theme/console-settings', 'renderer/fork/layouts/manager'],
+    descricao: 'Console: Escanear agora nas Configurações abre a janela na frente, mostra o andamento e abre o resultado no fim; o aviso das opções fica embaixo e some sozinho',
+    rodar: async (page, h) => {
+      const print = async n => { if (PRINTS) { fs.mkdirSync(PRINTS, { recursive: true }); await page.waitForTimeout(350); await page.screenshot({ path: path.join(PRINTS, `console-config-${n}.png`) }); } };
+      const manda = v => h.app.evaluate(({ BrowserWindow }, d) => { for (const w of BrowserWindow.getAllWindows()) w.webContents.send('fork:libraryScan', d); }, v);
+      await page.evaluate(`(() => { FORK_MODAL.closeAll(); FORK_CONSOLE.goSection('settings'); })()`);
+      if (!(await ate(page, `!!(window.FORK_CONSOLE_SETTINGS && FORK_CONSOLE_SETTINGS.open)`, 8000))) return 'as Configurações não carregaram';
+      await page.evaluate(`(() => { FORK_MODAL.closeAll(); FORK_CONSOLE_SETTINGS.open({ category: 'library' }); })()`);
+      try { await page.locator('.fkcs-row[data-cfg="scanNow"]').waitFor({ timeout: 8000 }); } catch { return 'sem Escanear agora nas Configurações'; }
+      const texto = await page.evaluate(`document.querySelector('.fkcs-shell').innerText`);
+      if (/varr(er|edura)/i.test(texto)) return 'ainda aparece Varrer nas Configurações';
+      // pelo controle: desce até a linha e aperta A
+      const foco = `document.querySelector('.fkcs-row.fk-pad-focus')?.dataset.cfg`;
+      for (let i = 0; i < 40 && (await page.evaluate(foco)) !== 'scanNow'; i++) { await page.keyboard.press('ArrowDown'); await page.waitForTimeout(120); }
+      if ((await page.evaluate(foco)) !== 'scanNow') return 'a seta não chegou em Escanear agora';
+      await page.keyboard.press('Enter');
+      const naFrente = `(e => !!e && !!e.closest('#fkLibraryScan'))(document.elementFromPoint(innerWidth / 2, innerHeight / 2))`;
+      if (!(await ate(page, naFrente, 8000))) return 'a janela do escaneamento abriu atrás das Configurações';
+      await print('janela');
+      if (!(await ate(page, `!!document.querySelector('${VB} .fkvb-tiles')`, 60000))) return 'a janela não virou resultado';
+      await page.keyboard.press('Escape');
+      if (!(await ate(page, `!document.querySelector('#fkLibraryScan') && !!document.querySelector('.fkcs-backdrop')`, 3000))) return 'B não fechou só a janela';
+      // fechada no meio do caminho: o andamento fica à vista e a janela volta sozinha com o resultado
+      const F = [{ id: 'emu:ps2', nome: 'PlayStation 2', tipo: 'emulador', conferidos: 12, novos: 1, nomes: { novos: ['Ico'] }, estado: 'pronta' }, { id: 'steam', nome: 'Steam', tipo: 'steam', estado: 'lendo' }];
+      const fim = tipo => ({ running: false, tipo, done: 2, total: 2, fontes: F, error: '', result: { at: Date.now(), tipo, fontes: [F[0]], total: 12, saldo: 1, resumo: { novos: 1, naoEncontrados: 0, novosConta: 0, paraEscolher: 0, movidos: 0 } } });
+      await manda({ running: true, tipo: 'manual', done: 1, total: 2, fontes: F, result: null, error: '' });
+      const pilula = `(() => { const p = document.querySelector('.fk-bg-pill.on'); if (!p || +getComputedStyle(p).opacity < .9) return false; const r = p.getBoundingClientRect(), b = document.querySelector('.fkcs-backdrop'); return /Escaneando Steam/.test(p.textContent) && r.left >= 0 && r.bottom <= innerHeight && +getComputedStyle(p).zIndex > +getComputedStyle(b).zIndex; })()`;
+      if (!(await ate(page, pilula, 5000))) return 'o andamento não aparece com as Configurações abertas';
+      await print('andamento');
+      await manda(fim('manual'));
+      if (!(await ate(page, `${naFrente} && !!document.querySelector('${VB} .fkvb-tiles')`, 6000))) return 'a janela do resultado não abriu no fim';
+      if (!(await ate(page, `document.querySelector('${VB} .fk-pad-focus')?.dataset.vb === 'close'`, 2000))) return 'o foco do resultado não ficou no Fechar';
+      await print('resultado');
+      await page.keyboard.press('Escape');
+      // o automático não abre janela
+      await manda({ running: true, tipo: 'auto', done: 1, total: 2, fontes: F, result: null, error: '' });
+      await manda(fim('auto'));
+      await page.waitForTimeout(1200);
+      if (await page.evaluate(`!!document.querySelector('#fkLibraryScan')`)) return 'o escaneamento automático abriu janela sozinho';
+      // o aviso de uma opção: embaixo, acima das dicas, e some sozinho
+      await page.locator('.fkcs-row[data-cfg="lojas.scanEvery"]').click({ timeout: 5000 });
+      await page.getByText('Uma vez por semana', { exact: true }).filter({ visible: true }).first().click({ timeout: 5000 });
+      if (!(await ate(page, `/escaneamento salva/.test(document.querySelector('.fkcs-status').textContent)`, 3000))) return 'a troca não mostrou aviso';
+      await print('aviso');
+      const pos = await page.evaluate(`(() => { const s = document.querySelector('.fkcs-status').getBoundingClientRect(), f = document.querySelector('.fkcs-foot').getBoundingClientRect(); return { topo: s.top / innerHeight, sobra: f.top - s.bottom, dentro: s.left >= 0 && s.right <= innerWidth }; })()`);
+      if (pos.topo < 0.7 || pos.sobra < 0 || !pos.dentro) return `o aviso não está embaixo: ${JSON.stringify(pos)}`;
+      if (!(await ate(page, `!document.querySelector('.fkcs-status').getClientRects().length`, 7000))) return 'o aviso não sumiu sozinho';
+      await page.evaluate(`boxshelf.fork.libraryScanSetEvery('dia').then(() => { FORK_MODAL.closeAll(); })`);
+      return null;
+    }
+  },
+  {
     // Bug do ROG Ally (12/12/2026): jogo local sem capa, com ícone do .exe, saía com o cartão maior que os vizinhos
     // e o nome mais baixo. Os Jogos Locais da semente ganham o ícone do .exe no boot, como no app real.
     id: 'fluxo-desk-capa-sem-capa-alinhada', tema: 'padrao', toca: [...DESK, 'renderer/fork/fork.css'],

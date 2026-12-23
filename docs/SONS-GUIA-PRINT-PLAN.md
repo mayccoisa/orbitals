@@ -31,3 +31,17 @@ Ambiente de teste: `dev-tema.bat` com `ORBITALS_DATA_DIR` separado, como nas out
 ## Próximo passo
 
 Dono testa abrir e fechar o Guia por cima de um jogo e tirar print pelo atalho e pelo Guia.
+
+## Fatia 2: resposta na hora do print (23/12/2026)
+
+Pedido do dono: som e aviso rápido ao tirar print pelo M2 do Ally.
+
+| # | Decisão | Origem |
+| --- | --- | --- |
+| D8 | O aviso "Captura salva" de um print pedido pela pessoa (atalho ou outro programa) ignora "Silenciar em jogo". O automático e o de conquista seguem silenciados. | Dono |
+| D9 | Print de **outro programa** também toca e avisa: `main/fork/capture-watch.js` vigia as pastas de origem das capturas, `Imagens\Screenshots` e `Vídeos\Capture`. A ASUS diz que o Ally grava pela Barra de Jogos, em Vídeos. | Decisão técnica |
+| D10 | Print pelo atalho que falha mostra "Não deu para salvar o print". | Decisão técnica |
+| D11 | Depois do som, com jogo aberto, o motor de som volta a dormir. | Decisão técnica |
+
+**Pendente do dono:** no código, o M2 abre o Guia, igual ao M1. Falta ele dizer se o M2 deve passar a tirar print.
+**Falta conferir no Ally:** por onde o M2 dele tira print hoje e se o aviso aparece por cima do jogo.

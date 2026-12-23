@@ -7,13 +7,20 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 
-const SRC = fs.readFileSync(path.join(__dirname, '..', '..', 'renderer', 'fork', 'theme', 'console-settings.js'), 'utf8');
+// as linhas moram em console-settings-rows.js; as ações, em console-settings.js
+const LER = f => fs.readFileSync(path.join(__dirname, '..', '..', 'renderer', 'fork', 'theme', f), 'utf8');
+const SRC = LER('console-settings.js') + LER('console-settings-rows.js');
 
-test('console-settings: barra de status fica visível no topo (antes das linhas roláveis), nunca escondida no fim', () => {
+test('console-settings: o aviso fica embaixo, fora da lista rolável, e nunca na barra de cima (dono, 23/12/2026)', () => {
   const idxStatus = SRC.indexOf('class="fkcs-status"');
   const idxList = SRC.indexOf('class="fkcs-list fk-modal-body"');
-  assert.ok(idxStatus > 0 && idxList > 0, 'status e lista precisam existir');
-  assert.ok(idxStatus < idxList, 'fkcs-status deve ficar acima da lista rolável para ser visível sem rolar');
+  const idxFoot = SRC.indexOf('class="fkcs-foot"');
+  assert.ok(idxStatus > 0 && idxList > 0 && idxFoot > 0, 'status, lista e rodapé precisam existir');
+  assert.ok(idxStatus > idxList && idxStatus < idxFoot, 'o aviso vem depois da lista e antes do rodapé');
+  const css = fs.readFileSync(path.join(__dirname, '..', '..', 'renderer', 'fork', 'theme', 'console-settings.css'), 'utf8');
+  const regra = (css.match(/\n\.fkcs-status\{([^}]*)\}/) || [])[1] || '';
+  assert.match(regra, /position:absolute/, 'solto da lista: aparece sem rolar');
+  assert.match(regra, /bottom:/, 'preso embaixo');
 });
 
 test('console-settings: checkUpdateNow abre a modal do updater quando encontra versão nova', () => {
@@ -36,9 +43,9 @@ test('console-settings: createShortcuts sempre mostra feedback (tanto indisponí
 });
 
 test('console-settings: todo botão/linha declarado em buildRows tem handler em runRowAction ou changeSelect', () => {
-  const buildMatch = SRC.match(/function buildRows\(catId\)[\s\S]*?return \[\];\s*\}/);
+  const buildMatch = SRC.match(/function buildRows\(catId, [^\n]*[\s\S]*?return \[\];\s*\}/);
   assert.ok(buildMatch, 'buildRows encontrado');
-  const ids = [...buildMatch[0].matchAll(/id:\s*'([a-zA-Z0-9_]+)'/g)].map(m => m[1]);
+  const ids = [...buildMatch[0].matchAll(/id:\s*'([a-zA-Z0-9_]+)'(?!, type: 'note')/g)].map(m => m[1]);
   assert.ok(ids.length >= 25, 'esperado ao menos 25 itens nas Configurações do Console');
   const missing = ids.filter(id => !SRC.includes(`rowId === '${id}'`));
   assert.deepEqual(missing, [], 'nenhuma linha de buildRows pode ficar sem handler');

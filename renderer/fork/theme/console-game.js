@@ -169,6 +169,7 @@
 
   const isVideoUrl = (url, kind) => kind === 'video' || /\.(mp4|webm|mkv|mov|avi)(\?|$)/i.test(String(url || ''));
 
+  const LB_ARROW = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
   function renderLightboxMedia(stage, item, idx) {
     if (!stage || !item) return;
     if (item.isVideo || isVideoUrl(item.url, item.kind)) {
@@ -179,7 +180,7 @@
   }
 
   function stepLightbox(delta) {
-    if (!lb || !lb.items.length) return;
+    if (!lb || lb.items.length < 2) return;
     lb.idx = (lb.idx + delta + lb.items.length) % lb.items.length;
     const item = lb.items[lb.idx];
     const stage = lb.el.querySelector('.fkg-lb-stage');
@@ -207,10 +208,15 @@
     if (act === 'back') { closeLightbox(); return true; }
     if (act === 'left' || act === 'lb' || act === 'lt') { stepLightbox(-1); return true; }
     if (act === 'right' || act === 'rb' || act === 'rt') { stepLightbox(1); return true; }
+    if (act === 'ok') { // só o vídeo tem o que fazer com o A
+      const vid = lb.el.querySelector('video');
+      if (vid) { if (vid.paused) vid.play().catch(e => console.warn('[fork:console-game] vídeo:', e.message)); else vid.pause(); }
+      return true;
+    }
     return false;
   }
 
-  function openLightbox(rawItems, startIdx) {
+  function openLightbox(rawItems, startIdx, opener) {
     if (!st || !st.engine) return false;
     const items = (Array.isArray(rawItems) ? rawItems : [])
       .map((x, i) => typeof x === 'string'
@@ -225,7 +231,7 @@
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
     el.setAttribute('aria-label', t('Visualizador de capturas'));
-    el.setAttribute('data-fx-hints', 'lbrb:' + t('Outra captura') + ';back:' + t('Fechar'));
+    el.setAttribute('data-fx-hints', (items.length > 1 ? 'lbrb:' + t('Outra captura') + ';' : '') + 'back:' + t('Fechar'));
     const cur = items[idx];
     el.innerHTML = `
       <div class="fkg-lb-backdrop" data-lb-close></div>
@@ -234,22 +240,21 @@
           <span class="fkg-lb-title">${esc(st.game.title)}</span>
           <span class="fkg-lb-count">${t('{n} de {total}', { n: idx + 1, total: items.length })}</span>
         </header>
-        <div class="fkg-lb-stage"></div>
-        <footer class="fkg-lb-actions">
-          <button type="button" class="fkc-btn" data-lb-prev data-fx data-fx-group="lb-actions" data-fx-id="lb-prev" data-fx-hints="ok:${t('Anterior')};lbrb:${t('Outra captura')};back:${t('Fechar')}">${t('Anterior')}</button>
-          <button type="button" class="fkc-btn fkg-lb-close-btn" data-lb-close data-fx data-fx-default data-fx-group="lb-actions" data-fx-id="lb-close" data-fx-hints="ok:${t('Fechar')};lbrb:${t('Outra captura')};back:${t('Fechar')}">${t('Fechar')}</button>
-          <button type="button" class="fkc-btn" data-lb-next data-fx data-fx-group="lb-actions" data-fx-id="lb-next" data-fx-hints="ok:${t('Próxima')};lbrb:${t('Outra captura')};back:${t('Fechar')}">${t('Próxima')}</button>
-        </footer>
+        <div class="fkg-lb-main">
+          ${items.length > 1 ? `<button type="button" class="fkg-lb-nav" data-lb-prev tabindex="-1" aria-label="${t('Anterior')}">${LB_ARROW('m15 5-7 7 7 7')}</button>` : ''}
+          <div class="fkg-lb-stage" tabindex="-1" data-fx data-fx-default data-fx-group="lb-stage" data-fx-id="lb-stage"></div>
+          ${items.length > 1 ? `<button type="button" class="fkg-lb-nav" data-lb-next tabindex="-1" aria-label="${t('Próxima')}">${LB_ARROW('m9 5 7 7-7 7')}</button>` : ''}
+        </div>
       </div>`;
     renderLightboxMedia(el.querySelector('.fkg-lb-stage'), cur, idx);
-    lb = { el, items, idx, opener: st.engine.focused() };
+    lb = { el, items, idx, opener: opener || st.engine.focused() };
     el.querySelectorAll('[data-lb-close]').forEach(b => b.addEventListener('click', () => closeLightbox()));
-    el.querySelector('[data-lb-prev]').addEventListener('click', () => stepLightbox(-1));
-    el.querySelector('[data-lb-next]').addEventListener('click', () => stepLightbox(1));
+    const prev = el.querySelector('[data-lb-prev]'), next = el.querySelector('[data-lb-next]');
+    if (prev) prev.addEventListener('click', () => stepLightbox(-1));
+    if (next) next.addEventListener('click', () => stepLightbox(1));
     (st.el || st.mountEl || root.document.body).appendChild(el);
     st.engine.pushLayer(el, onLightboxAction, 'game-lightbox');
-    const closeBtn = el.querySelector('.fkg-lb-close-btn');
-    if (closeBtn) st.engine.focus(closeBtn, 'restore');
+    st.engine.focus(el.querySelector('.fkg-lb-stage'), 'restore');
     if (st.ctx && st.ctx.playSfx) st.ctx.playSfx('open');
     return true;
   }
@@ -586,7 +591,7 @@
         const panelEl = owner.el.querySelector('.fkg-panel');
         if (panelEl) {
           panelEl.querySelectorAll('[data-cshot]').forEach(btn => {
-            btn.addEventListener('click', () => openLightbox(lbItems, Number(btn.getAttribute('data-cshot')) || 0));
+            btn.addEventListener('click', () => openLightbox(lbItems, Number(btn.getAttribute('data-cshot')) || 0, btn));
           });
         }
       });

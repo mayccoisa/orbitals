@@ -38,8 +38,8 @@
 .fkl-disc::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 30deg, rgba(255,255,255,.28), rgba(255,255,255,0) 18%, rgba(255,255,255,.22) 50%, rgba(255,255,255,0) 68%, rgba(255,255,255,.28)); }
 .fkl-disc::after { content: ""; position: absolute; left: 50%; top: 50%; width: 30%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%;
   background: radial-gradient(circle, #0d0f13 0 32%, rgba(220,224,232,.9) 33% 44%, rgba(160,165,175,.55) 45% 100%); }
-.fkl-case.is-open .fkl-case-lid { transform: rotateY(-128deg); }
-.fkl-case.is-open .fkl-disc { transform: translateZ(calc(46 * var(--fkc-u))) translateX(calc(40 * var(--fkc-u))) rotate(200deg); }
+.fkl-case.fkl-open .fkl-case-lid { transform: rotateY(-128deg); }
+.fkl-case.fkl-open .fkl-disc { transform: translateZ(calc(46 * var(--fkc-u))) translateX(calc(40 * var(--fkc-u))) rotate(200deg); }
 .fkl-case-front img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .fkl-case-fb { position: absolute; inset: 0; display: grid; place-items: center; padding: calc(20 * var(--fkc-u)); text-align: center; color: var(--fkc-ink-2); font-size: var(--fkc-label); }
 .fkl-case-spine { position: absolute; top: 0; left: 0; width: calc(28 * var(--fkc-u)); height: 100%; background: #08090c; transform-origin: left center; transform: rotateY(90deg); }
@@ -83,7 +83,7 @@ body.reduce-motion .fkl-case, body.reduce-motion .fkl-case-lid, body.reduce-moti
   function pose(st, el) {
     const r = (st.flowRot || 0) + (st.flowOpen ? 22 : 0);
     el.style.transform = `translateX(-50%) translateZ(calc(120 * var(--fkc-u))) rotateY(${r}deg)`;
-    el.classList.toggle('is-open', !!st.flowOpen);
+    el.classList.toggle('fkl-open', !!st.flowOpen);
   }
 
   function setOpen(st, open) {
@@ -144,7 +144,7 @@ body.reduce-motion .fkl-case, body.reduce-motion .fkl-case-lid, body.reduce-moti
         el.classList.remove('is-turning');
         pose(st, el);
       } else {
-        el.classList.remove('is-open', 'is-turning');
+        el.classList.remove('fkl-open', 'is-turning');
         el.style.transform = `translateX(calc(-50% + ${sg * (150 + a * 105)} * var(--fkc-u))) translateZ(calc(${-a * 30} * var(--fkc-u))) rotateY(${-sg * 58}deg)`;
       }
       el.style.zIndex = String(100 - a);

@@ -39,15 +39,6 @@ window.FORK_UPDATER = (() => {
     return `${(n / 1048576).toFixed(1).replace('.', ',')} MB`;
   }
 
-  function countChanges(st) {
-    const secs = Array.isArray(st.sections) ? st.sections : [];
-    if (secs.length) {
-      return secs.reduce((acc, s) => acc + (Array.isArray(s.items) ? s.items.length : 0), 0);
-    }
-    const hl = Array.isArray(st.highlights) ? st.highlights : [];
-    return hl.length;
-  }
-
   function brandMarkHtml() {
     if (window.FORK_MARK && typeof window.FORK_MARK.markSVG === 'function') {
       return window.FORK_MARK.markSVG({ idPrefix: 'fkupd', attrs: 'class="fk-upd-brand-svg" aria-hidden="true"' });
@@ -88,26 +79,46 @@ window.FORK_UPDATER = (() => {
     return s;
   }
 
-  // Só no Modo Console: o glifo A diz que o tópico abre a explicação inteira.
-  function expandHintHtml() {
+  // Só no Modo Console: as setas rolam o texto, porque os itens não são botões.
+  function scrollHintHtml() {
     const cl = document.body && document.body.classList;
     if (!cl || !cl.contains('fkc-console-theme')) return '';
-    return '<div class="fk-rn-hint"><span class="fkc-g fkc-g-face fkc-g-a" aria-hidden="true">A</span><span>Expandir</span></div>';
+    return `<div class="fk-rn-hint"><span class="fk-rn-key" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4"/></svg></span><span>${t('Rolar')}</span></div>`;
   }
 
-  // O botão principal começa focado: os tópicos são botões dentro do corpo e roubariam o foco inicial.
+  // Nome curto na tela: "Nightling 5" em vez de "1.39.0-nightling.5".
+  const verName = v => (window.FORK_RELEASE_NOTES ? window.FORK_RELEASE_NOTES.versionName(v) : { name: t('Versão {v}', { v }), base: '' });
+
+  // "Ver detalhes" mostra e esconde a explicação inteira e os prints; some quando não há nada além do resumo.
+  function wireDetails(back) {
+    const btn = back.querySelector('[data-upd="details"]');
+    if (!btn) return;
+    btn.hidden = !back.querySelector('.fk-rn-more, .fk-rn-fig');
+    const label = () => { btn.textContent = back.classList.contains('fk-rn-full') ? t('Ver resumo') : t('Ver detalhes'); };
+    label();
+    btn.addEventListener('click', () => { back.classList.toggle('fk-rn-full'); label(); });
+  }
+
+  // Cima e baixo rolam as notas; sem o que rolar, a seta segue o caminho normal do foco.
+  function scrollNotes(back, act) {
+    const body = (act === 'up' || act === 'down') && back && back.querySelector('.fk-upd-body');
+    if (!body || body.scrollHeight <= body.clientHeight + 1) return false;
+    body.scrollTop += (act === 'up' ? -1 : 1) * Math.round(body.clientHeight * 0.3);
+    return true;
+  }
+
   function focusPrimary(back) {
     if (!back || back.querySelector('.fk-pad-focus')) return;
     const btn = back.querySelector('[data-upd="install"]:not(:disabled), [data-upd="close"]');
     if (btn) btn.classList.add('fk-pad-focus');
   }
 
-  function buildNotesHtml(st, hideHeading = '', version = '') {
+  function buildNotesHtml(st, version = '') {
     const RN = window.FORK_RELEASE_NOTES;
     const secs = Array.isArray(st.sections) ? st.sections : [];
     const hl = Array.isArray(st.highlights) ? st.highlights : [];
     if (RN && (secs.length || hl.length)) {
-      return RN.buildSectionsHtml(secs.length ? secs : [{ heading: '', items: hl }], { esc, hideHeading, version });
+      return RN.buildSectionsHtml(secs.length ? secs : [{ heading: '', items: hl }], { esc, version });
     }
     if (secs.length) {
       return secs.map(sec => `
@@ -146,7 +157,6 @@ window.FORK_UPDATER = (() => {
     const inProgress = isDownloading || isUnpacking || isBackingUp || isRestarting;
     const curVer = st.currentVersion || '1.0.0';
     const nextVer = st.latestVersion || '';
-    const changes = countChanges(st);
     const barPct = isDownloading ? Math.max(2, Math.min(100, Number(st.pct) || 0)) : 100;
 
     if (st.state === 'checking') {
@@ -216,7 +226,7 @@ window.FORK_UPDATER = (() => {
       `;
     }
 
-    let footTitle = nextVer ? t('Atualizar para v{v}', { v: nextVer }) : t('Atualizar Orbitals Game');
+    let footTitle = '';
     let footSubParts = [];
     if (isReady) {
       footTitle = nextVer ? t('v{v} pronta para aplicar', { v: nextVer }) : t('Atualização pronta');
@@ -237,36 +247,22 @@ window.FORK_UPDATER = (() => {
       footTitle = 'Instalando e reiniciando…';
       footSubParts.push('O Orbitals Game abre de novo sozinho');
     } else {
-      if (sizeStr) footSubParts.push(sizeStr);
-      footSubParts.push('O Orbitals Game abre de novo sozinho');
+      footSubParts.push(t('Jogos e saves ficam como estão.'));
     }
     const footSub = footSubParts.join(' · ');
 
-    const metaBits = [];
-    if (changes > 0) metaBits.push(t({ one: '{n} novidade', other: '{n} novidades' }, { n: changes }));
+    const metaBits = [verName(nextVer).base, t('Você está na {v}', { v: verName(curVer).name.replace(/^(Versão|Version) /, '') })].filter(Boolean);
     if (dateStr) metaBits.push(dateStr);
+    if (sizeStr) metaBits.push(sizeStr);
 
-    // O título da release no GitHub só repete o número ("Orbitals Game v1.23.0"): o tema da versão
-    // vem do cabeçalho da seção no CHANGELOG e sai da lista para não aparecer duas vezes.
-    const secHeading = Array.isArray(st.sections) && st.sections[0] && st.sections[0].heading;
-    const genericTitle = !st.releaseTitle || /^(orbitals game|meu hub)\s+v?\d/i.test(st.releaseTitle);
-    const heroTitle = genericTitle && secHeading && !/^novidades desta vers/i.test(secHeading)
-      ? secHeading
-      : st.releaseTitle
-        ? st.releaseTitle
-        : (nextVer ? t('O Orbitals Game v{v} está pronto', { v: nextVer }) : t('Nova versão do Orbitals Game'));
+    const heroTitle = nextVer ? verName(nextVer).name : t('Nova versão do Orbitals Game');
 
     return `
       <div class="fk-modal fk-upd-modal">
         <div class="fk-upd-hero">
           <div class="fk-upd-hero-main">
-            <div class="fk-upd-ver-row">
-              <span class="fk-upd-ver-old">v${esc(curVer)}</span>
-              <span class="fk-upd-ver-arrow" aria-hidden="true">→</span>
-              <span class="fk-upd-ver-new">v${esc(nextVer)}</span>
-              ${metaBits.length ? `<span class="fk-upd-ver-meta-txt">${esc(metaBits.join(' · '))}</span>` : ''}
-            </div>
-            <h2 class="fk-upd-title">${esc(heroTitle)}</h2>
+            <h2 class="fk-upd-notes-title">${esc(heroTitle)}</h2>
+            <div class="fk-upd-notes-meta">${esc(metaBits.join(' · '))}</div>
           </div>
           <div class="fk-upd-brand" aria-hidden="true">${brandMarkHtml()}</div>
         </div>
@@ -277,15 +273,10 @@ window.FORK_UPDATER = (() => {
               <div class="fk-upd-notice-label">${t('FALHA NA ATUALIZAÇÃO')}</div>
               <p>${esc(st.error)}</p>
             </div>
-          ` : `
-            <div class="fk-upd-notice">
-              <div class="fk-upd-notice-label">${t('OBSERVAÇÃO')}</div>
-              <p>${t('Suas configurações, biblioteca e saves são mantidos automaticamente durante a atualização.')}</p>
-            </div>
-          `}
+          ` : ''}
 
           <div class="fk-upd-notes">
-            ${buildNotesHtml(st, heroTitle)}
+            ${buildNotesHtml(st, nextVer)}
           </div>
         </div>
 
@@ -297,9 +288,9 @@ window.FORK_UPDATER = (() => {
           ` : ''}
           <div class="fk-upd-foot-row">
             <div class="fk-upd-foot-info">
-              <div class="fk-upd-foot-title">${esc(footTitle)}</div>
+              ${footTitle ? `<div class="fk-upd-foot-title">${esc(footTitle)}</div>` : ''}
               <div class="fk-upd-foot-sub">${esc(footSub)}</div>
-              ${inProgress ? "" : expandHintHtml()}
+              ${inProgress ? '' : scrollHintHtml()}
             </div>
             <div class="fk-upd-foot-actions">
               ${isDownloading ? `
@@ -308,6 +299,7 @@ window.FORK_UPDATER = (() => {
               ` : isBusyInstalling(st) ? `
                 <button type="button" class="fk-upd-btn-install" disabled>${t('Instalando…')}</button>
               ` : `
+                <button type="button" class="fk-upd-btn-later" data-upd="details"></button>
                 <button type="button" class="fk-upd-btn-later" data-upd="later">${t('Mais tarde')}</button>
                 <button type="button" class="fk-upd-btn-install" data-upd="install">${ICO_DOWNLOAD} ${t('Atualizar agora')}</button>
               `}
@@ -331,6 +323,8 @@ window.FORK_UPDATER = (() => {
     back.querySelectorAll('[data-upd="close"], [data-upd="later"]').forEach(b => {
       b.addEventListener('click', closeLater);
     });
+
+    wireDetails(back);
 
     const recheckBtn = back.querySelector('[data-upd="recheck"]');
     if (recheckBtn) {
@@ -358,8 +352,6 @@ window.FORK_UPDATER = (() => {
         }
       });
     }
-
-    if (window.FORK_RELEASE_NOTES) window.FORK_RELEASE_NOTES.wire(back);
 
     if (window.FORK_HUB && window.FORK_HUB.ensureInitialFocus) {
       const prefer = back.querySelector('[data-upd="install"]') || back.querySelector('.fk-upd-btn-install:not(:disabled)') || back.querySelector('.fk-upd-footer button:not(:disabled)') || back.querySelector('button:not(:disabled)');
@@ -422,7 +414,7 @@ window.FORK_UPDATER = (() => {
           modalBack._fkClose();
           return true;
         }
-        return false;
+        return scrollNotes(modalBack, act);
       },
       onClose: () => {
         modalBack = null;
@@ -441,31 +433,28 @@ window.FORK_UPDATER = (() => {
   }
 
   // ---------- Novidades depois de atualizar: uma vez por versão, quando ui.lastSeenVersion ficou para trás ----------
-  function buildInstalledNotesHtml(entry, curVer) {
+  function buildInstalledNotesHtml(entry, curVer, fromList) {
     // "2026-12-05" do CHANGELOG é data local: lida como ISO viraria o dia anterior no fuso do Brasil
     const ymd = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(entry.date || ''));
     const dateStr = ymd ? `${ymd[3]}/${ymd[2]}/${ymd[1]}` : fmtDateBr(entry.date);
     const secs = Array.isArray(entry.sections) ? entry.sections : [];
-    const count = secs.reduce((a, s) => a + (Array.isArray(s.items) ? s.items.length : 0), 0);
-    const meta = [];
-    if (count) meta.push(`${count} ${count === 1 ? 'novidade' : 'novidades'}`);
-    if (dateStr) meta.push(dateStr);
+    const meta = [verName(curVer).base, fromList ? '' : t('Atualização instalada'), dateStr].filter(Boolean);
     return `
       <div class="fk-modal fk-upd-modal fk-upd-notes-modal">
         <div class="fk-upd-notes-head">
-          <h2 class="fk-upd-notes-title">Orbitals Game v${esc(curVer)}</h2>
-          ${meta.length ? `<div class="fk-upd-notes-meta">${esc(meta.join(' · '))}</div>` : ''}
+          <h2 class="fk-upd-notes-title">${esc(verName(curVer).name)}</h2>
+          <div class="fk-upd-notes-meta">${esc(meta.join(' · '))}</div>
         </div>
         <div class="fk-modal-body fk-upd-body">
-          <div class="fk-upd-notes">${buildNotesHtml({ sections: secs }, '', curVer)}</div>
+          <div class="fk-upd-notes">${buildNotesHtml({ sections: secs }, curVer)}</div>
         </div>
         <div class="fk-upd-footer">
           <div class="fk-upd-foot-row">
             <div class="fk-upd-foot-info">
-              <div class="fk-upd-foot-title">Orbitals Game atualizado para a v${esc(curVer)}</div>
-              ${expandHintHtml()}
+              ${scrollHintHtml()}
             </div>
             <div class="fk-upd-foot-actions">
+              <button type="button" class="fk-upd-btn-later" data-upd="details"></button>
               <button type="button" class="fk-upd-btn-ok" data-upd="close">${t('Entendi')}</button>
             </div>
           </div>
@@ -497,14 +486,15 @@ window.FORK_UPDATER = (() => {
     openInstalledNotes(entry, curVer, markSeen);
   }
 
-  function openInstalledNotes(entry, curVer, onClose = null) {
+  function openInstalledNotes(entry, curVer, onClose = null, fromList = false) {
     const back = window.FORK_MODAL.open({
       ariaLabel: t('Novidades da versão {v}', { v: curVer }),
-      html: buildInstalledNotesHtml(entry, curVer),
-      onAction: act => { if (act === 'back') { back._fkClose(); return true; } return false; },
+      html: buildInstalledNotesHtml(entry, curVer, fromList),
+      onAction: act => { if (act === 'back') { back._fkClose(); return true; } return scrollNotes(back, act); },
       onClose
     });
     back.querySelectorAll('[data-upd="close"]').forEach(b => b.addEventListener('click', () => back._fkClose()));
+    wireDetails(back);
     focusPrimary(back);
     if (bridge() && bridge().playSfx) bridge().playSfx('open');
     return back;
@@ -517,7 +507,7 @@ window.FORK_UPDATER = (() => {
     const cl = await f.updaterChangelog();
     const ver = version || (cl && cl.currentVersion) || '';
     const entry = cl && Array.isArray(cl.entries) ? cl.entries.find(e => e && e.version === ver) : null;
-    return entry ? openInstalledNotes(entry, ver) : null;
+    return entry ? openInstalledNotes(entry, ver, null, !!version) : null;
   }
 
   let autoPromptTimer = null;

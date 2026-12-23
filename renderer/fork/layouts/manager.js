@@ -1588,10 +1588,13 @@ window.FORK_HUB = (() => {
     'fork/theme/console-saves.js',
     'fork/cloud/cloud-storage.js',
     'fork/theme/console-news.js',
+    'fork/theme/console-store-page.js',
     'fork/theme/console-store.js',
     'fork/theme/console-launch.js',
+    'fork/theme/console-settings-paginas.js',
     'fork/theme/console-settings-native.js',
     'fork/theme/console-settings-ps5.js',
+    'fork/theme/console-settings-rows.js',
     'fork/theme/console-settings.js',
     'fork/accounts/accounts-ui.js',
     'fork/theme/console.js'
@@ -1960,7 +1963,7 @@ window.FORK_HUB = (() => {
   }
 
   // Desktop pelo Guia: confirma e sai da tela cheia (fork:mode:window)
-  function confirmDesktop() {
+  function confirmDesktop(then) {
     if (!window.FORK_MODAL) return setTheme('padrao');
     const back = window.FORK_MODAL.open({
       className: 'fk-mode-confirm',
@@ -1972,7 +1975,7 @@ window.FORK_HUB = (() => {
         <button type="button" class="fk-btn primary" data-mc="go">${t('Ir para o Desktop')}</button></div></div>`
     });
     back.querySelector('[data-mc="stay"]').addEventListener('click', () => back._fkClose());
-    back.querySelector('[data-mc="go"]').addEventListener('click', () => { back._fkClose(); setTheme('padrao'); });
+    back.querySelector('[data-mc="go"]').addEventListener('click', () => { back._fkClose(); setTheme('padrao'); if (typeof then === 'function') then(); });
     padRearm = true;
     modalKeyShieldUntil = Math.max(modalKeyShieldUntil, performance.now() + 300);
     setPadFocus(back, back.querySelector('[data-mc="go"]'));
@@ -2225,7 +2228,7 @@ window.FORK_HUB = (() => {
     setTheme,
     preloadConsole,
     preloadBootAnim,
-    toggleTheme: () => (activeTheme === 'console' ? confirmDesktop() : setTheme('console')),
+    toggleTheme: then => (activeTheme === 'console' ? confirmDesktop(then) : setTheme('console')),
     confirmQuit,
     openProfile,
     openLayoutSwitcher,

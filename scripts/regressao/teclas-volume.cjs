@@ -44,6 +44,25 @@ public static class VolumeKeysProbe {
     Phase("semExplorer", got, 4500);
     return 0;
   }
+  // The level report (--volume-keys): silent for the first reading and with Explorer up, one line per change
+  static int Level(Type host, BindingFlags f) {
+    string level = "20 0";
+    Func<string> read = delegate() { if (level == "") throw new Exception("sem saida de som"); return level; };
+    host.GetField("readVolume", f).SetValue(null, read);
+    Func<bool> want = delegate() { return !explorer; };
+    Thread t = new Thread(delegate() { host.GetMethod("ReportVolume", f).Invoke(null, new object[] { want }); });
+    t.IsBackground = true; t.Start();
+    Thread.Sleep(700);
+    level = "22 0"; Thread.Sleep(500);
+    level = "22 1"; Thread.Sleep(500);
+    host.GetField("volumePressed", f).SetValue(null, true); Thread.Sleep(500);
+    level = ""; Thread.Sleep(400);            // a failed reading does not end the report
+    level = "30 0"; Thread.Sleep(2600);
+    explorer = true; Thread.Sleep(2500);
+    level = "90 0"; Thread.Sleep(500);
+    Console.WriteLine("real " + host.GetMethod("ReadVolume", f).Invoke(null, null));
+    return 0;
+  }
   static void Phase(string name, List<string> got, int wait) {
     Thread.Sleep(wait);
     lock (got) got.Clear();
@@ -54,6 +73,7 @@ public static class VolumeKeysProbe {
   public static int Main(string[] args) {
     BindingFlags f = BindingFlags.NonPublic | BindingFlags.Static;
     Type host = Assembly.GetExecutingAssembly().GetType("MeuHubShellHost");
+    if (args.Length > 1 && args[1] == "level") return Level(host, f);
     // one probe at a time: two test files pressing the same real keys would steal them from each other
     Mutex turn = new Mutex(false, "OrbitalsVolumeKeysProbe");
     try { turn.WaitOne(60000); } catch (AbandonedMutexException) { }
@@ -107,6 +127,14 @@ function comCondutor(source, fn) {
   }
 }
 
+// Nível mandado ao Orbitals: { status, linhas, real } (não aperta tecla nem muda o volume)
+function testarNivelVolume(source) {
+  return comCondutor(source, (exe, dir) => {
+    const out = execFileSync(exe, [path.join(dir, 'nivel.txt'), 'level'], { windowsHide: true, timeout: 60000, encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
+    return { status: 'ok', linhas: out.filter(l => /^volume /.test(l)), real: out.find(l => /^real /.test(l)) || '' };
+  });
+}
+
 // Vigia do volume (--volume-keys): { status, fases: { preso, solto, explorer, semExplorer } }
 function testarVigiaVolume(source) { return esperandoAVez(() => vigia(source)); }
 // Outro arquivo de teste pode estar com as teclas neste instante: espera a vez antes de dizer que estão ocupadas
@@ -150,4 +178,4 @@ function teclasVolume(source, vezes) {
 
 const ESPERADO = { steps: '0.22,0.18,1.00,0.00,1.00,0.00', keys: 'AF,AE,AF,AF,AF,AD' };
 
-module.exports = { testarTeclasVolume, testarVigiaVolume, findCsc, ESPERADO };
+module.exports = { testarNivelVolume, testarTeclasVolume, testarVigiaVolume, findCsc, ESPERADO };

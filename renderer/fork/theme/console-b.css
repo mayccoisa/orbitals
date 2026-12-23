@@ -197,8 +197,12 @@ body.perf-low .fkg-bg { filter: none; opacity: .18; }
 .fkg-lb-count { font-size: var(--fkc-label); font-weight: 500; font-variant-numeric: tabular-nums; color: var(--fkc-ink-2); flex: none; }
 .fkg-lb-stage { display: grid; place-items: center; width: 100%; min-height: calc(320 * var(--fkc-u)); border-radius: calc(14 * var(--fkc-u)); overflow: hidden; background: var(--fkc-surface); border: 1px solid rgba(255, 255, 255, 0.14); }
 .fkg-lb-img { display: block; max-width: 100%; max-height: 68vh; object-fit: contain; }
-.fkg-lb-actions { display: flex; align-items: center; justify-content: center; gap: calc(12 * var(--fkc-u)); }
-.fkg-lb-actions .fkc-btn { font: inherit; border: 0; padding: calc(10 * var(--fkc-u)) calc(20 * var(--fkc-u)); cursor: pointer; }
+.fkg-lb-main { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: calc(20 * var(--fkc-u)); width: 100%; min-height: 0; }
+.fkg-lb-stage:only-child { grid-column: 1 / -1; }
+.fkg-lb-stage.fx-focus, .fkg-lb-stage:focus { outline: none !important; box-shadow: none !important; } /* só uma coisa na tela: não precisa de anel */
+.fkg-lb-nav { display: grid; place-items: center; width: calc(64 * var(--fkc-u)); height: calc(64 * var(--fkc-u)); padding: 0; border: 0; border-radius: 50%; background: var(--fkc-surface); color: var(--fkc-ink); cursor: pointer; }
+.fkg-lb-nav svg { width: 50%; height: 50%; display: block; }
+.fkg-lb-nav:hover { background: var(--fkc-sel-bg); color: var(--fkc-sel-ink); }
 
 @media (prefers-reduced-motion: reduce) {
   .fkl-spine, .fkg-tab { transition: none; }

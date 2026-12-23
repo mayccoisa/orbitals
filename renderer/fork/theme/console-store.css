@@ -28,7 +28,8 @@
 
 .fks-scroll {
   overflow-y: auto; overflow-x: hidden; min-height: 0;
-  padding: calc(4 * var(--fkc-u)) calc(4 * var(--fkc-u)) calc(56 * var(--fkc-u));
+  /* 8px: o contorno do foco (5px) cabe inteiro em qualquer tela; a margem negativa mantém os cartões no alinhamento */
+  padding: 8px 8px calc(56 * var(--fkc-u)); margin: -8px -8px 0; scroll-padding: 8px;
   display: flex; flex-direction: column; gap: calc(22 * var(--fkc-u)); scrollbar-width: none;
 }
 .fks-scroll::-webkit-scrollbar { display: none; }
@@ -161,42 +162,52 @@
 #forkHub .fkc > .fks-layer[hidden] { display: none; }
 .fks-backdrop { position: absolute; inset: 0; background: rgba(8, 10, 14, 0.84); backdrop-filter: blur(18px); }
 
-.fks-offer-dialog {
-  position: relative; z-index: 1; width: min(max(680px, calc(1040 * var(--fkc-u))), 100%);
-  max-height: 100%; overflow: hidden; border-radius: calc(22 * var(--fkc-u));
-  background: #14161b; border: 1px solid rgba(243, 239, 232, 0.16);
-  box-shadow: 0 calc(28 * var(--fkc-u)) calc(84 * var(--fkc-u)) rgba(0, 0, 0, 0.8);
-  padding: calc(28 * var(--fkc-u)); box-sizing: border-box;
-  display: grid; grid-template-columns: minmax(280px, 46%) minmax(0, 1fr); gap: calc(26 * var(--fkc-u));
+/* ---- Página do jogo na Loja (oferta e lançamento), em tela cheia ---- */
+#forkHub .fkc > .fks-layer.is-page { padding: 0; }
+.fks-page {
+  position: absolute; inset: 0; overflow: hidden; background: var(--fkc-bg); box-sizing: border-box;
+  display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: calc(28 * var(--fkc-u));
+  padding: calc(72 * var(--fkc-u)) var(--fkc-gutter) calc(104 * var(--fkc-u));
 }
-.fks-offer-media { display: flex; flex-direction: column; gap: calc(12 * var(--fkc-u)); min-width: 0; }
-.fks-offer-stage {
-  width: 100%; aspect-ratio: 16 / 9; border-radius: calc(14 * var(--fkc-u));
-  overflow: hidden; background: #0d0e11; border: 1px solid rgba(255, 255, 255, 0.1);
-  display: grid; place-items: center; color: var(--fkc-ink-2);
+.fks-page-bg { position: absolute; inset: 0; }
+.fks-page-bg img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fks-page-bg::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(90deg, rgba(13, 14, 17, 0.96) 0%, rgba(13, 14, 17, 0.86) 34%, rgba(13, 14, 17, 0.12) 64%, rgba(13, 14, 17, 0) 100%), linear-gradient(0deg, rgba(13, 14, 17, 0.94) 0%, rgba(13, 14, 17, 0.7) 24%, rgba(13, 14, 17, 0) 44%);
 }
-.fks-offer-stage img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.fks-offer-shots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(8 * var(--fkc-u)); }
+.fks-page-x {
+  position: absolute; z-index: 2; top: calc(40 * var(--fkc-u)); right: calc(40 * var(--fkc-u)); width: 44px; height: 44px; padding: 10px;
+  border: 0; border-radius: 50%; background: rgba(13, 14, 17, 0.72); color: var(--fkc-ink); cursor: pointer;
+}
+.fks-page-x svg { width: 100%; height: 100%; display: block; }
+.fks-page-copy {
+  position: relative; z-index: 1; align-self: end; width: min(calc(780 * var(--fkc-u)), 52%); min-height: 0; max-height: 100%;
+  display: flex; flex-direction: column; gap: calc(16 * var(--fkc-u));
+}
+.fks-page-pills { display: flex; flex-wrap: wrap; gap: calc(8 * var(--fkc-u)); }
+.fks-page-title {
+  margin: 0; font-size: var(--fkc-display); font-weight: 600; line-height: 1.1; color: var(--fkc-ink); text-wrap: balance;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding-bottom: 0.06em;
+}
+.fks-page-price { display: flex; align-items: center; flex-wrap: wrap; gap: calc(12 * var(--fkc-u)); color: var(--fkc-ink); }
+.fks-page-price > svg { width: 1.3em; height: 1.3em; }
+.fks-page-desc {
+  margin: 0; font-size: var(--fkc-body); line-height: 1.5; color: var(--fkc-ink);
+  display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden;
+}
+.fks-page-facts { display: flex; flex-wrap: wrap; gap: calc(4 * var(--fkc-u)) calc(20 * var(--fkc-u)); font-size: var(--fkc-caption); color: var(--fkc-ink-2); }
+.fks-page-actions { display: flex; flex-wrap: wrap; gap: calc(12 * var(--fkc-u)); padding-top: calc(6 * var(--fkc-u)); }
+.fks-page-shots { position: relative; z-index: 1; min-width: 0; display: grid; gap: calc(8 * var(--fkc-u)); }
+.fks-page-count { font-size: var(--fkc-caption); color: var(--fkc-ink-2); font-variant-numeric: tabular-nums; }
+.fks-page-strip { display: flex; gap: calc(14 * var(--fkc-u)); overflow-x: auto; scrollbar-width: none; padding: 8px; margin: -8px; scroll-padding: 8px; }
+.fks-page-strip::-webkit-scrollbar { display: none; }
 .fks-shot-btn {
-  appearance: none; border: 1px solid rgba(255, 255, 255, 0.12); padding: 0; cursor: pointer;
-  aspect-ratio: 16 / 9; border-radius: calc(8 * var(--fkc-u)); overflow: hidden; background: #0d0e11;
+  appearance: none; border: 1px solid rgba(255, 255, 255, 0.16); padding: 0; cursor: pointer; flex: none;
+  width: max(128px, calc(208 * var(--fkc-u))); aspect-ratio: 16 / 9; border-radius: calc(12 * var(--fkc-u)); overflow: hidden; background: #0d0e11; opacity: 0.62;
 }
+.fks-shot-btn.sel, .fks-shot-btn.fx-focus, .fks-shot-btn:hover { opacity: 1; }
 .fks-shot-btn.sel { border-color: var(--fkc-sel-bg); }
 .fks-shot-btn img { width: 100%; height: 100%; object-fit: cover; display: block; }
-
-.fks-offer-copy { display: flex; flex-direction: column; gap: calc(12 * var(--fkc-u)); min-width: 0; min-height: 0; }
-.fks-offer-title { margin: 0; font-size: var(--fkc-h2); font-weight: 600; color: var(--fkc-ink); line-height: 1.15; }
-.fks-offer-price-box {
-  display: flex; align-items: baseline; flex-wrap: wrap; gap: calc(12 * var(--fkc-u));
-  padding: calc(12 * var(--fkc-u)) calc(16 * var(--fkc-u)); border-radius: calc(14 * var(--fkc-u));
-  background: var(--fkc-surface); border: 1px solid rgba(243, 239, 232, 0.09); font-variant-numeric: tabular-nums;
-}
-.fks-offer-desc {
-  margin: 0; font-size: var(--fkc-body); line-height: 1.55; color: var(--fkc-ink);
-  max-height: calc(180 * var(--fkc-u)); overflow-y: auto; scrollbar-width: thin;
-}
-.fks-offer-facts { font-size: var(--fkc-caption); color: var(--fkc-ink-2); line-height: 1.45; }
-.fks-offer-actions { display: flex; flex-wrap: wrap; gap: calc(12 * var(--fkc-u)); margin-top: auto; padding-top: calc(6 * var(--fkc-u)); }
 .fks-btn-primary { background: var(--fkc-sel-bg); color: var(--fkc-sel-ink); font-weight: 600; display: inline-flex; align-items: center; gap: calc(8 * var(--fkc-u)); }
 
 /* ---- Modal de Teclado (SteamID64 e Filtro da Loja) ---- */

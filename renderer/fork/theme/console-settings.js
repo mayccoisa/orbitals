@@ -71,6 +71,9 @@
   const ALLY_MODES = [['controle', t('Controle (gamepad)')], ['desktop', t('Desktop (mouse)')], ['auto', t('Automático')]];
   const LANGS = () => (window.FORK_I18N ? window.FORK_I18N.langs() : [{ id: 'pt', name: 'Português (Brasil)' }]).map(l => [l.id, l.name]);
   const curLang = () => window.FORK_I18N ? window.FORK_I18N.current() : 'pt';
+  const CLOSE_ACTIONS = [['ask', t('Perguntar na primeira vez')], ['tray', t('Minimizar para a bandeja')], ['quit', t('Sair do Orbitals')]];
+  const TOAST_STYLE = [['card', t('Cartão')], ['xbox', 'Xbox'], ['glass', t('Vidro')], ['compact', t('Compacto')]];
+  const TOAST_POS = [['bottom-right', t('Inferior direita')], ['bottom-center', t('Inferior central')], ['bottom-left', t('Inferior esquerda')], ['top-left', t('Superior esquerda')], ['top-center', t('Superior central')], ['top-right', t('Superior direita')]];
   const START_MODES = [['console', t('Modo Console')], ['desktop', t('Modo Desktop')]];
   const LUCKY_MODES = [['off', t('Padrão')], ['aureum', 'Aureum Rift'], ['matrix', 'Matrix Terminal']];
   const VOL_STEPS = (PS5() && PS5().VOL_STEPS) || [['0.7', '70%']];
@@ -101,6 +104,7 @@
     return t({ one: 'há 1 dia', other: 'há {n} dias' }, { n: d });
   }
   const optionBadgeHtml = (rowId, key, sm) => (PS5() && PS5().badgeHtml ? PS5().badgeHtml(rowId, key, sm) : '');
+  const ROWS = () => window.FORK_CONSOLE_SETTINGS_ROWS;
   let openPanel = null;
   function open(opts = {}) {
     if (!window.FORK_MODAL || !window.FORK_MODAL.open) {
@@ -109,26 +113,19 @@
     }
     // Abrir de novo com o painel aberto (Start duas vezes, atalho de outra tela) não empilha um segundo painel.
     if (openPanel && openPanel.isConnected) return openPanel;
-    const CATS = [
-      { id: 'system', icon: ICONS.system, name: t('Sistema') },
-      { id: 'library', icon: ICONS.library, name: t('Biblioteca') },
-      { id: 'cloud', icon: ICONS.cloud, name: t('Conta e nuvem') },
-      { id: 'display', icon: ICONS.display, name: t('Tela') },
-      { id: 'sound', icon: ICONS.sound, name: t('Som') },
-      { id: 'pad', icon: ICONS.pad, name: t('Controle') },
-      { id: 'saves', icon: ICONS.saves, name: t('Saves e capturas') }
-    ];
-    // Nomes antigos de categoria (atalhos de outras telas) caem na categoria nova equivalente.
-    const LEGACY = { games: 'library', accounts: 'cloud', audio: 'sound' };
+    // Categorias e opções moram em console-settings-rows.js, na mesma lista do Desktop
+    const CATS = ROWS().SECTIONS.map(c => ({ ...c, icon: ICONS[c.icon] }));
     const wanted = (opts && opts.category) || '';
     const hasWanted = !!wanted;
-    let catIdx = Math.max(0, CATS.findIndex(c => c.id === (LEGACY[wanted] || wanted)));
+    let catIdx = Math.max(0, ROWS().indexOf(wanted));
     let level = hasWanted ? 2 : 1; // Nível 1 estilo PS5 ao abrir geral; Nível 2 direto se vier com category
     const startedAtL1 = !hasWanted;
     let zone = 'rows';
     let rowIdx = 0;
     let picker = null; // { rowId, title, sub, opts: [[k, label]], curKey, idx }
     let statusMsg = '';
+    let statusShown = '';
+    let statusTimer = 0;
     let back = null;
     let snap = { hub: null, consoleBoot: null, updater: null, local: null, captures: null, guide: null, discord: null, profiles: null, soundPacks: [] };
     async function loadSnapshot() {
@@ -151,7 +148,7 @@
         safe(f.allyGetState && f.allyGetState())
       ]);
       const audioOutputs = [['', t('Padrão do Windows')], ...(Array.isArray(outs) ? outs.filter(d => d && d.id).map(d => [d.id, d.label || d.id]) : [])];
-      snap = { hub, consoleBoot: cb, updater: upd, local: loc, captures: cap, guide: gui, discord: disc, profiles: prof, shortcuts: sc, audioOutputs, soundPacks: Array.isArray(packs) ? packs : [], ally };
+      snap = { ...snap, hub, consoleBoot: cb, updater: upd, local: loc, captures: cap, guide: gui, discord: disc, profiles: prof, shortcuts: sc, audioOutputs, soundPacks: Array.isArray(packs) ? packs : [], ally };
       const H = window.FORK_HUB;
       if (H && H.loadLibraryScan) { const m = await H.loadLibraryScan(); if (m) snap.scan = await m.settings.load(); }
       if (back) paint();
@@ -161,33 +158,29 @@
       const list = (snap.profiles && snap.profiles.accounts) || [];
       return list.find(a => a.id === (snap.profiles && snap.profiles.activeId)) || list[0] || null;
     }
-    function catMeta(catId) {
-      const ui = (getCfg().ui) || {};
-      if (catId === 'system') {
-        const ver = (snap.updater && snap.updater.currentVersion) || '';
-        return ver ? `v${ver}` : '';
-      }
-      if (catId === 'library') {
-        const n = (snap.local && snap.local.gamesCount) || 0;
-        return n ? t({ one: '1 jogo local', other: '{n} jogos locais' }, { n }) : '';
-      }
-      if (catId === 'cloud') return (snap.hub && snap.hub.hasKey) ? t('Conectado') : t('Sem conta');
-      if (catId === 'sound') return ui.sound === false ? t('Sem som') : t('Som ligado');
-      if (catId === 'pad') return ui.rumble === false ? t('Sem vibração') : t('Vibração ligada');
-      return '';
-    }
-    // [FORK] Criar atalhos (docs/APP-INSTALADO-PLAN.md): só no app empacotado; pelo código fica como aviso
+    const catMeta = catId => ROWS().meta(catId, { ui: getCfg().ui || {}, snap });
     let busyShortcuts = false;
-    function shortcutsRow(sc) {
-      const base = { section: t('Atalhos'), id: 'createShortcuts', cfg: 'app.shortcuts', title: t('Atalhos do Orbitals') };
-      if (!sc || !sc.available) return { ...base, type: 'note', sub: t('Disponível no app instalado') };
-      const both = !!(sc.has && sc.has.desktop && sc.has.startMenu);
-      return { ...base, type: 'action', sub: both ? t('Já estão na Área de Trabalho e no Menu Iniciar') : t('Cria na Área de Trabalho e no Menu Iniciar, com o nome e o ícone do Orbitals'), btn: t('Criar atalhos') };
+    // O que só uma categoria usa é lido quando ela abre pela primeira vez
+    const extraLoad = {};
+    function loadExtra(catId) {
+      const f = forkApi();
+      if (!f || extraLoad[catId]) return;
+      const get = {
+        general: async () => { const r = await window.boxshelf.getConfig(); snap.closeAction = ((((r && r.config) || r || {}).ui) || {}).closeAction || 'ask'; },
+        achievements: async () => { const r = await f.achievementsList({ page: 0 }); snap.achSettings = (r && r.settings) || {}; },
+        changelog: async () => { snap.changelog = await f.updaterChangelog(); }
+      }[catId];
+      if (!get) return;
+      extraLoad[catId] = true;
+      get().then(() => { if (back) paint(); }).catch(e => console.warn('[fork:console-settings] ' + catId + ':', e && e.message));
     }
     function selectSpec(rowId) {
       const ui = (getCfg().ui) || {};
       if (rowId === 'scanEvery') return snap.scan.spec();
       if (rowId === 'language') return { opts: LANGS(), cur: curLang(), def: 'pt' };
+      if (rowId === 'closeAction') return { opts: CLOSE_ACTIONS, cur: snap.closeAction || 'ask', def: 'ask' };
+      if (rowId === 'achStyle') return { opts: TOAST_STYLE, cur: (snap.achSettings || {}).toastStyle || 'card', def: 'card' };
+      if (rowId === 'achPosition') return { opts: TOAST_POS, cur: (snap.achSettings || {}).toastPosition || 'bottom-right', def: 'bottom-right' };
       if (rowId === 'startMode') return { opts: START_MODES, cur: ui.startModeFromDesktop === 'console' ? 'console' : 'desktop', def: 'desktop' };
       if (rowId === 'padButtons') return { opts: PAD_BUTTONS, cur: ui.buttons || 'auto', def: 'auto' };
       if (rowId === 'padConfirm') return { opts: PAD_CONFIRM, cur: ui.confirmButton || 'auto', def: 'auto' };
@@ -216,123 +209,12 @@
       }
       return null;
     }
-    function buildRows(catId) {
-      const ui = (getCfg().ui) || {};
-      const cbCfg = (snap.consoleBoot && snap.consoleBoot.config) || {};
-      const updCfg = (snap.updater && snap.updater.config) || {};
-      const hub = snap.hub || {};
-      if (catId === 'system') {
-        const ver = (snap.updater && snap.updater.currentVersion) || '';
-        return [
-          { section: t('Idioma'), id: 'language', cfg: 'idioma', type: 'select', title: t('Idioma'), sub: t('O Orbitals recarrega no idioma escolhido'), val: optLabel(LANGS(), curLang()), key: curLang() },
-          { section: t('Ao ligar'), id: 'startMode', type: 'select', title: t('Abrir o Orbitals em'), sub: t('Vale a partir da próxima abertura'), val: optLabel(START_MODES, ui.startModeFromDesktop === 'console' ? 'console' : 'desktop'), key: ui.startModeFromDesktop === 'console' ? 'console' : 'desktop' },
-          { id: 'consoleBoot', type: 'toggle', title: t('Iniciar o Windows como console'), sub: t('Abre o Orbitals direto ao ligar o PC ou portátil'), on: !!cbCfg.shellBootEnabled },
-          { id: 'switchToDesktop', type: 'link', title: t('Ir para o Modo Desktop'), sub: t('Sai da tela cheia e usa mouse e teclado') },
-          { section: t('Atualizações'), id: 'checkOnStartup', type: 'toggle', title: t('Procurar atualizações ao abrir'), sub: t('Avisa quando sair uma versão nova'), on: updCfg.checkOnStartup !== false },
-          { id: 'nightling', type: 'toggle', title: t('Participar das versões Nightling'), sub: /-nightling/i.test(ver) ? t('Você está em uma versão Nightling.') : t('Receba melhorias antes, com mais risco de falhas'), on: updCfg.nightling === true },
-          { id: 'checkUpdateNow', type: 'action', title: t('Procurar agora'), sub: ver ? t('Você está na v{v}', { v: ver }) : t('Procura uma versão nova no canal oficial'), btn: t('Procurar') },
-          shortcutsRow(snap.shortcuts),
-          { section: t('Steam'), id: 'steamDlRefresh', cfg: 'steam.downloads.refresh', type: 'action', title: t('Atualizar jogos da Steam'), sub: t('Confere atualizações e downloads pendentes'), btn: t('Atualizar') },
-          { id: 'steamDlOpen', cfg: 'steam.downloads.open', type: 'link', title: t('Abrir Downloads da Steam'), sub: t('Fila de downloads e atualizações') },
-          { section: t('Sobre'), id: 'releaseNotes', cfg: 'about.releaseNotes', type: 'link', title: t('Registro de alterações'), sub: t('O que mudou em cada versão'), val: ver ? `v${ver}` : '' },
-          { id: 'openMusic', cfg: 'music.open', type: 'link', title: t('Atalho de música'), sub: t('YouTube Music e Spotify dentro do Orbitals') },
-          { id: 'redoOnboarding', type: 'link', title: t('Refazer a configuração inicial'), sub: t('Abre o assistente sem apagar nada') },
-          { id: 'openTour', type: 'link', title: t('Conheça o Orbitals'), sub: t('Resumo visual do que cada parte do app faz') },
-          { id: 'openChecklist', type: 'link', title: t('Complete sua configuração'), sub: t('Checklist do que ainda pode ser conectado ou ajustado') },
-          { id: 'openAdvanced', type: 'link', title: t('Ajustes avançados'), sub: t('Emuladores e ajustes técnicos no painel completo') },
-          { section: t('Sair'), id: 'quitOrbitals', type: 'action', title: t('Fechar o Orbitals'), sub: t('Encerra o aplicativo e volta para o Windows'), btn: t('Fechar') }
-        ];
-      }
-      if (catId === 'library') {
-        const localCount = (snap.local && snap.local.gamesCount) || 0;
-        const folderCount = (snap.local && Array.isArray(snap.local.pastas)) ? snap.local.pastas.length : 0;
-        return [
-          ...(snap.scan ? snap.scan.rows() : []), // VARREDURA-BIBLIOTECA D1, D4
-          { section: t('Jogos locais'), id: 'openLocalScan', type: 'link', title: t('Gerenciar Jogos Locais'), sub: t({ one: '1 pasta monitorada, importar executáveis e jogos movidos', other: '{n} pastas monitoradas, importar executáveis e jogos movidos' }, { n: folderCount }), val: t({ one: '1 jogo', other: '{n} jogos' }, { n: localCount }) },
-          { id: 'openLibLogs', type: 'link', title: t('Logs da biblioteca') },
-          { section: t('Na biblioteca'), id: 'toggleLib3d', type: 'toggle', title: t('Capas 3D'), sub: t('Caixinhas em 3D ao navegar pelas plataformas'), on: ui.lib3d !== false },
-          { id: 'toggleRepackTab', type: 'toggle', title: t('Aba Repacks'), sub: t('Mostra a aba de repacks na Biblioteca'), on: ui.repackTab !== false },
-          // [FORK] Abertura por plataforma (docs/ABERTURA-PLATAFORMA-PLAN.md): desligada, o jogo abre no slide de hoje
-          { section: t('Ao abrir o jogo'), id: 'toggleBootAnim', type: 'toggle', title: t('Abertura por plataforma'), sub: t('Veja o disco, UMD ou cartucho entrar no console. Em teste.'), on: ui.bootAnim === true },
-          { section: t('Emuladores e lojas'), id: 'openConsoles', type: 'link', title: t('Consoles, Emuladores e Lojas de PC'), sub: t('Pastas de ROMs, Steam, Epic, GOG, Xbox e jogos customizados') },
-          { id: 'openRecomp', type: 'link', title: t('Recompilações'), sub: t('Pastas monitoradas e atualizações do RecompLauncher') }
-        ];
-      }
-      if (catId === 'cloud') {
-        const accs = (snap.profiles && Array.isArray(snap.profiles.accounts)) ? snap.profiles.accounts : [];
-        const profCount = accs.length;
-        const autoOpts = [['', t('Perguntar toda vez')], ...accs.map(a => [a.id, t('Entrar direto: {nome}', { nome: a.name })])];
-        const autoKey = (snap.profiles && snap.profiles.autoLogin) || '';
-        const busy = !!(hub.busyPush || hub.busyPull);
-        return [
-          { id: 'cloudSyncNow', type: 'action', title: t('Sincronizar agora'), sub: t('Envia suas sessões e baixa as dos outros aparelhos'), btn: busy ? t('Sincronizando…') : t('Sincronizar') },
-          { id: 'cloudLogin', type: 'link', title: hub.hasKey ? t('Trocar conta ou aparelho') : t('Entrar na conta'), sub: t('Entre com o código do aparelho ou e-mail') },
-          { id: 'switchAccount', type: 'link', title: t('Perfis neste aparelho'), sub: t('Escolha quem está jogando agora'), val: profCount ? t({ one: '1 perfil', other: '{n} perfis' }, { n: profCount }) : '' },
-          { id: 'autoLoginProfile', type: 'select', title: t('Perfil ao iniciar'), sub: t('Escolha se um perfil entra direto ou se pergunta toda vez'), val: optLabel(autoOpts, autoKey, ''), key: autoKey },
-          { id: 'openAchNotify', type: 'link', title: t('Notificações de conquista'), sub: t('Estilo, posição, conteúdo e som do aviso, com prévia'), val: '' },
-          { id: 'openAchievements', type: 'link', title: t('Contas de conquistas'), sub: t('RetroAchievements, Steam e login nos emuladores'), val: '' },
-          { id: 'toggleDiscord', type: 'toggle', title: t('Mostrar o jogo no Discord'), sub: t('Seu perfil exibe o que você está jogando'), on: !!(snap.discord && snap.discord.enabled) },
-          { id: 'openHubCloud', type: 'link', title: t('Servidor e Cofre WebDAV'), sub: t('Endereço, chave manual, espelho de saves e histórico') }
-        ];
-      }
-      if (catId === 'display') {
-        const luckySt = window.FORK_LUCKY_THEME ? window.FORK_LUCKY_THEME.state() : { active: false, variant: null };
-        const luckyVal = luckySt.active && luckySt.variant ? luckySt.variant : 'off';
-        return [
-          { section: t('Tela'), id: 'openDisplay', type: 'link', title: t('Tema, Escala, Relógio e Prévias'), sub: t('Tamanho da interface na TV, desempenho visual e trailers') },
-          { id: 'padButtons', type: 'select', title: t('Estilo dos botões na tela'), sub: t('Escolha Xbox, PlayStation ou Nintendo Switch para os ícones e nomes na barra inferior'), val: optLabel(PAD_BUTTONS, ui.buttons, 'auto'), key: ui.buttons || 'auto' },
-          { id: 'toggleReducedMotion', type: 'toggle', title: t('Reduzir animações'), sub: t('Desliga transições de tela e brilho nas capas para máxima leveza'), on: !!ui.reducedMotion },
-          { section: t('Tema raro'), id: 'toggleLuckyTheme', type: 'toggle', title: t('Evento raro no login (Lucky Day)'), sub: t('Pequena chance de ativar um tema oculto só naquela sessão'), on: ui.luckyThemeEnabled !== false },
-          { id: 'luckyThemeSession', type: 'select', title: t('Tema raro nesta sessão'), sub: t('Teste Aureum Rift ou Matrix Terminal sem mudar seu tema salvo'), val: optLabel(LUCKY_MODES, luckyVal, 'off'), key: luckyVal }
-        ];
-      }
-      if (catId === 'sound') {
-        const customPacks = (snap.soundPacks || []).filter(p => p && p.id);
-        const themes = soundThemeOpts(customPacks);
-        const tracks = musicTrackOpts();
-        const outs = (snap.audioOutputs && snap.audioOutputs.length) ? snap.audioOutputs : [['', t('Padrão do Windows')]];
-        const curMusic = ({ calm: 'drift', lounge: 'night', chime: 'glow' })[ui.music] || ui.music || 'drift';
-        const curVol = nearestStep(ui.volume, 0.7);
-        const curMVol = nearestStep(ui.musicLevel, 0.4);
-        return [
-          { section: t('Efeitos'), id: 'toggleSound', type: 'toggle', title: t('Efeitos sonoros'), sub: t('Sons ao navegar pelos menus e abrir telas'), on: ui.sound !== false },
-          { id: 'soundTheme', type: 'select', title: t('Estilo dos sons'), sub: t('Xbox, Era do disco, Portátil, Sala de estar, Aero, Melodia, Caixa de música e seus pacotes'), val: optLabel(themes, ui.soundTheme || 'xbox', 'xbox'), key: ui.soundTheme || 'xbox' },
-          { id: 'importSoundPack', type: 'link', title: t('Importar pacote de som'), sub: t('Adicione uma pasta ou ZIP com sons próprios de jogos') },
-          { id: 'soundVolume', type: 'select', title: t('Volume dos efeitos'), sub: t('Intensidade dos cliques e confirmações'), val: optLabel(VOL_STEPS, curVol, '0.7'), key: curVol },
-          { id: 'bootSound', type: 'select', title: t('Som de inicialização'), sub: t('Toque ao abrir o Orbitals Game'), val: optLabel(BOOT_SOUNDS, ui.bootSound || 'chime', 'chime'), key: ui.bootSound || 'chime' },
-          { section: t('Música de fundo'), id: 'musicTrack', type: 'select', title: t('Música do menu'), sub: t('Áudio ambiente tocando suavemente enquanto você navega'), val: optLabel(tracks, curMusic, 'drift'), key: curMusic },
-          { id: 'musicVolume', type: 'select', title: t('Volume da música'), sub: t('Volume da música de fundo em relação aos efeitos'), val: optLabel(VOL_STEPS, curMVol, '0.4'), key: curMVol },
-          { id: 'toggleMuseumRoom', type: 'toggle', title: t('Som ambiente do Museu'), sub: t('Áudio suave de galeria quando o Museu 3D estiver aberto'), on: ui.museumRoom !== false },
-          { section: t('Saída'), id: 'audioOut', type: 'select', title: t('Dispositivo de saída'), sub: t('Onde os sons e a música do Orbitals tocam'), val: optLabel(outs, ui.audioOut || '', ''), key: ui.audioOut || '' }
-        ];
-      }
-      if (catId === 'pad') {
-        const guiCfg = snap.guide || {};
-        const ally = snap.ally && snap.ally.available ? snap.ally : null;
-        return [
-          ...(ally ? [{ section: ally.model || 'ROG Ally', id: 'allyMode', type: 'select', title: t('Modo dos analógicos'), sub: ally.tested === false ? t('Em teste neste modelo') : t('Controle: gamepad; Desktop: mouse e teclado; Automático: troca sozinho'), val: optLabel(ALLY_MODES, ally.mode, 'controle'), key: ally.mode || 'controle' }] : []),
-          { section: t('Botões'), id: 'padButtons', type: 'select', title: t('Desenho dos botões'), sub: t('Os botões que aparecem nas dicas da tela'), val: optLabel(PAD_BUTTONS, ui.buttons, 'auto'), key: ui.buttons || 'auto' },
-          { id: 'padConfirm', type: 'select', title: t('Botão de confirmar'), sub: t('Qual botão seleciona'), val: optLabel(PAD_CONFIRM, ui.confirmButton, 'auto'), key: ui.confirmButton || 'auto' },
-          { id: 'padScroll', type: 'select', title: t('Velocidade de rolagem'), sub: t('Ao segurar o analógico ou o direcional'), val: optLabel(PAD_SCROLL, ui.scrollSpeed, 'normal'), key: ui.scrollSpeed || 'normal' },
-          { id: 'padRumble', type: 'toggle', title: t('Vibração do controle'), sub: t('Pulsos curtos ao abrir jogo, favoritar e trocar de prateleira'), on: ui.rumble !== false },
-          { section: t('Durante o jogo'), id: 'configGuideBtn', type: 'link', title: t('Botão que abre o Guia'), sub: t('Escolha o botão do controle e a tecla que abrem o Menu do Guia') },
-          { id: 'toggleR3Guide', type: 'toggle', title: t('Abrir o Guia segurando R3'), sub: t('Segure o analógico direito afundado, bom para portáteis'), on: guiCfg.holdR3ToOpen !== false },
-          { id: 'padHomeMenu', type: 'toggle', title: t('Menu do Guia no jogo'), sub: t('Pausar, salvar, carregar, capturar a tela ou sair'), on: ui.homeMenu !== false },
-          { id: 'padQuitCombo', type: 'toggle', title: t('Combo para fechar o jogo'), sub: t('Segure os botões do combo por um segundo para voltar'), on: ui.quitCombo !== false },
-          { id: 'toggleBoost', type: 'toggle', title: t('Game Boost ao jogar'), sub: t('Energia em alto desempenho enquanto o jogo está aberto'), on: cbCfg.gameBoostEnabled !== false },
-          { section: t('Emuladores'), id: 'openEmuHotkeys', type: 'link', title: t('Atalhos dos emuladores'), sub: t('Remapeie Salvar/Carregar estado, trocar slot e Acelerar para cada emulador') },
-          { section: t('Mais'), id: 'openPadAudio', type: 'link', title: t('Ajustes avançados de controle'), sub: t('Botões do combo, posição do Guia, Wii remote e emuladores') }
-        ];
-      }
-      if (catId === 'saves') {
-        const capCfg = snap.captures || {};
-        return [
-          { section: t('Saves'), id: 'openMemCard', type: 'link', title: t('Memory Card (Cofre de Saves)'), sub: t('Blocos de saves, restaurar versões e backup automático') },
-          { section: t('Capturas'), id: 'capDest', cfg: 'captures.destinationFolder', type: 'action', title: t('Pasta das capturas'), sub: capCfg.destinationFolder || t('Imagens, Screenshots_Organizados'), btn: t('Escolher') },
-          { id: 'toggleCapOrganize', type: 'toggle', title: t('Organizar capturas ao abrir'), sub: t('Agrupa prints e vídeos novos por jogo'), on: !!capCfg.organizeOnStartup }
-        ];
-      }
-      return [];
+    const buildRows = catId => ROWS().rows(catId, { ui: getCfg().ui || {}, snap, nat: NAT(), spec: selectSpec, optLabel });
+    async function saveAch(patch) {
+      snap.achSettings = Object.assign({}, snap.achSettings, patch);
+      const f = forkApi();
+      if (f && f.achievementsSaveSettings) await f.achievementsSaveSettings(patch);
+      statusMsg = t('Aviso de conquista salvo.');
     }
     function cycle(optsList, cur, def, dir) {
       const keys = optsList.map(o => o[0]);
@@ -342,7 +224,13 @@
     }
     function applySelectValue(rowId, next) {
       if (rowId === 'language') { if (window.FORK_I18N) window.FORK_I18N.set(next); return true; }
-      if (rowId === 'startMode') {
+      if (rowId === 'achStyle' || rowId === 'achPosition') {
+        saveAch(rowId === 'achStyle' ? { toastStyle: next } : { toastPosition: next }).then(() => { if (back) paint(); }).catch(e => { statusMsg = (e && e.message) || ''; if (back) paint(); });
+      } else if (rowId === 'closeAction') {
+        snap.closeAction = next;
+        saveUiPatch({ closeAction: next });
+        statusMsg = t('Preferência salva.');
+      } else if (rowId === 'startMode') {
         if (bridge() && bridge().saveStartMode) bridge().saveStartMode(next);
         else saveUiPatch({ startModeFromDesktop: next, startFullscreen: next === 'console' });
         statusMsg = t('Na próxima abertura, o Orbitals inicia em {modo}.', { modo: optLabel(START_MODES, next) });
@@ -442,9 +330,10 @@
       const ui = (getCfg().ui) || {};
       const cbCfg = (snap.consoleBoot && snap.consoleBoot.config) || {};
       const updCfg = (snap.updater && snap.updater.config) || {};
-      if (sub && NAT()) {
+      const page = sub ? sub.id : (currentRows().find(r => r.id === rowId) || {}).page; // linha nativa dentro da categoria
+      if (page && NAT()) {
         try {
-          const res = await NAT().act(sub.id, rowId, () => { if (back) paint(); });
+          const res = await NAT().act(page, rowId, () => { if (back) paint(); });
           if (res && typeof res === 'object' && res.openSub) {
             openSub(res.openSub);
             if (res.msg) statusMsg = res.msg;
@@ -469,6 +358,25 @@
           back._fkClose();
           if (window.FORK_HUB && window.FORK_HUB.toggleTheme) window.FORK_HUB.toggleTheme();
           return;
+        } else if (rowId === 'openShelf3d') {
+          back._fkClose();
+          // a estante é da janela do Desktop: a mesma pergunta de Ir para o Modo Desktop e depois o layout
+          if (window.FORK_HUB && window.FORK_HUB.toggleTheme) window.FORK_HUB.toggleTheme(() => window.FORK_HUB.setLayout('shelf3d'));
+          return;
+        } else if (rowId === 'testGuide') {
+          back._fkClose();
+          if (window.FORK_HUB && window.FORK_HUB.openGuide) window.FORK_HUB.openGuide();
+          return;
+        } else if (rowId.startsWith('ach:')) {
+          const key = rowId.slice(4);
+          await saveAch({ [key]: (snap.achSettings || {})[key] === false });
+        } else if (rowId === 'achPreview' && f && f.achievementsPreview) {
+          await f.achievementsPreview('gold', snap.achSettings || {});
+        } else if (rowId.startsWith('rel:')) {
+          if (window.FORK_UPDATER && window.FORK_UPDATER.showReleaseNotes) { await window.FORK_UPDATER.showReleaseNotes(rowId.slice(4)); return; }
+          statusMsg = t('Registro de alterações indisponível no momento.');
+        } else if (rowId === 'relMais') {
+          snap.changelogLimit = (snap.changelogLimit || 10) + 12;
         } else if (rowId === 'checkOnStartup' && f && f.updaterSaveConfig) {
           const r = await f.updaterSaveConfig({ checkOnStartup: updCfg.checkOnStartup === false });
           if (snap.updater && r && r.config) snap.updater.config = r.config;
@@ -528,7 +436,7 @@
             window.FORK_HUB.openOnboardingChecklist({
               openSettings: (_sec, cat) => {
                 if (cat) {
-                  const ci = CATS.findIndex(c => c.id === cat);
+                  const ci = ROWS().indexOf(cat);
                   if (ci >= 0) { level = 2; catIdx = ci; rowIdx = 0; zone = 'rows'; paint(); }
                 }
               }
@@ -554,7 +462,6 @@
           statusMsg = next ? t('Abertura por plataforma ligada: o próximo jogo abre no console dele.') : t('Abertura por plataforma desligada: volta o slide de sempre.');
         }
         else if (rowId === 'openConsoles') { openSub('library'); return; }
-        else if (rowId === 'openRecomp') { openSub('recomp'); return; }
         else if (rowId === 'cloudSyncNow') {
           if (!f || !f.hubSync) { statusMsg = t('Sincronização na nuvem indisponível aqui.'); }
           else if (!snap.hub || !snap.hub.hasKey) { statusMsg = t('Entre na sua conta primeiro para sincronizar.'); }
@@ -584,8 +491,7 @@
           const openAcc = window.FORK_ACCOUNTS_OPEN || (window.FORK_ACCOUNTS && window.FORK_ACCOUNTS.openPicker);
           if (openAcc) { back._fkClose(); openAcc(); return; }
           statusMsg = t('Troca de perfil indisponível no momento.');
-        } else if (rowId === 'openAchievements') { openSub('ach'); return; }
-        else if (rowId === 'openAchNotify') { openAchNotify(); return; }
+        } else if (rowId === 'openAchNotify') { openAchNotify(); return; }
         else if (rowId === 'toggleDiscord' && f && f.discordSetConfig) {
           const r = await f.discordSetConfig({ enabled: !(snap.discord && snap.discord.enabled) });
           if (r) snap.discord = r;
@@ -649,7 +555,7 @@
           statusMsg = t('Memory Card indisponível no momento.');
         }
         else if (rowId === 'toggleCapOrganize' && f && f.capturesSaveConfig) {
-          const next = !(snap.captures || {}).organizeOnStartup;
+          const next = (snap.captures || {}).organizeOnStartup === false;
           const r = await f.capturesSaveConfig({ organizeOnStartup: next });
           snap.captures = (r && r.config) || Object.assign({}, snap.captures, { organizeOnStartup: next });
         } else if (rowId === 'capDest' && f && f.capturesPickFolder && f.capturesSaveConfig) {
@@ -674,9 +580,6 @@
         } else if (rowId === 'steamDlOpen') {
           if (window.FORK_STEAM_DOWNLOADS && window.FORK_STEAM_DOWNLOADS.openPage) { back._fkClose(); window.FORK_STEAM_DOWNLOADS.openPage(); return; }
           statusMsg = t('Downloads da Steam indisponível no momento.');
-        } else if (rowId === 'releaseNotes') {
-          if (window.FORK_UPDATER && window.FORK_UPDATER.showReleaseNotes) { back._fkClose(); window.FORK_UPDATER.showReleaseNotes(); return; }
-          statusMsg = t('Registro de alterações indisponível no momento.');
         } else if (rowId === 'openMusic') {
           if (window.FORK_MUSIC_HUB && window.FORK_MUSIC_HUB.openPage) { back._fkClose(); window.FORK_MUSIC_HUB.openPage(); return; }
           statusMsg = t('Atalho de música indisponível no momento.');
@@ -690,7 +593,7 @@
     const NAT = () => window.FORK_CONSOLE_SETTINGS_NATIVE || null;
     function rowsNow() { return sub && NAT() ? NAT().rows(sub.id) : buildRows(CATS[catIdx].id); }
     function currentRows() { return rowsNow(); }
-    function openSub(id) { if (!NAT()) { openUpstreamPage(id === 'ach' ? 'achievements' : id === 'library' ? 'consoles' : id); return; } sub = { id, rowIdx, parent: sub }; rowIdx = 0; zone = 'rows'; statusMsg = ''; paint(); }
+    function openSub(id) { if (!NAT()) { openUpstreamPage(id === 'library' ? 'consoles' : id); return; } sub = { id, rowIdx, parent: sub }; rowIdx = 0; zone = 'rows'; statusMsg = ''; paint(); }
     function closeSub() { rowIdx = sub ? sub.rowIdx : 0; sub = sub && sub.parent ? sub.parent : null; statusMsg = ''; paint(); }
     function setCategory(i) {
       catIdx = (i + CATS.length) % CATS.length;
@@ -756,6 +659,9 @@
       if (act === 'ok') { if (row) runRowAction(row.id); return true; }
       return false;
     }
+    // Cada redesenho recria as linhas, e o mouse parado em cima de uma delas dispara mouseenter: só o que andou muda o foco.
+    let mouse = '';
+    function moved(e) { const at = `${e.screenX},${e.screenY}`, andou = !!mouse && mouse !== at; mouse = at; return andou; }
     function syncFocus(scroll) {
       if (!back) return;
       if (picker) {
@@ -809,6 +715,7 @@
       if (!back) return;
       const cat = CATS[catIdx];
       const rows = rowsNow();
+      if (level === 2) loadExtra(cat.id);
       if (level === 2 && !rows.length) zone = 'cats';
       const subTitle = sub && NAT() ? ((NAT().pageTitle ? NAT().pageTitle(sub.id) : NAT().PAGES[sub.id]) || '') : '';
       const heading = level === 1 ? t('Configurações') : (subTitle || cat.name);
@@ -821,7 +728,6 @@
               <h1 class="fkcs-title">${esc(heading)}</h1>
             </div>
           </header>
-          <div class="fkcs-status" aria-live="polite">${statusMsg ? esc(statusMsg) : ''}</div>
           ${level === 1
             ? (PS5() && PS5().l1Html ? PS5().l1Html(CATS, catIdx, catMeta, esc, t) : '')
             : `
@@ -834,7 +740,7 @@
                 </button>`).join('')}
             </nav>
             <div class="fkcs-list fk-modal-body" aria-label="${esc(cat.name)}">
-              ${cat.id === 'cloud' && !sub ? accountCardHtml() : ''}
+              ${cat.id === 'profiles' && !sub ? accountCardHtml() : ''}
               ${rows.map((r, i) => `
                 ${r.section ? `<div class="fkcs-sec">${esc(r.section)}</div>` : ''}
                 <button type="button" class="fkcs-row" data-cs-row="${i}" data-cfg="${esc(r.cfg || r.id)}"${r.type === 'toggle' ? ` role="switch" aria-checked="${r.on ? 'true' : 'false'}"` : ''}>
@@ -847,12 +753,13 @@
                 </button>`).join('')}
             </div>
           </div>`}
+          <div class="fkcs-status" aria-live="polite">${statusMsg ? esc(statusMsg) : ''}</div>
           <footer class="fkcs-foot" data-cs-foot></footer>
           ${pickerHtml()}
         </div>`;
       back.querySelectorAll('[data-cs-l1]').forEach(btn => {
         const i = +btn.dataset.csL1;
-        btn.addEventListener('mouseenter', () => { if (!picker && level === 1) { catIdx = i; syncFocus(false); } });
+        btn.addEventListener('mouseenter', e => { if (moved(e) && !picker && level === 1) { catIdx = i; syncFocus(false); } });
         btn.addEventListener('click', () => enterCategory(i));
       });
       back.querySelectorAll('[data-cs-cat]').forEach(btn => {
@@ -860,7 +767,7 @@
       });
       back.querySelectorAll('[data-cs-row]').forEach(btn => {
         const i = +btn.dataset.csRow;
-        btn.addEventListener('mouseenter', () => { if (picker) return; zone = 'rows'; rowIdx = i; syncFocus(false); });
+        btn.addEventListener('mouseenter', e => { if (!moved(e) || picker) return; zone = 'rows'; rowIdx = i; syncFocus(false); });
         btn.addEventListener('click', () => {
           if (picker) return;
           zone = 'rows'; rowIdx = i;
@@ -873,7 +780,7 @@
         pBg.addEventListener('click', ev => { if (ev.target === pBg) closePicker(); });
         back.querySelectorAll('[data-cs-opt]').forEach(btn => {
           const i = +btn.dataset.csOpt;
-          btn.addEventListener('mouseenter', () => { if (picker) { picker.idx = i; syncFocus(false); } });
+          btn.addEventListener('mouseenter', e => { if (moved(e) && picker) { picker.idx = i; syncFocus(false); } });
           btn.addEventListener('click', () => {
             if (!picker) return;
             const picked = picker.opts[i];
@@ -884,7 +791,21 @@
           });
         });
       }
+      armStatus();
       syncFocus(true);
+    }
+    // o aviso some sozinho; "Procurando…" fica até a resposta chegar
+    function armStatus() {
+      if (statusMsg === statusShown) return;
+      statusShown = statusMsg;
+      clearTimeout(statusTimer);
+      if (!statusMsg) return;
+      if (/…$/.test(statusMsg)) return;
+      statusTimer = setTimeout(() => {
+        statusMsg = statusShown = '';
+        const cur = back && back.querySelector('.fkcs-status');
+        if (cur) cur.textContent = '';
+      }, 5000);
     }
     back = window.FORK_MODAL.open({
       id: 'fkConsoleSettings',
@@ -892,7 +813,7 @@
       ariaLabel: t('Configurações'),
       html: '<div class="fkcs-shell fkcs-panel"></div>',
       onAction: handleAction,
-      onClose: () => { back = null; }
+      onClose: () => { clearTimeout(statusTimer); back = null; }
     });
     paint();
     loadSnapshot();

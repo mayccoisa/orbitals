@@ -21,11 +21,16 @@
     globe: SV + '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>',
     sound: SV + '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>',
     pad: SV + '<path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.32 5H6.68a4 4 0 0 0-3.98 3.59l-.6 6.06A3 3 0 0 0 5.08 18c1.04 0 1.92-.62 2.4-1.5L8.5 15h7l1.02 1.5c.48.88 1.36 1.5 2.4 1.5a3 3 0 0 0 2.98-3.35l-.6-6.06A4 4 0 0 0 17.32 5z"/></svg>',
-    system: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
     library: SV + '<path d="M16 6l4 14M12 6v14M8 8v12M4 4v16"/></svg>',
-    cloud: SV + '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>',
-    display: SV + '<rect x="2" y="4" width="13" height="10" rx="2"/><path d="M6 18h5M8.5 14v4"/><rect x="17" y="4" width="5" height="14" rx="1.5"/><circle cx="19.5" cy="13" r="1.2"/></svg>',
     saves: SV + '<path d="M5 4h11l3 3v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M8 4v5h8V4M8 14h8v7H8z"/></svg>',
+    cloud: SV + '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>',
+    general: SV + '<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>',
+    trophy: SV + '<path d="M8 4h8v5a4 4 0 0 1-8 0V4z"/><path d="M16 6h3a3 3 0 0 1-3 3M8 6H5a3 3 0 0 0 3 3M12 13v4M8 20h8"/></svg>',
+    appearance: SV + '<circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18z" fill="currentColor" stroke="none"/></svg>',
+    ingame: SV + '<circle cx="12" cy="12" r="9"/><path d="M10 8l6 4-6 4z" fill="currentColor" stroke="none"/></svg>',
+    updates: SV + '<path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"/></svg>',
+    changelog: SV + '<path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h4"/></svg>',
+    about: SV + '<circle cx="12" cy="12" r="9"/><path d="M12 10v6M12 7h.01"/></svg>',
     updown: SV + '<path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/></svg>'
   };
 
@@ -81,17 +86,6 @@
     return '';
   }
 
-  function catDesc(catId, t) {
-    if (catId === 'system') return t('Idioma, inicialização no Windows, atualizações, Steam e energia');
-    if (catId === 'library') return t('Jogos locais, capas 3D, emuladores, lojas de PC e recompilações');
-    if (catId === 'cloud') return t('Sincronização entre aparelhos, perfis, conquistas e Discord');
-    if (catId === 'display') return t('Escala na TV, botões na tela, animações reduzidas e tema raro');
-    if (catId === 'sound') return t('Efeitos sonoros, música de fundo, som do Museu e dispositivo de saída');
-    if (catId === 'pad') return t('Mapeamento de botões, vibração, Menu do Guia no jogo e emuladores');
-    if (catId === 'saves') return t('Memory Card, backup automático de saves e pasta de capturas');
-    return '';
-  }
-
   function pickerHtml(picker, esc, t) {
     if (!picker) return '';
     return `<div class="fkcs-picker-backdrop" data-cs-picker-bg><div class="fkcs-picker" role="listbox" aria-label="${esc(picker.title)}"><div class="fkcs-picker-head"><div class="fkcs-picker-title">${esc(picker.title)}</div>${picker.sub ? `<div class="fkcs-picker-sub">${esc(picker.sub)}</div>` : ''}</div><div class="fkcs-picker-list fk-modal-body">${picker.opts.map(([k, label], i) => {
@@ -104,7 +98,7 @@
   function l1Html(cats, catIdx, catMeta, esc, t) {
     return `<div class="fkcs-l1"><div class="fkcs-l1-list fk-modal-body" aria-label="${esc(t('Categorias'))}">${cats.map((c, i) => {
       const meta = catMeta(c.id);
-      return `<button type="button" class="fkcs-l1-item${i === catIdx ? ' fk-pad-focus' : ''}" data-cs-l1="${i}"><span class="fkcs-l1-ico" aria-hidden="true">${c.icon}</span><span class="fkcs-l1-text"><span class="fkcs-l1-name">${esc(c.name)}</span><span class="fkcs-l1-desc">${esc(catDesc(c.id, t))}</span></span>${meta ? `<span class="fkcs-l1-meta">${esc(meta)}</span>` : ''}</button>`;
+      return `<button type="button" class="fkcs-l1-item${i === catIdx ? ' fk-pad-focus' : ''}" data-cs-l1="${i}"><span class="fkcs-l1-ico" aria-hidden="true">${c.icon}</span><span class="fkcs-l1-text"><span class="fkcs-l1-name">${esc(c.name)}</span><span class="fkcs-l1-desc">${esc(c.desc || '')}</span></span>${meta ? `<span class="fkcs-l1-meta">${esc(meta)}</span>` : ''}</button>`;
     }).join('')}</div></div>`;
   }
 
@@ -181,5 +175,5 @@
     }
   }
 
-  window.FORK_CONSOLE_SETTINGS_PS5 = { ICONS, FLAGS, badgeHtml, hintText, catDesc, pickerHtml, l1Html, accountCardHtml, footHtml, VOL_STEPS, bootSounds, soundThemeOpts, musicTrackOpts, nearestStep, applySoundLive };
+  window.FORK_CONSOLE_SETTINGS_PS5 = { ICONS, FLAGS, badgeHtml, hintText, pickerHtml, l1Html, accountCardHtml, footHtml, VOL_STEPS, bootSounds, soundThemeOpts, musicTrackOpts, nearestStep, applySoundLive };
 })();

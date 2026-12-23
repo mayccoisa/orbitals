@@ -129,8 +129,8 @@
 /* ---- Interior da coleção ---- */
 .fkcol-hero {
   position: relative; overflow: hidden;
-  display: flex; align-items: center; gap: calc(28 * var(--fkc-u));
-  margin-bottom: calc(28 * var(--fkc-u)); padding: calc(22 * var(--fkc-u));
+  display: flex; align-items: center; gap: calc(20 * var(--fkc-u));
+  margin-bottom: calc(20 * var(--fkc-u)); padding: calc(12 * var(--fkc-u)) calc(16 * var(--fkc-u)) calc(12 * var(--fkc-u)) calc(12 * var(--fkc-u));
   border-radius: calc(18 * var(--fkc-u)); background: rgba(23, 25, 30, 0.84);
   border: 1px solid rgba(255, 255, 255, 0.11);
 }
@@ -142,18 +142,20 @@
   position: absolute; inset: 0; pointer-events: none; z-index: 0;
   background: linear-gradient(95deg, rgba(13, 14, 17, 0.88) 0%, rgba(13, 14, 17, 0.62) 55%, rgba(13, 14, 17, 0.82) 100%);
 }
-.fkcol-hero-art, .fkcol-hero-copy { position: relative; z-index: 1; }
-.fkcol-hero-art { width: max(124px, calc(168 * var(--fkc-u))); flex: none; }
-.fkcol-hero-art .fkcol-cover { box-shadow: 0 14px 30px rgba(0, 0, 0, 0.52); }
-.fkcol-hero-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: calc(10 * var(--fkc-u)); }
-.fkcol-hero-badges { display: flex; align-items: center; gap: calc(10 * var(--fkc-u)); flex-wrap: wrap; }
+.fkcol-hero-art, .fkcol-hero-copy, .fkcol-hero-actions { position: relative; z-index: 1; }
+.fkcol-hero-art { width: max(56px, calc(88 * var(--fkc-u))); flex: none; } /* faixa fina: os jogos são o conteúdo da tela (dono, 23/12/2026) */
+.fkcol-hero-art .fkcol-cover { box-shadow: none; border-radius: calc(12 * var(--fkc-u)); }
+.fkcol-hero-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: calc(4 * var(--fkc-u)); }
+.fkcol-hero-line { display: flex; align-items: center; gap: calc(10 * var(--fkc-u)); min-width: 0; }
+.fkcol-hero ~ .fkl-grid > .fkl-lead { grid-column: 1 / -1; }
+.fkcol-hero-line .fkl-title { min-width: 0; margin-right: calc(4 * var(--fkc-u)); font-size: var(--fkc-h3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fkcol-hero-badge {
-  display: inline-flex; align-items: center; gap: calc(6 * var(--fkc-u));
+  display: inline-flex; align-items: center; gap: calc(6 * var(--fkc-u)); flex: none; white-space: nowrap;
   padding: 3px 11px; border-radius: 999px; font-size: var(--fkc-caption); font-weight: 500;
   background: rgba(255, 255, 255, 0.08); color: var(--fkc-ink);
 }
-.fkcol-hero-desc { margin: 0; font-size: var(--fkc-body); color: var(--fkc-ink-2); max-width: 68ch; line-height: 1.45; }
-.fkcol-hero-actions { display: flex; align-items: center; gap: calc(12 * var(--fkc-u)); flex-wrap: wrap; margin-top: calc(4 * var(--fkc-u)); }
+.fkcol-hero-desc { margin: 0; font-size: var(--fkc-body); color: var(--fkc-ink-2); line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fkcol-hero-actions { display: flex; align-items: center; gap: max(14px, calc(14 * var(--fkc-u))); flex: none; }
 
 /* ---- Modal Criar / Editar Coleção ---- */
 #forkHub .fkc > .fkcol-layer {

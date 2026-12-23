@@ -533,7 +533,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
           <p class="rcd-sub">${t({ one: '1 plataforma ativa', other: '{n} plataformas ativas' }, { n: nPlat })} · ${t({ one: '1 jogo na biblioteca', other: '{n} jogos na biblioteca' }, { n: all.length })}</p>
         </div>
         <span class="rcd-sp"></span>
-        <button type="button" class="rcd-btn" data-rc-rescan="1" title="${t('Varrer emuladores, lojas e jogos locais')}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg><span>${t('Atualizar biblioteca')}</span></button>
+        <button type="button" class="rcd-btn" data-rc-rescan="1" title="${t('Escanear emuladores, lojas e jogos locais')}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg><span>${t('Atualizar biblioteca')}</span></button>
         <button type="button" class="rcd-btn" data-open-local="1">${ICO_FOLDER_BTN}<span>${t('Gerenciar jogos locais')}</span></button>
       </div>
 
@@ -1267,7 +1267,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
         vaultCache.statusMsg = t('Escaneando pastas de saves e verificando novas cópias…');
         rerender();
         await ensureVault(true);
-        vaultCache.statusMsg = t('Varredura concluída: {n} entradas verificadas.', { n: vaultCache.entries.length });
+        vaultCache.statusMsg = t('Escaneamento concluído: {n} entradas verificadas.', { n: vaultCache.entries.length });
         rerender();
       });
     }

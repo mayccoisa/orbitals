@@ -202,3 +202,14 @@ registrar F17/F18 não era tentado de novo; em instalação nova, controle atras
 viravam "não tem Ally" até reabrir.
 **Chip real (22/12/2026, 23:50, Ally X):** gravar as teclas, regravar só elas, repetir o modo e devolver ao padrão
 responderam ok. Isto prova que o chip aceita o pedido, não que o botão abre o Guia: falta o dedo.
+
+## Barra de volume no boot de console (23/12/2026)
+
+Pedido do dono: ver o nível ao mexer no volume, como o Command Center mostra. A barra do Windows é desenhada pelo Explorer, que não
+existe no boot de console. O vigia das teclas (`--volume-keys`) lê o nível **numa linha à parte**, só sem o Explorer, e escreve
+`volume <nível> <mudo>` na saída; `main/fork/volume-osd.js` desenha uma janela que não pega o foco e some em 1,6 s.
+- As teclas não dependem disso: leitura que falha é tentada de novo, e erro da barra só vai para o log.
+- No limite (0 ou 100), apertar mostra a barra mesmo sem mudança. O volume mexido no Guia não abre esta barra.
+- Testes: `volume-barra.test.js` (no portão, com 7 sabotagens) e o caso `fluxo-console-barra-volume`.
+
+**Falta conferir no Ally:** apertar volume dentro de um jogo em tela cheia, no boot de console.

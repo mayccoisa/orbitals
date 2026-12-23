@@ -151,7 +151,7 @@ test('pedidos do dono: som Xbox tem perfil XB próprio no voiceFor e padrão ini
 test('pedidos do dono: favorito distinto, fechar no Console e botão do Guia ligados', () => {
   const cg = fs.readFileSync(path.join(__dirname, '..', '..', 'renderer', 'fork', 'theme', 'console-game.js'), 'utf8');
   const cc = fs.readFileSync(path.join(__dirname, '..', '..', 'renderer', 'fork', 'theme', 'console.css'), 'utf8');
-  const cs = fs.readFileSync(path.join(__dirname, '..', '..', 'renderer', 'fork', 'theme', 'console-settings.js'), 'utf8');
+  const cs = ['console-settings.js', 'console-settings-rows.js'].map(f => fs.readFileSync(path.join(__dirname, '..', '..', 'renderer', 'fork', 'theme', f), 'utf8')).join('\n');
   assert.match(cg, /svg\.setAttribute\('fill', fav \? 'currentColor' : 'none'\)/);
   assert.match(cc, /\.fkc-btn\[data-fav\]\.sel/);
   assert.match(cs, /id:\s*'quitOrbitals'/);

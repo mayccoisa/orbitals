@@ -8,7 +8,7 @@ const path = require('node:path');
 
 const read = rel => fs.readFileSync(path.join(__dirname, '..', '..', rel), 'utf8');
 const desktop = read('renderer/fork/desktop/desktop-settings.js');
-const consolePanel = read('renderer/fork/theme/console-settings.js');
+const consolePanel = read('renderer/fork/theme/console-settings.js') + read('renderer/fork/theme/console-settings-rows.js');
 
 test('Desktop: interruptor Nightling nasce desligado e grava { nightling } pelo atualizador', () => {
   assert.match(desktop, /swHtml\('nightling', uCfg\.nightling === true/, 'desligado quando a config não tem o campo');

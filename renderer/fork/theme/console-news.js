@@ -91,7 +91,7 @@
     const gameChip = item.gameTitle || (matched && matched.game && matched.game.title) || '';
     const dateStr = fmtDateTime(item.dateMs);
 
-    return `${heroMedia}
+    return `<div class="fkn-read">${heroMedia}
       <div class="fkn-detail-head">
         <div class="fkn-detail-meta">
           ${gameChip ? `<span class="fkn-pill-game">${esc(gameChip)}</span>` : ''}
@@ -100,11 +100,12 @@
         </div>
         <h1 class="fkn-detail-title">${esc(item.title)}</h1>
       </div>
-      <div class="fkn-body" tabindex="-1" data-fx data-fx-group="news-detail" data-fx-id="n-body" data-fx-default data-fx-hints="left:${t('Lista')};back:${t('Lista')}">${paras}</div>
+      <div class="fkn-body">${paras}</div>
+      </div>
       <div class="fkn-detail-actions">
-        ${canRead(item) ? `<button type="button" class="fkc-btn fkn-btn-primary" data-nread data-fx data-fx-group="news-detail" data-fx-id="n-read" data-fx-hints="ok:${t('Ler matéria completa')};left:${t('Lista')};back:${t('Lista')}">${t('Ler matéria completa')}</button>` : ''}
-        <button type="button" class="fkc-btn${canRead(item) ? '' : ' fkn-btn-primary'}" data-nopen data-fx data-fx-group="news-detail" data-fx-id="n-open" data-fx-hints="ok:${t('Abrir no navegador')};left:${t('Lista')};back:${t('Lista')}">${t('Abrir no navegador')}</button>
-        ${matched ? `<button type="button" class="fkc-btn" data-ngame data-fx data-fx-group="news-detail" data-fx-id="n-game" data-fx-hints="ok:${t('Ver perfil do jogo')};left:${t('Lista')};back:${t('Lista')}">${t('Ver perfil do jogo')}</button>` : ''}
+        ${canRead(item) ? `<button type="button" class="fkc-btn fkn-btn-primary" data-nread data-fx data-fx-group="news-detail" data-fx-id="n-read" data-fx-hints="ok:${t('Ler matéria completa')};ud:${t('Rolar texto')};back:${t('Lista')}">${t('Ler matéria completa')}</button>` : ''}
+        <button type="button" class="fkc-btn${canRead(item) ? '' : ' fkn-btn-primary'}" data-nopen data-fx data-fx-group="news-detail" data-fx-id="n-open" data-fx-hints="ok:${t('Abrir no navegador')};ud:${t('Rolar texto')};back:${t('Lista')}">${t('Abrir no navegador')}</button>
+        ${matched ? `<button type="button" class="fkc-btn" data-ngame data-fx data-fx-group="news-detail" data-fx-id="n-game" data-fx-hints="ok:${t('Ver perfil do jogo')};ud:${t('Rolar texto')};back:${t('Lista')}">${t('Ver perfil do jogo')}</button>` : ''}
       </div>`;
   }
 
@@ -141,9 +142,10 @@
     if (!st || pane.dataset.itemId !== String(item.id)) return;
     if (r && r.ok) {
       body.innerHTML = articleHtml(r);
+      const inside = st.engine && pane.contains(st.engine.focused());
       btn.remove();
-      pane.scrollTop = 0;
-      if (st.engine) st.engine.focus(body, 'restore');
+      pane.querySelector('.fkn-read').scrollTop = 0;
+      if (inside) focusDetail(); // quem já voltou para a lista continua nela
       return;
     }
     btn.disabled = false;
@@ -151,6 +153,12 @@
     let msg = pane.querySelector('.fkn-read-err');
     if (!msg) { msg = root.document.createElement('p'); msg.className = 'fkn-read-err'; msg.setAttribute('role', 'status'); pane.querySelector('.fkn-detail-actions').before(msg); }
     msg.textContent = t('{erro} Use "Abrir no navegador" para ler no site.', { erro: (r && r.error) || t('Não foi possível ler a matéria.') });
+  }
+
+  // A na notícia: o foco vai para o primeiro botão dela (Ler matéria completa, quando existe)
+  function focusDetail() {
+    const b = st && st.host.querySelector('.fkn-detail-actions [data-fx]');
+    return !!(b && st.engine && st.engine.focus(b, 'restore'));
   }
 
   function renderDetail(index) {
@@ -165,7 +173,6 @@
     const item = safeIdx >= 0 ? list[safeIdx] : null;
     pane.innerHTML = detailHtml(item);
     pane.dataset.itemId = item ? String(item.id || '') : '';
-    pane.scrollTop = 0;
     const readBtn = pane.querySelector('[data-nread]');
     if (readBtn && item) readBtn.addEventListener('click', () => readArticle(item, pane));
 
@@ -200,7 +207,7 @@
       ? st.filtered.map((it, i) => {
           const dt = fmtDateTime(it.dateMs);
           const tag = it.gameTitle || it.source || '';
-          return `<button type="button" class="fkn-item${i === st.sel ? ' is-active' : ''}" data-ni="${i}" data-fx data-fx-group="content" data-fx-id="news-${i}"${i === st.sel ? ' data-fx-default' : ''} data-fx-hints="ok:${t('Ler matéria')};right:${t('Ler matéria')};ltrt:${t('Filtro')};back:${t('Início')}">
+          return `<button type="button" class="fkn-item${i === st.sel ? ' is-active' : ''}" data-ni="${i}" data-fx data-fx-group="content" data-fx-id="news-${i}"${i === st.sel ? ' data-fx-default' : ''} data-fx-hints="ok:${t('Ler matéria')};ltrt:${t('Filtro')};back:${t('Início')}">
             <span class="fkn-thumb">${it.image ? `<img src="${esc(it.image)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ico('news')}</span>
             <span class="fkn-item-copy">
               <span class="fkn-item-meta">${esc(tag)}${dt ? ` · ${ico('calendar')}${esc(dt)}` : ''}</span>
@@ -233,14 +240,8 @@
       const idx = Number(btn.getAttribute('data-ni'));
       btn.addEventListener('focus', () => { if (st && st.sel !== idx) renderDetail(idx); });
       btn.addEventListener('click', () => {
-        renderDetail(idx);
-        if (st && st.engine) {
-          const entered = st.engine.enterGroup('news-detail');
-          if (!entered) {
-            const firstAct = st.host.querySelector('.fkn-detail [data-nopen]');
-            if (firstAct) st.engine.focus(firstAct);
-          }
-        }
+        if (st.sel !== idx) renderDetail(idx); // redesenhar jogaria fora a matéria já carregada
+        focusDetail();
       });
     });
 
@@ -313,38 +314,25 @@
     const f = st.engine && st.engine.focused();
     const grp = f ? f.getAttribute('data-fx-group') : '';
 
+    // dentro da notícia: esquerda e direita só entre os botões, cima e baixo rolam o texto, e só o B volta à lista
     if (grp === 'news-detail') {
-      const detailEl = st.host.querySelector('.fkn-detail');
-      if (f && f.classList && f.classList.contains('fkn-body') && (act === 'down' || act === 'up') && detailEl) {
-        const rem = act === 'down' ? detailEl.scrollHeight - detailEl.clientHeight - detailEl.scrollTop : detailEl.scrollTop;
-        if (rem > 2) {
-          detailEl.scrollTop += act === 'down' ? 120 : -120;
-          return true;
-        }
-      }
-      if (act === 'back' || act === 'left') {
+      if (act === 'back') {
         const active = st.host.querySelector(`.fkn-item[data-ni="${st.sel}"]`) || st.host.querySelector('.fkn-item');
-        if (active && st.engine) st.engine.focus(active, 'restore');
-        return true;
+        if (active) st.engine.focus(active, 'restore');
+      } else if (act === 'ok') f.click();
+      else if (act === 'up' || act === 'down') {
+        const text = st.host.querySelector('.fkn-read');
+        if (text) text.scrollTop += act === 'down' ? 120 : -120;
+      } else if (act === 'left' || act === 'right') {
+        const btns = [...st.host.querySelectorAll('.fkn-detail-actions [data-fx]')];
+        const to = btns[btns.indexOf(f) + (act === 'right' ? 1 : -1)];
+        if (to) st.engine.focus(to, 'restore');
       }
-      if (act === 'ok' && f) {
-        f.click();
-        return true;
-      }
-      if (st.engine) st.engine.handle(act);
       return true;
     }
 
     if (act === 'back') return 'bar';
-    if (act === 'right' && grp === 'content' && st.filtered.length) {
-      if (st.engine) {
-        if (!st.engine.enterGroup('news-detail')) {
-          const openBtn = st.host.querySelector('.fkn-detail [data-nopen]');
-          if (openBtn) st.engine.focus(openBtn);
-        }
-      }
-      return true;
-    }
+    if (act === 'right' && grp === 'content') return true; // na notícia só se entra pelo A
     if (act === 'ok') {
       if (f) f.click();
       return true;

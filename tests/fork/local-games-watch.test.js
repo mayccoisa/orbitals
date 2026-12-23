@@ -76,12 +76,15 @@ test('local watcher: changes settle, then one scan; each new game is announced o
   let scans = 0;
   let gameOn = false;
   const announced = [];
+  // PC ocupado atrasa os relógios: o que deve acontecer é esperado até acontecer; o que não deve tem uma folga bem maior que o debounce
+  const ate = async ok => { for (let k = 0; k < 400 && !ok(); k++) await wait(10); };
+  const CALMA = 500;
   const w = createLocalWatcher({
     getFolders: () => ['D:\\Jogos'],
     scan: async () => { scans++; return { found }; },
     isGameRunning: () => gameOn,
     onNewGames: l => announced.push(l.map(g => g.nome)),
-    watchImpl: fw.impl, debounceMs: 20, bootDelayMs: 10000, retryMs: 40, platform: 'win32'
+    watchImpl: fw.impl, debounceMs: 200, bootDelayMs: 100000, retryMs: 200, platform: 'win32'
   });
   w.start();
   try {
@@ -91,29 +94,29 @@ test('local watcher: changes settle, then one scan; each new game is announced o
     // a copy fires many events: only one scan after they stop
     found = [{ nome: 'Celeste', pastaRaiz: 'D:\\Jogos\\Celeste', jaExiste: false }, { nome: 'Velho', pastaRaiz: 'D:\\Jogos\\Velho', jaExiste: true }];
     for (let i = 0; i < 5; i++) { fw.list[0].fire(); await wait(5); }
-    await wait(60);
+    await ate(() => announced.length === 1); await wait(CALMA);
     assert.equal(scans, 1);
     assert.deepEqual(announced, [['Celeste']], 'already imported games are not announced');
 
     // a game writing saves, logs or shader cache in its own folder does not cause a scan
     const quiet = scans;
     fw.list[0].fire('Velho\\save01.dat'); fw.list[0].fire('Velho\\shaders\\cache.bin'); fw.list[0].fire('Velho\\log.txt');
-    await wait(60);
+    await wait(CALMA);
     assert.equal(scans, quiet);
 
     // the same game is not announced again; a second new one is
     found = [...found, { nome: 'Hades', pastaRaiz: 'D:\\Jogos\\Hades', jaExiste: false }];
-    fw.list[0].fire(); await wait(60);
+    fw.list[0].fire(); await ate(() => announced.length === 2);
     assert.deepEqual(announced, [['Celeste'], ['Hades']]);
 
     // during a game the scan waits (retryMs) and runs after it closes
     gameOn = true;
     found = [...found, { nome: 'Ori', pastaRaiz: 'D:\\Jogos\\Ori', jaExiste: false }];
     const before = scans;
-    fw.list[0].fire(); await wait(45);
+    fw.list[0].fire(); await wait(CALMA);
     assert.equal(scans, before, 'no scan while a game runs');
     gameOn = false;
-    await wait(80);
+    await ate(() => announced.length === 3);
     assert.deepEqual(announced[announced.length - 1], ['Ori']);
   } finally {
     w.stop();

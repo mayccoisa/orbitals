@@ -38,6 +38,7 @@ const { ligarAllyAoGuia, ganchosArmoury } = require('./ally-guide');
 const hubSyncMod = () => require('./hub-sync'); // [FORK] fatia 3: carregado no primeiro uso
 const { createDeviceIdentity } = require('./device-identity');
 const { createConsoleBootManager } = require('./console-boot');
+const { createVolumeOsd } = require('./volume-osd');
 const { createAchievementsManager, TROPHIES: ACH_TROPHIES, cleanSettings: cleanAchievementSettings, classifyRarity: achTrophyOf, shouldScreenshot: achShouldShot } = require('./achievements');
 const { createAchievementToast } = require('./achievement-toast');
 const { createNotificationsManager, formatSessionDuration } = require('./notifications');
@@ -183,6 +184,7 @@ let steamFriends = null;
 let musicHub = null;
 let companionInstaller = null;
 let perfOverlay = null;
+let volumeOsd = null; // barra de volume sem o Explorer (volume-osd.js)
 let discordHub = null;
 let diagnostics = null;
 let freezeTracker = null; // docs/TRAVADAS-PLAN.md slice 1: names the fork work running when the main process freezes
@@ -1834,7 +1836,7 @@ function registerIpc() {
     };
   });
   handle('guide:perf', () => guide.getPerf());
-  handle('guide:setVolume', o => guide.setVolume(Number(obj(o).volume)));
+  handle('guide:setVolume', o => { if (volumeOsd) volumeOsd.quiet(); return guide.setVolume(Number(obj(o).volume)); });
   handle('guide:setMute', o => guide.setMute(!!obj(o).muted, !!obj(o).isMic));
   handle('guide:setAudioOutput', o => guide.setAudioOutput(str(obj(o).deviceId, 512)));
   handle('guide:media', async o => {
@@ -2488,6 +2490,8 @@ function init(d) {
   activity.load(d.loadHistory());
 
   captures = createCapturesManager({
+    // Win+PrtSc e (guia da ASUS) o Ally gravam aqui, fora das pastas da galeria: só avisa
+    watchFolders: () => { try { return process.env.ORBITALS_DATA_DIR ? [] : [path.join(d.app.getPath('pictures'), 'Screenshots'), path.join(d.app.getPath('videos'), 'Capture')]; } catch (e) { logf('pictures folder unknown:', e.message); return []; } },
     dataDir,
     log: d.log,
     diagnostics,
@@ -2497,6 +2501,7 @@ function init(d) {
     getSessions: () => { try { const s = activity.load(); return (s && s.sessions) || []; } catch (e) { logf('sessions read failed:', e.message); return []; } },
     fileUrl: d.fileUrl,
     trashItem: p => d.shell.trashItem(p),
+    onShotFailed: () => { if (notifications) notifications.push({ category: 'capture', icon: 'capture', title: t('Não deu para salvar o print'), showToast: true, forceToast: true }); },
     onChanged: info => {
       send('fork:capturesChanged', info || {});
       if (info && info.captured && notifications) {
@@ -2512,18 +2517,19 @@ function init(d) {
         notifications.push({
           category: 'capture',
           title: t('Captura salva'),
-          body: info.gameTitle ? t('Nova captura em {jogo}', { jogo: info.gameTitle }) : t('Nova captura adicionada à galeria'),
+          body: info.folder ? t('Print salvo na pasta {pasta}', { pasta: info.folder }) : info.gameTitle ? t('Nova captura em {jogo}', { jogo: info.gameTitle }) : t('Nova captura adicionada à galeria'),
           gameId: info.gameId || '',
           icon: 'capture',
           thumb: capThumb,
           showToast: true,
+          forceToast: info.reason === 'atalho' || info.reason === 'externo', // a pessoa apertou o botão: a resposta sai mesmo com "Silenciar em jogo"
           toastPayload: {
             type: 'notification',
             title: t('Captura salva'),
             name: info.gameTitle || t('Galeria de Capturas'),
-            description: 'Nova captura registrada com sucesso.',
+            description: info.folder ? t('Print salvo na pasta {pasta}', { pasta: info.folder }) : 'Nova captura registrada com sucesso.',
             icon: capThumb,
-            settings: { toastPosition: 'bottom-right', toastStyle: 'compact', toastScale: 100, toastSeconds: 4, toastSound: false }
+            settings: { toastPosition: 'bottom-right', toastStyle: 'compact', toastScale: 100, toastSeconds: 3, toastSound: false }
           },
           action: { type: 'open-section', section: 'captures' }
         });
@@ -2905,8 +2911,10 @@ function init(d) {
     openExternal: url => d.shell.openExternal(url),
     log: d.log
   }));
+  volumeOsd = createVolumeOsd({ getWindow: d.getWin, log: d.log });
   consoleBoot = createConsoleBootManager({
     dataDir,
+    onVolume: v => { volumeOsd.show(v).catch(e => logf('volume bar failed:', e.message)); },
     ...ganchosArmoury(() => ally, logf), // o Armoury Crate mexe no controle ao subir: o M1/M2 do Guia vai de novo
     // test data (ORBITALS_DATA_DIR, dev-*.bat and the scripts' isolated apps) never reads or writes the real Windows
     // sign-in (HKCU Winlogon Shell): an isolated test once turned off the owner's "Iniciar como console" (01/12/2026)
@@ -3075,6 +3083,7 @@ function startup(globalShortcut) {
   }
   if (captures) {
     captures.applyHotkey(globalShortcut);
+    captures.watchShots();
   }
   if (videoRecorder && globalShortcut) {
     videoRecorder.applyHotkeys(globalShortcut, {
@@ -3220,6 +3229,7 @@ function stop() {
   quitStep('stop.steamFriends', () => { if (vivo(steamFriends)) steamFriends.stop(); });
   quitStep('stop.steamDownloads', () => { if (vivo(steamDownloads)) steamDownloads.stopWatching(); });
   quitStep('stop.perfOverlay', () => { if (perfOverlay) perfOverlay.dispose(); });
+  quitStep('stop.volumeOsd', () => { if (volumeOsd) volumeOsd.dispose(); });
   quitStep('stop.discordHub', () => { if (vivo(discordHub)) discordHub.dispose(); });
   quitStep('stop.guide', () => { if (guide) guide.stop(); });
   quitStep('stop.recomp', () => { if (recomp) recomp.stop(); if (recompManualTimer) { clearInterval(recompManualTimer); recompManualTimer = null; } });
@@ -3234,6 +3244,7 @@ function dispose() {
   quitStep('dispose.freezeTracker', () => { if (freezeTracker) freezeTracker.stop(); });
   quitStep('dispose.achievementToast', () => { if (achievementToast) achievementToast.dispose(); });
   quitStep('dispose.perfOverlay', () => { if (perfOverlay) perfOverlay.dispose(); });
+  quitStep('dispose.volumeOsd', () => { if (volumeOsd) volumeOsd.dispose(); });
   quitStep('dispose.videoRecorder', () => { if (vivo(videoRecorder)) videoRecorder.dispose(); });
   quitStep('dispose.discordHub', () => { if (vivo(discordHub)) discordHub.dispose(); });
   quitStep('dispose.steamDownloads', () => { if (vivo(steamDownloads)) steamDownloads.dispose(); });

@@ -53,7 +53,7 @@ window.FORK_DESKTOP_SETTINGS_LANG = (() => {
         <div class="fkds-row-sub">${esc(t('Escolha se o botão X minimiza o Orbitals para a bandeja ou encerra o aplicativo.'))}</div>
       </div>
       <div class="fkds-row-acts">
-        <select id="fkdsCloseActionSel" class="rcd-sv-select" aria-label="${esc(t('Ao fechar a janela (X)'))}">
+        <select id="fkdsCloseActionSel" data-cfg="app.closeAction" class="rcd-sv-select" aria-label="${esc(t('Ao fechar a janela (X)'))}">
           <option value="ask">${esc(t('Perguntar na primeira vez'))}</option>
           <option value="tray">${esc(t('Minimizar para a bandeja'))}</option>
           <option value="quit">${esc(t('Sair do Orbitals'))}</option>
@@ -77,6 +77,8 @@ window.FORK_DESKTOP_SETTINGS_LANG = (() => {
           const cfg = (res && res.config) || res || {};
           cfg.ui = Object.assign({}, cfg.ui, { closeAction: sel.value });
           await window.boxshelf.saveConfig(cfg);
+          const live = window.BS_FORK_BRIDGE && window.BS_FORK_BRIDGE.getConfig && window.BS_FORK_BRIDGE.getConfig(); // senão a próxima preferência salva volta a escolha antiga
+          if (live && live.ui) live.ui.closeAction = sel.value;
         } catch (e) { console.warn('[fork:settings] closeAction save failed:', e); }
       });
     }

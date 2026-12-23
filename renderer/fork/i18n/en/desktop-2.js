@@ -440,7 +440,7 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Em destaque": "Featured",
   "Museu": "Museum",
   "Atualizar biblioteca": "Refresh library",
-  "Varrer emuladores, lojas e jogos locais": "Scan emulators, stores and local games",
+  "Escanear emuladores, lojas e jogos locais": "Scan emulators, stores and local games",
   "Perfil ao iniciar": "Startup profile",
   "Perguntar toda vez": "Ask every time",
   "Entrar direto: {nome}": "Sign in directly: {nome}",

@@ -9,6 +9,7 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..');
 const JS = fs.readFileSync(path.join(ROOT, 'renderer', 'fork', 'theme', 'console-settings.js'), 'utf8');
+const ROWS = fs.readFileSync(path.join(ROOT, 'renderer', 'fork', 'theme', 'console-settings-rows.js'), 'utf8');
 const PS5 = fs.readFileSync(path.join(ROOT, 'renderer', 'fork', 'theme', 'console-settings-ps5.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'renderer', 'fork', 'theme', 'console-settings.css'), 'utf8');
 
@@ -20,7 +21,7 @@ test('console-settings PS5: possui Nível 1 (.fkcs-l1), Nível 2 (.fkcs-body) e 
 });
 
 test('console-settings PS5: todo select em buildRows tem especificação em selectSpec para abrir no seletor unificado', () => {
-  const buildMatch = JS.match(/function buildRows\(catId\)[\s\S]*?return \[\];\s*\}/);
+  const buildMatch = ROWS.match(/function buildRows\(catId, [^\n]*[\s\S]*?return \[\];\s*\}/);
   assert.ok(buildMatch, 'buildRows encontrado');
   const selectIds = [...buildMatch[0].matchAll(/id:\s*'([a-zA-Z0-9_]+)'[^}]*type:\s*'select'/g)].map(m => m[1]);
   assert.ok(selectIds.length >= 10, `esperado ao menos 10 seletores, achou ${selectIds.length}`);
@@ -52,6 +53,7 @@ test('console-settings PS5: toda chave ICONS.* usada em console-settings e ps5 e
   assert.ok(icons && typeof icons === 'object', 'FORK_CONSOLE_SETTINGS_PS5.ICONS exportado');
   const used = new Set([
     ...[...JS.matchAll(/\bICONS\.([a-zA-Z0-9_]+)/g)].map(m => m[1]),
+    ...[...ROWS.matchAll(/\bicon: '([a-zA-Z0-9_]+)'/g)].map(m => m[1]),
     ...[...PS5.matchAll(/\b(?:ICONS|icons)\.([a-zA-Z0-9_]+)/g)].map(m => m[1])
   ]);
   const missing = [...used].filter(k => typeof icons[k] !== 'string' || !icons[k].includes('<svg'));

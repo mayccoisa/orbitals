@@ -40,7 +40,7 @@
     return out;
   }
   function sub(f) {
-    if (f.naoLida) return t('Fica para a próxima varredura');
+    if (f.naoLida) return t('Fica para o próximo escaneamento');
     const p = [t({ one: '1 jogo', other: '{n} jogos' }, { n: num(f.conferidos) })];
     if (f.naoInstalados != null) p.push(t({ one: '1 sem instalar', other: '{n} sem instalar' }, { n: num(f.naoInstalados) }));
     if (f.primeira) p.push(t('primeira leitura'));
@@ -53,9 +53,9 @@
   function pillText(v) {
     if (v.running) {
       const cur = v.fontes.find(f => f.estado === 'lendo');
-      return cur ? t('Varrendo {nome} ({done} de {total})', { nome: name(cur), done: Math.min(v.total, v.done + 1), total: v.total }) : t('Varrendo a biblioteca…');
+      return cur ? t('Escaneando {nome} ({done} de {total})', { nome: name(cur), done: Math.min(v.total, v.done + 1), total: v.total }) : t('Escaneando a biblioteca…');
     }
-    if (v.error) return t('A varredura não terminou');
+    if (v.error) return t('O escaneamento não terminou');
     const r = v.result && resumo(v.result);
     if (!r) return '';
     const p = [];
@@ -78,7 +78,7 @@
     if (day(ms) === day(Date.now() - 86400000)) return t('Ontem, {h}', { h });
     return `${d.toLocaleDateString(root.FORK_I18N && root.FORK_I18N.current && root.FORK_I18N.current() === 'en' ? 'en-US' : 'pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })}, ${h}`;
   };
-  const kind = e => (e.tipo === 'manual' ? t('Manual') : t('Automática'));
+  const kind = e => (e.tipo === 'manual' ? t('Manual') : t('Automático'));
   const chipHtml = l => l.map(([tone, txt]) => `<span class="fkvb-chip${tone ? ' is-' + tone : ''}">${esc(txt)}</span>`).join('');
 
   function sourceRow(f, live) {
@@ -114,7 +114,7 @@
 
   function histHtml() {
     if (!ui.list) return `<p class="fkvb-empty">${t('Carregando…')}</p>`;
-    if (!ui.list.length) return `<p class="fkvb-empty">${t('Nenhuma varredura ainda.')}</p>`;
+    if (!ui.list.length) return `<p class="fkvb-empty">${t('Nenhum escaneamento ainda.')}</p>`;
     return `<div class="fkvb-list">${ui.list.slice(0, HIST_MAX).map(e => {
       const r = resumo(e);
       const c = chips({ novos: r.novos, novosConta: r.novosConta, sumidos: r.naoEncontrados }).concat(r.paraEscolher ? [['info', t('{n} para escolher', { n: num(r.paraEscolher) })]] : []);
@@ -131,18 +131,18 @@
     const last = ui.entry || (!v.running && v.result) || (!v.running && ui.list && ui.list[0]) || null;
     const main = ui.tab === 'hist' && !ui.entry ? histHtml()
       : v.running && !ui.entry ? liveHtml(v)
-        : v.error && !ui.entry ? `<p class="fkvb-empty">${t('A varredura não terminou: {erro}', { erro: esc(v.error) })}</p>`
-          : last ? resultHtml(last) : `<p class="fkvb-empty">${t('Nenhuma varredura ainda. Use Varrer agora para conferir todas as plataformas.')}</p>`;
+        : v.error && !ui.entry ? `<p class="fkvb-empty">${t('O escaneamento não terminou: {erro}', { erro: esc(v.error) })}</p>`
+          : last ? resultHtml(last) : `<p class="fkvb-empty">${t('Nenhum escaneamento ainda. Use Escanear agora para conferir todas as plataformas.')}</p>`;
     const pick = !v.running && last && resumo(last).paraEscolher && !(ui.tab === 'hist' && !ui.entry);
-    box.innerHTML = `<div class="fkvb-head">${ui.entry ? `<button type="button" class="fkvb-x" data-vb="back" aria-label="${t('Voltar ao histórico')}">${ICO.back}</button>` : ''}<h2>${t('Varredura da biblioteca')}</h2>
+    box.innerHTML = `<div class="fkvb-head">${ui.entry ? `<button type="button" class="fkvb-x" data-vb="back" aria-label="${t('Voltar ao histórico')}">${ICO.back}</button>` : ''}<h2>${t('Escaneamento da biblioteca')}</h2>
         <button type="button" class="fkvb-x" data-vb="close" aria-label="${t('Fechar')}">${ICO.x}</button></div>
       <div class="fkvb-tabs" role="tablist"><button type="button" role="tab" data-vb="tab:now" aria-selected="${ui.tab === 'now'}">${v.running ? t('Andamento') : t('Resultado')}</button><button type="button" role="tab" data-vb="tab:hist" aria-selected="${ui.tab === 'hist'}">${t('Histórico')}</button></div>
       <div class="fkvb-body">${main}</div>
-      <div class="fkvb-foot"><span>${t('Automática: {freq}', { freq: esc(everyLabel(v.every).toLowerCase()) })}</span>
-        ${pick ? `<button type="button" class="fk-btn" data-vb="pick">${t('Escolher jogos')}</button>` : ''}<button type="button" class="fk-btn fkvb-go" data-vb="scan"${v.running ? ' disabled' : ''}>${ICO.scan}<span>${v.running ? t('Varrendo…') : t('Varrer agora')}</span></button></div>`;
+      <div class="fkvb-foot"><span>${t('Automático: {freq}', { freq: esc(everyLabel(v.every).toLowerCase()) })}</span>
+        ${pick ? `<button type="button" class="fk-btn" data-vb="pick">${t('Escolher jogos')}</button>` : ''}<button type="button" class="fk-btn fkvb-go" data-vb="scan"${v.running ? ' disabled' : ''}>${ICO.scan}<span>${v.running ? t('Escaneando…') : t('Escanear agora')}</span></button></div>`;
     box.querySelector('.fkvb-body').scrollTop = top;
     if (v.running && ui.tab === 'now') { const now = box.querySelector('.fkvb-row.is-now'); if (now) now.scrollIntoView({ block: 'nearest' }); }
-    const next = (key && box.querySelector(`[data-vb="${root.CSS.escape(key)}"]:not(:disabled)`)) || box.querySelector('.fkvb-go:not(:disabled)') || box.querySelector('[data-vb="tab:now"]');
+    const next = (key && box.querySelector(`[data-vb="${root.CSS.escape(key)}"]:not(:disabled)`)) || (ui.auto && box.querySelector('[data-vb="close"]')) || box.querySelector('.fkvb-go:not(:disabled)') || box.querySelector('[data-vb="tab:now"]');
     next.classList.add('fk-pad-focus');
     next.focus({ preventScroll: true });
   }
@@ -157,7 +157,7 @@
     if (!f || !f.libraryScanStart) return;
     try {
       const r = await f.libraryScanStart();
-      if (r && r.reason === 'game') { const b = root.BS_FORK_BRIDGE; if (b && b.toast) b.toast(t('Feche o jogo para varrer a biblioteca.')); }
+      if (r && r.reason === 'game') { const b = root.BS_FORK_BRIDGE; if (b && b.toast) b.toast(t('Feche o jogo para escanear a biblioteca.')); }
     } catch (e) { console.warn('[fork:library-scan] varredura:', e.message); } // o erro aparece na janela pelo andamento
   }
 
@@ -177,13 +177,14 @@
     draw();
   }
 
-  async function open({ tab = 'now' } = {}) {
+  // auto: abriu sozinha no fim do escaneamento; o foco fica no Fechar, para um A apertado na hora não começar outro
+  async function open({ tab = 'now', auto = false } = {}) {
     const f = api();
     if (!f || !root.FORK_MODAL || (ui && ui.back.isConnected)) return;
     const tv = root.document.body.classList.contains('fkc-console-theme'), opener = root.document.activeElement;
-    ui = { tab, v: { running: false, fontes: [], every: 'dia' }, list: null, entry: null, open: new Set(), timer: 0 };
+    ui = { tab, auto, v: { running: false, fontes: [], every: 'dia' }, list: null, entry: null, open: new Set(), timer: 0 };
     ui.back = root.FORK_MODAL.open({
-      id: 'fkLibraryScan', ariaLabel: t('Varredura da biblioteca'), html: `<div class="fk-modal fkvb${tv ? ' is-console' : ''}"></div>`,
+      id: 'fkLibraryScan', ariaLabel: t('Escaneamento da biblioteca'), html: `<div class="fk-modal fkvb${tv ? ' is-console' : ''}"></div>`,
       onAction: act => {
         if (act === 'back' && ui && ui.entry) { ui.entry = null; draw(); return true; }
         if (act === 'lb' || act === 'rb') { ui.tab = ui.tab === 'now' ? 'hist' : 'now'; ui.entry = null; draw(); return true; }
@@ -212,15 +213,15 @@
       catch (e) { console.warn('[fork:library-scan] configurações:', e.message); return null; }
     },
     rows: () => [
-      { section: t('Varredura da biblioteca'), id: 'scanEvery', cfg: 'lojas.scanEvery', type: 'select', title: t('Varrer sozinho'), sub: t('Vale para esta conta do Orbitals. Nunca começa com um jogo aberto'), val: everyLabel(settings.every) },
-      { id: 'scanNow', type: 'action', title: t('Varrer agora'), sub: t('Procura jogos novos e os que sumiram em cada plataforma'), btn: t('Varrer') },
-      { id: 'scanLog', type: 'action', title: t('Histórico de varreduras'), sub: t('O saldo de cada varredura'), btn: t('Abrir') }
+      { section: t('Escaneamento da biblioteca'), id: 'scanEvery', cfg: 'lojas.scanEvery', type: 'select', title: t('Escanear sozinho'), sub: t('Vale para esta conta do Orbitals. Nunca começa com um jogo aberto'), val: everyLabel(settings.every) },
+      { id: 'scanNow', type: 'action', title: t('Escanear agora'), sub: t('Procura jogos novos e os que sumiram em cada plataforma'), btn: t('Escanear') },
+      { id: 'scanLog', type: 'action', title: t('Histórico de escaneamentos'), sub: t('O saldo de cada escaneamento'), btn: t('Abrir') }
     ],
     spec: () => ({ opts: EVERY(), cur: settings.every, def: 'dia' }),
     apply(v) {
       settings.every = v;
       api().libraryScanSetEvery(v).catch(e => console.warn('[fork:library-scan] frequência:', e.message));
-      return t('Frequência da varredura salva.');
+      return t('Frequência do escaneamento salva.');
     },
     act(id) { if (id === 'scanNow') start(); open({ tab: id === 'scanLog' ? 'hist' : 'now' }); }
   };

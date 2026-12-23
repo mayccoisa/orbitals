@@ -8,8 +8,8 @@ const fs = require('fs');
 const path = require('path');
 
 const R = p => fs.readFileSync(path.join(__dirname, '..', '..', 'renderer', 'fork', p), 'utf8');
-const consoleSrc = R('theme/console-settings.js') + R('theme/console-settings-native.js') + R('library/library-scan.js');
-const desktopSrc = R('desktop/desktop-settings.js') + R('desktop/desktop-settings-native.js');
+const consoleSrc = R('theme/console-settings.js') + R('theme/console-settings-rows.js') + R('theme/console-settings-native.js') + R('theme/console-settings-paginas.js') + R('library/library-scan.js');
+const desktopSrc = R('desktop/desktop-settings.js') + R('desktop/desktop-settings-lang.js') + R('desktop/desktop-settings-native.js');
 
 const ALIAS = {
   'local.tagDrive': 'local.tagDriveAsFeature', steamPath: 'steam.path', raTest: 'ra.test', raSave: 'ra.save', raEmu: 'ra.emulators',
@@ -47,6 +47,63 @@ test('paridade: chave de configuração do Desktop existe no Console e vice-vers
   const soDesktop = d.filter(k => !c.includes(k) && !EXCECOES[k]);
   const soConsole = c.filter(k => !d.includes(k) && !EXCECOES[k]);
   assert.deepStrictEqual({ soDesktop, soConsole }, { soDesktop: [], soConsole: [] });
+});
+
+const ROWS = require('../../renderer/fork/theme/console-settings-rows.js');
+const NAT = require('../../renderer/fork/theme/console-settings-native.js');
+const linhas = (cat, snap = {}) => {
+  globalThis.BS_FORK_BRIDGE = { getConfig: () => ({ ui: {}, systems: { snes: { enabled: true, romDirs: ['C:/roms/snes'] } } }), getShelves: () => [] };
+  try { return ROWS.rows(cat, { ui: {}, snap, nat: NAT, spec: () => ({ opts: [['a', 'A']], cur: 'a', def: 'a' }), optLabel: o => o[0][1] }); } finally { delete globalThis.BS_FORK_BRIDGE; }
+};
+
+test('paridade: o Console tem as mesmas categorias do Desktop, com os mesmos nomes e na mesma ordem (dono, 23/12/2026)', () => {
+  const bloco = R('desktop/desktop-settings.js').match(/const SECTIONS = \[[\s\S]*?\n  \];/)[0];
+  const desk = [...bloco.matchAll(/id: '([^']+)', label: t\('([^']+)'\)/g)].map(m => [m[1], m[2]]);
+  assert.ok(desk.length >= 11, 'leu as categorias do Desktop');
+  assert.deepStrictEqual(ROWS.SECTIONS.map(s => [s.id, s.name]), desk);
+});
+
+test('paridade: cada opção do Desktop está na mesma categoria do Console', () => {
+  // [opção no Desktop, id da linha no Console]; opção nova no Desktop entra aqui e em console-settings-rows.js
+  const MAPA = {
+    general: ['language', 'closeAction', 'startMode', 'switchToDesktop', 'consoleBoot', 'redoOnboarding', 'openTour', 'openChecklist', 'openAdvanced'],
+    library: ['openConsoles', 'sw:steam.enabled', 'steamPath', 'sw:steam.hideTools', 'sw:pc.epic', 'sw:pc.gog', 'sw:pc.xbox', 'sw:pc.ubisoft', 'sw:pc.ea', 'localAdd', 'localScan', 'localExe', 'sw:local.tagDriveAsFeature', 'openLocalScan', 'openLibLogs', 'recompOpen', 'recompPick', 'recompAdd', 'toggleLib3d', 'toggleRepackTab'],
+    achievements: ['sw:ra.enabled', 'txt:ra.user', 'txt:ra.key', 'raTest', 'txt:steam.id', 'txt:steam.key', 'steamTest', 'achImport', 'raEmu', 'ach:toastEnabled', 'achStyle', 'achPosition', 'ach:toastSound', 'achPreview', 'ach:screenshotOnAchievement', 'openAchNotify', 'ach:friendsOnline', 'ach:friendsPlaying', 'ach:friendsFavoritesOnly'],
+    profiles: ['switchAccount', 'autoLoginProfile', 'openHubCloud', 'cloudSyncNow', 'toggleDiscord', 'openMusic'],
+    appearance: ['switchToDesktop', 'openShelf3d', 'padButtons', 'toggleReducedMotion', 'toggleLuckyTheme', 'luckyThemeSession', 'toggleSound'],
+    pad: ['padButtons', 'padConfirm', 'padScroll', 'padRumble', 'configGuideBtn', 'toggleR3Guide', 'padHomeMenu', 'padQuitCombo', 'toggleBoost', 'sw:emuSetup.auto', 'openEmuHotkeys'],
+    ingame: ['testGuide'],
+    saves: ['openMemCard', 'capDest', 'toggleCapOrganize'],
+    updates: ['checkUpdateNow', 'checkOnStartup', 'nightling', 'createShortcuts', 'steamDlRefresh', 'steamDlOpen'],
+    changelog: ['checkUpdateNow'],
+    about: ['checkUpdateNow']
+  };
+  assert.deepStrictEqual(Object.keys(MAPA), ROWS.SECTIONS.map(s => s.id));
+  for (const [cat, ids] of Object.entries(MAPA)) {
+    const rows = linhas(cat), tem = rows.map(r => r.id);
+    assert.deepStrictEqual(ids.filter(id => !tem.includes(id)), [], `faltam em ${cat}`);
+    assert.strictEqual(new Set(tem).size, tem.length, `linha repetida em ${cat}`);
+    assert.ok(rows[0].section, `${cat} começa com o nome da seção`);
+    assert.deepStrictEqual(rows.filter(r => !r.title || (r.type === 'action' && !r.btn) || (r.type === 'select' && !r.val)).map(r => r.id), [], `linha incompleta em ${cat}`);
+  }
+});
+
+test('Console: nomes antigos de categoria abrem a categoria de hoje, e nome desconhecido não é aceito', () => {
+  const abre = id => (ROWS.SECTIONS[ROWS.indexOf(id)] || {}).id;
+  assert.deepStrictEqual(['system', 'cloud', 'display', 'sound', 'library', 'pad', 'saves', 'folders', 'accounts'].map(abre), ['general', 'profiles', 'appearance', 'appearance', 'library', 'pad', 'saves', 'library', 'profiles']);
+  assert.strictEqual(ROWS.indexOf('nada'), -1);
+});
+
+test('Console: o registro lista as versões, marca a instalada e mostra mais aos poucos', () => {
+  const entries = Array.from({ length: 14 }, (_, i) => ({ version: `1.${40 - i}.0`, date: '2026-12-05' }));
+  const snap = { updater: { currentVersion: '1.39.0' }, changelog: { entries } };
+  const r = linhas('changelog', snap);
+  const rel = r.filter(x => x.id.startsWith('rel:'));
+  assert.strictEqual(rel.length, 10);
+  assert.strictEqual(rel[0].val, 'Última versão · 05/12/2026');
+  assert.strictEqual(rel[1].val, 'Instalado · 05/12/2026');
+  assert.strictEqual(r[r.length - 1].id, 'relMais');
+  assert.ok(!linhas('changelog', { ...snap, changelogLimit: 22 }).some(x => x.id === 'relMais'));
 });
 
 test('paridade: nenhum dos dois modos usa API inexistente no preload', () => {

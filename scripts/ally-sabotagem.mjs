@@ -13,7 +13,7 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const COPIAR = ['main', 'main.js', 'preload.js', 'preload-home.js', 'package.json', 'AGENTS.md', '.claude/skills/ally-botoes',
   'renderer/home.js', 'renderer/fork/onboarding/guide-button-modal.js', 'scripts', 'tests/fork/fixtures', 'tests/fork/ally-bancada.js'];
 // do mais rápido ao mais lento: a sabotagem para no primeiro que reprova
-const TESTES = ['ally-matriz', 'ally-maratona', 'ally-caminho', 'guide-m1-hotkey', 'ally-controller', 'ally-config-real'].map(f => `tests/fork/${f}.test.js`);
+const TESTES = ['ally-matriz', 'ally-maratona', 'ally-caminho', 'guide-m1-hotkey', 'ally-controller', 'ally-config-real', 'volume-barra'].map(f => `tests/fork/${f}.test.js`);
 
 const CTRL = 'main/fork/ally-controller.js', GUIA = 'main/fork/system-guide.js', LIGA = 'main/fork/ally-guide.js',
   IDX = 'main/fork/index.js', MENU = 'main/homemenu.js', BOOT = 'main/fork/console-boot.js', TELA = 'renderer/home.js';
@@ -62,6 +62,13 @@ export const SABOTAGENS = [
   ['o app não liga os ganchos do Armoury Crate', IDX, `...ganchosArmoury(() => ally, logf),`, ``],
   ['o app compara a tecla por conta própria', IDX, `ally.setGuideKeys(usaBotoesDoAlly(next.guideHotkey))`, `ally.setGuideKeys(next.guideHotkey === 'F13')`],
   ['ponte do Guia sem a troca de modo', 'preload-home.js', `invoke('fork:ally:setMode'`, `invoke('fork:ally:mode'`],
+  ['o vigia do volume não conta o nível', BOOT, `    report.Start();\n`, ``],
+  ['o Orbitals não escuta o nível do volume', BOOT, `{ stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }`, `{ stdio: 'ignore', windowsHide: true }`],
+  ['a barra aparece junto com a do Windows', BOOT, `return !explorerUp(); }); });\n    report`, `return true; }); });\n    report`],
+  ['uma leitura que falha cala a barra para sempre', BOOT, `pause = 2000;\n        if (e.Message`, `return;\n        if (e.Message`],
+  ['volume já no limite: apertar não mostra nada', BOOT, `(now != last || pressed)`, `(now != last)`],
+  ['erro da barra derruba quem ouve o volume', BOOT, `catch (e) { logc('volume bar failed:', e.message); }`, `finally { }`],
+  ['o app não desenha a barra do volume', IDX, `onVolume: v => {`, `onVolumeX: v => {`],
   ['tela "Botão do Guia" não grava a tecla', 'preload.js', `['guidePadHold', 'guideHotkey', 'holdR3ToOpen']`, `['guidePadHold', 'holdR3ToOpen']`]
 ];
 
