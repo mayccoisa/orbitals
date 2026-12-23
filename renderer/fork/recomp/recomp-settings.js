@@ -14,7 +14,7 @@
     document.head.appendChild(st);
   }
   const api = () => (window.boxshelf && window.boxshelf.fork) || null;
-  let host = null, focused = false, focusKey = '', data = null, busy = false, banner = '', bannerTone = 'info';
+  let host = null, focused = false, focusKey = '', data = null, busy = false, banner = '', bannerTone = 'info', unsubProg = null;
 
   const row = (key, title, text, extra = '') => `<button type="button" class="cb-row" data-fkey="${esc(key)}"${extra}><div class="cb-row-txt"><b>${esc(title)}</b><span>${esc(text)}</span></div></button>`;
   const info = (title, text) => `<div class="cb-row rc-info"><div class="cb-row-txt"><b>${esc(title)}</b><span>${esc(text)}</span></div></div>`;
@@ -28,6 +28,14 @@
     const launcher = !L ? info('RecompLauncher', t('Indisponível nesta versão.'))
       : !L.games && !L.found ? info(t('RecompLauncher não encontrado'), t('Instale o RecompLauncher para os jogos dele aparecerem em Recompilações com aviso de atualização.'))
         : info(t('RecompLauncher: {n} jogos', { n: L.games }), `${L.updates ? t('{n} com atualização', { n: L.updates }) + ' · ' : ''}${t('biblioteca em {pasta}', { pasta: L.libraryDir || '?' })}${L.pending.length ? ' · ' + t('aguardando configuração lá: {jogos}', { jogos: L.pending.slice(0, 4).join(', ') + (L.pending.length > 4 ? '…' : '') }) : ''}`);
+    const upd = d.updater || {};
+    const updSt = upd.status || {};
+    const autoCompile = !upd.config || upd.config.autoCompileAfterUpdate !== false;
+    const totalUpdates = (L ? Number(L.updates) || 0 : 0) + d.manual.filter(g => g.update).length;
+    const updateAllRow = updSt.running
+      ? row('upd-cancel', t('Atualizando ({i}/{tot}): {jogo}', { i: updSt.queueIndex || 1, tot: updSt.queueTotal || 1, jogo: (updSt.current && updSt.current.title) || '…' }), `${updSt.message || ''} · ${t('Clique para cancelar.')}`, ' data-rc-cancel-all="1"')
+      : (totalUpdates > 0 ? row('upd-all', t({ one: 'Atualizar 1 recompilação agora', other: 'Atualizar todas as {n} recompilações agora' }, { n: totalUpdates }), t('Baixa e extrai por debaixo dos panos e inicia a compilação em fila quando disponível.'), ' data-rc-update-all="1"') : '');
+    const compileToggleRow = row('upd-compile', t('Compilar automaticamente após atualizar: {est}', { est: autoCompile ? t('Ativado') : t('Desativado') }), t('Quando a recompilação tiver receita de preparo (prepare) e o arquivo original já salvo, inicia a compilação automaticamente em fila (1 por vez).'), ' data-rc-toggle-compile="1"');
     const dirs = d.dirs.map(p => row(`dir:${p}`, p, t('Pasta acompanhada. A remove das Recompilações (nada é apagado).'), ` data-rc-remove="${esc(p)}"`)).join('');
     const updates = d.manual.filter(g => g.update);
     const ups = updates.map(g => row(`up:${g.id}`, `${g.title}: ${g.version || '?'} → ${g.latest}`, t('Extrair e trocar: a versão nova vai para uma pasta nova ao lado, saves e configurações vão junto, a pasta antiga fica guardada.'), ` data-rc-apply="${esc(g.id)}"`)).join('');
@@ -36,11 +44,14 @@
       : row(`undo:${s.index}`, `${s.title}: ${s.from} → ${s.to}`, `${when(s.at)}${s.carried.length ? ' · ' + t('levados: {itens}', { itens: s.carried.join(', ') }) : ''} · ${t('A desfaz (volta para a pasta antiga).')}`, ` data-rc-undo="${s.index}"`)).join('');
     host.innerHTML = `<div class="cb-wrap">
       ${banner ? `<div class="cb-row rc-info rc-banner is-${bannerTone}" role="status"><div class="cb-row-txt"><b>${bannerTone === 'err' ? t('Não deu certo') : t('Pronto')}</b><span>${esc(banner)}</span></div></div>` : ''}
-      <div class="cb-section"><div class="cb-sec-head">RecompLauncher</div>${launcher}</div>
+      <div class="cb-section"><div class="cb-sec-head">RecompLauncher</div>${launcher}${updateAllRow}${compileToggleRow}</div>
       <div class="cb-section"><div class="cb-sec-head">${t('Pastas de recompilações')}</div>${dirs}${row('add', t('Adicionar pasta'), t('Escolha uma pasta onde cada jogo fica numa pasta ou num .zip com a versão no nome (ex.: Jogo-0.1.6.zip).'), ' data-rc-add="1"')}</div>
       ${ups ? `<div class="cb-section"><div class="cb-sec-head">${t('Versões novas encontradas')}</div>${ups}</div>` : ''}
       ${games ? `<div class="cb-section"><div class="cb-sec-head">${t('Jogos nas pastas')}</div>${games}</div>` : ''}
       ${swaps ? `<div class="cb-section"><div class="cb-sec-head">${t('Trocas feitas')}</div>${swaps}</div>` : ''}</div>`;
+    host.querySelectorAll('[data-rc-update-all]').forEach(b => b.addEventListener('click', () => act(a => a.recompUpdateAll(), r => t('{n} atualizada(s), {c} compilada(s){e}.', { n: r.updated || 0, c: r.compiled || 0, e: r.failed ? `, ${r.failed} com erro` : '' }), t('Atualizando recompilações em segundo plano…'))));
+    host.querySelectorAll('[data-rc-cancel-all]').forEach(b => b.addEventListener('click', () => { const a = api(); if (a && a.recompUpdateCancel) a.recompUpdateCancel(); }));
+    host.querySelectorAll('[data-rc-toggle-compile]').forEach(b => b.addEventListener('click', () => act(a => a.recompUpdateConfig({ autoCompileAfterUpdate: !autoCompile }), r => r.autoCompileAfterUpdate ? t('Compilação automática ativada.') : t('Compilação automática desativada.'))));
     host.querySelectorAll('[data-rc-add]').forEach(b => b.addEventListener('click', () => act(a => a.recompAddDir(), r => (r && r.canceled ? '' : t('Pasta adicionada.')))));
     host.querySelectorAll('[data-rc-remove]').forEach(b => b.addEventListener('click', () => act(a => a.recompRemoveDir(b.dataset.rcRemove), () => t('Pasta removida das Recompilações.'))));
     host.querySelectorAll('[data-rc-apply]').forEach(b => b.addEventListener('click', () => act(a => a.recompApplyManual(b.dataset.rcApply), r => t('{jogo} agora está na versão {v}. A pasta antiga ficou guardada.', { jogo: r.title, v: r.version }), t('Extraindo a versão nova…'))));
@@ -84,6 +95,12 @@
     render(container, _ctx, isFocused) {
       host = container;
       focused = !!isFocused;
+      if (!unsubProg && api() && api().onRecompUpdateProgress) {
+        unsubProg = api().onRecompUpdateProgress(st => {
+          if (data && data.updater) data.updater.status = st;
+          if (host) paint();
+        });
+      }
       if (!container._rcOn) { container._rcOn = true; banner = ''; paint(); refresh(); } else focusRing(false);
     },
     input(a, rep, ctx) {
@@ -99,6 +116,6 @@
       if (a === 'a' && list[i]) list[i].click();
     },
     hints: () => [['lr', '↑ ↓', t('Navegar')], ['a', 'Enter', t('Selecionar'), 'a']], // Settings adds its own Voltar
-    hide() { focused = false; if (host) host._rcOn = false; }
+    hide() { focused = false; if (host) host._rcOn = false; if (typeof unsubProg === 'function') { unsubProg(); unsubProg = null; } }
   };
 })();

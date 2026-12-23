@@ -388,6 +388,12 @@ contextBridge.exposeInMainWorld('boxshelf', {
     recompRemoveDir: dir => call('fork:recomp:removeDir', { dir: String(dir || '') }),
     recompApplyManual: id => call('fork:recomp:applyManual', { id: String(id || '') }),
     recompUndoManual: index => call('fork:recomp:undoManual', { index: Number(index) }),
+    recompUpdateOne: (id, opts) => call('fork:recomp:updateOne', { id: String(id || ''), ...(opts && typeof opts.compile === 'boolean' ? { compile: opts.compile } : {}) }),
+    recompUpdateAll: opts => call('fork:recomp:updateAll', opts && typeof opts.compile === 'boolean' ? { compile: opts.compile } : {}),
+    recompUpdateStatus: () => call('fork:recomp:updateStatus'),
+    recompUpdateCancel: () => call('fork:recomp:updateCancel'),
+    recompUpdateConfig: patch => call('fork:recomp:updateConfig', patch && typeof patch === 'object' ? patch : {}),
+    onRecompUpdateProgress: fn => { const h = (_e, d) => fn(d); ipcRenderer.on('fork:recomp:updateProgress', h); return () => ipcRenderer.removeListener('fork:recomp:updateProgress', h); },
     profilesList: () => call('fork:profiles:list'), // [FORK] Multi conta
     profilesAdd: o => call('fork:profiles:add', o || {}),
     profilesUpdate: o => call('fork:profiles:update', o || {}),

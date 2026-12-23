@@ -136,12 +136,12 @@ function createRecompManual({ dataDir = '', log = () => {}, onChanged = () => {}
       all.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
       const before = JSON.stringify(games.map(g => [g.id, g.exe, g.latest]));
       games = all;
-      // one notice per new version found (same rule as the RecompLauncher games)
+      // one grouped notice per batch of new versions found (never one per game)
       const fresh = games.filter(g => g.update && !announced.has(`${g.id}@${g.latest}`));
       if (fresh.length) {
         for (const g of fresh) announced.add(`${g.id}@${g.latest}`);
         saveSwaps().catch(e => log('[fork:recomp] avisos não gravados:', e.message));
-        try { if (fresh.length <= 3) for (const g of fresh) notify({ kind: 'one', game: g, manual: true }); else notify({ kind: 'many', games: fresh, manual: true }); }
+        try { notify({ kind: 'many', games: fresh, manual: true }); }
         catch (e) { log('[fork:recomp] aviso de versão manual falhou:', e.message); }
       }
       if (JSON.stringify(games.map(g => [g.id, g.exe, g.latest])) !== before) {

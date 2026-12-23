@@ -64,6 +64,7 @@ test('steamDownloads manager lê manifests, velocidade, owned games e notifica c
   fs.writeFileSync(path.join(appsDir, 'appmanifest_1091500.acf'), `"AppState" { "appid" "1091500" "name" "Cyberpunk 2077" "StateFlags" "6" "SizeOnDisk" "70000" }`, 'utf8');
 
   const completed = [];
+  const updateBatches = [];
   const openedUris = [];
   const mgr = createSteamDownloadsManager({
     dataDir: path.join(dir, 'data'),
@@ -80,7 +81,8 @@ test('steamDownloads manager lê manifests, velocidade, owned games e notifica c
         }
       })
     }),
-    onCompleted: it => completed.push(it)
+    onCompleted: it => completed.push(it),
+    onUpdates: list => updateBatches.push(list)
   });
 
   try {
@@ -93,6 +95,12 @@ test('steamDownloads manager lê manifests, velocidade, owned games e notifica c
     assert.equal(s1.updates[0].title, 'Cyberpunk 2077');
     assert.equal(s1.speed.mbPerSec, 20);
     assert.equal(s1.totalAttention, 2);
+    assert.equal(updateBatches.length, 1);
+    assert.deepEqual(updateBatches[0].map(u => u.appid), ['1091500']);
+
+    // Repetir refresh com os mesmos updates não duplica a notificação agrupada
+    await mgr.refresh({ notify: true });
+    assert.equal(updateBatches.length, 1);
 
     // Simula conclusão do download do Elden Ring
     fs.writeFileSync(path.join(appsDir, 'appmanifest_1245620.acf'), `"AppState" { "appid" "1245620" "name" "ELDEN RING" "StateFlags" "4" "BytesDownloaded" "10000" "BytesToDownload" "10000" "SizeOnDisk" "10000" }`, 'utf8');

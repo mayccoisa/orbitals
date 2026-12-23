@@ -707,12 +707,18 @@
     if (hero) el.querySelector('.fkg-bg').style.backgroundImage = cssUrl(hero);
     el.addEventListener('click', e => {
       if (e.target && e.target.closest && e.target.closest('[data-play]')) play();
+      else if (e.target && e.target.closest && e.target.closest('[data-steam-update]')) {
+        const appid = e.target.closest('[data-steam-update]').getAttribute('data-steam-update') || '';
+        if (root.FORK_STEAM_DOWNLOADS && root.FORK_STEAM_DOWNLOADS.trigger) root.FORK_STEAM_DOWNLOADS.trigger('openDownloads', appid);
+        else if (forkApi() && forkApi().steamAction) forkApi().steamAction({ action: 'openDownloads', appid });
+      }
       else if (e.target && e.target.closest && e.target.closest('[data-fav]')) toggleFav();
       else if (e.target && e.target.closest && e.target.closest('[data-gmenu]')) openMenu();
       else if (e.target && e.target.closest && e.target.closest('[data-trailer-full]')) { if (ov()) ov().openTrailerFull(st, isLive(st)); }
       else if (e.target && e.target.closest && e.target.closest('[data-gcard]')) setTab(e.target.closest('[data-gcard]').getAttribute('data-gcard'));
     });
     mountEl.appendChild(el);
+    if (root.FORK_RECOMP) root.FORK_RECOMP.wire(el);
     engine.pushLayer(el, onAction, 'game');
     if (ov()) ov().fillStage(st, Object.assign(stageHelpers(), { isCurrent: isLive(st) }));
     const startTab = sectionsOf(game).some(t => t.id === initialTab) ? initialTab : 'overview';
