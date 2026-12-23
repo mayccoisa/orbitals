@@ -179,6 +179,7 @@ let achievements = null;
 let achievementToast = null;
 let notifications = null;
 let steamDownloads = null;
+let steamAwakeId = null; // powerSaveBlocker dos downloads
 let steamFriends = null;
 let musicHub = null;
 let companionInstaller = null;
@@ -2217,6 +2218,7 @@ function registerIpc() {
     const patch = {};
     if (Object.prototype.hasOwnProperty.call(p, 'steamId')) patch.steamId = str(p.steamId, 32);
     if (Object.prototype.hasOwnProperty.call(p, 'apiKey')) patch.apiKey = str(p.apiKey, 128);
+    if (Object.prototype.hasOwnProperty.call(p, 'keepAwake')) patch.keepAwake = p.keepAwake !== false;
     return steamDownloads.setConfig(patch);
   });
   handle('fork:steamDownloads:action', o => {
@@ -3044,6 +3046,12 @@ function init(d) {
       return (c && c.steam && (c.steam.path || c.steam.dir)) || (c && c.steamPath) || '';
     },
     openExternal: url => d.shell.openExternal(url),
+    createLive: o => require('./steam-live').createSteamLive({ ...o, binDir: path.join(dataDir, 'fork-bin'), log: d.log }),
+    setAwake: ligar => { // o PC não dorme no meio do download; a tela pode apagar
+      const { powerSaveBlocker } = require('electron');
+      if (ligar && steamAwakeId == null) steamAwakeId = powerSaveBlocker.start('prevent-app-suspension');
+      else if (!ligar && steamAwakeId != null) { powerSaveBlocker.stop(steamAwakeId); steamAwakeId = null; }
+    },
     onChanged: st => send('fork:steamDownloadsChanged', st),
     onCompleted: item => {
       if (notifications && item) {

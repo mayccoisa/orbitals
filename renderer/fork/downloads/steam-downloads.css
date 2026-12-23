@@ -22,30 +22,13 @@
   gap: 16px;
   flex: none;
 }
-.fkdl-page-title-wrap {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-width: 0;
-}
-.fkdl-page-title-wrap svg {
-  width: 28px;
-  height: 28px;
-  flex: none;
-  color: var(--fkc-ink, #f3efe8);
-}
-.fkdl-page-title {
-  margin: 0;
-  font-size: var(--fkc-h2, 26px);
-  font-weight: 600;
-  line-height: 1.15;
-}
-.fkdl-page-sub {
-  margin: 4px 0 0;
-  font-size: var(--fkc-body, 14px);
-  font-weight: 400;
-  color: var(--fkc-ink-2, rgba(243, 239, 232, 0.72));
-}
+.fkdl-page-head > nav { flex: 1; min-width: 0; }
+/* Console: a linha das abas vai até o fim, por baixo dos botões */
+#forkHub.fkc-root .fkdl-page.is-console .fkdl-page-head { align-items: flex-end; border-bottom: 1px solid rgba(243, 239, 232, 0.12); }
+#forkHub.fkc-root .fkdl-page.is-console .fkdl-page-head > nav { margin: 0; border-bottom-color: transparent; }
+#forkHub.fkc-root .fkdl-page.is-console .fkdl-page-acts { padding-bottom: calc(8 * var(--fkc-u)); }
+/* A janela do Desktop já tem o próprio respiro */
+.fkdl-modal-back .fkdl-page { padding: 4px 8px 8px; }
 .fkdl-page-acts {
   display: flex;
   align-items: center;

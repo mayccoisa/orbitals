@@ -82,6 +82,7 @@
   function progressText(g) {
     const why = reasonText(g);
     const base = `${stateLabel(g.state)}${why ? `: ${why}` : ''} · ${g.progressPct || 0}%`;
+    if (g.liveTotal > 0) return `${base} · ${fmtBytes(g.liveDone)} / ${fmtBytes(g.liveTotal)}`;
     if (g.state === 'staging' && g.bytesToStage > 0) {
       return `${base} · ${fmtBytes(g.bytesStaged)} / ${fmtBytes(g.bytesToStage)}`;
     }
@@ -90,6 +91,23 @@
     }
     return base;
   }
+
+  function fmtEta(s) {
+    const min = Math.round(s / 60);
+    if (s < 60) return t('falta menos de 1 min');
+    if (min < 60) return t({ one: 'falta {n} min', other: 'faltam {n} min' }, { n: min });
+    return t('faltam {h} h {m} min', { h: Math.floor(min / 60), m: min % 60 });
+  }
+
+  // Segunda linha: velocidade, tempo restante e espaço no disco do jogo (docs/DOWNLOADS-AO-VIVO-PLAN.md)
+  function liveText(g) {
+    const parts = [];
+    if (g.bytesPerSec > 0) parts.push(`${(g.bytesPerSec / 1048576).toFixed(1)} MB/s`);
+    if (g.bytesPerSec > 0 && g.etaSec > 0) parts.push(fmtEta(g.etaSec));
+    if (g.drive && g.freeBytes != null) parts.push(t('{b} livres em {disco}', { b: fmtBytes(g.freeBytes), disco: g.drive }));
+    return parts.join(' · ');
+  }
+  const liveHtml = g => { const x = liveText(g); return `<div class="fkdl-meta" data-dl-live${x ? '' : ' hidden'}>${esc(x)}</div>`; };
 
   // [FORK] "Atualização disponível · 3.24 GB · agendada ..."
   function updateText(g) {
@@ -114,6 +132,7 @@
       a: (state.active || []).map(x => x.appid),
       p: (state.paused || []).map(x => x.appid),
       w: (state.queued || []).map(x => x.appid),
+      f: (state.finished || []).map(x => x.appid),
       u: (state.updates || []).map(x => x.appid),
       ni: activeTab === 'notInstalled' ? (state.notInstalled || []).length : 0,
       q: activeTab === 'notInstalled' ? searchQuery : '',
@@ -162,6 +181,8 @@
       const fill = row.querySelector('[data-dl-fill]');
       const pctEl = row.querySelector('[data-dl-pct]');
       if (meta) meta.textContent = progressText(g);
+      const vivo = row.querySelector('[data-dl-live]');
+      if (vivo) { vivo.textContent = liveText(g); vivo.hidden = !vivo.textContent; }
       if (fill) fill.style.width = `${pct}%`;
       if (pctEl) pctEl.textContent = `${pct}%`;
     }
@@ -283,6 +304,7 @@
     const active = state.active || [];
     const paused = state.paused || [];
     const queued = state.queued || [];
+    const finished = state.finished || [];
     const updates = state.updates || [];
     const spd = state.speed || { mbps: 0, mbPerSec: 0 };
 
@@ -319,6 +341,7 @@
                 <span class="fkdl-pct" data-dl-pct>${pct}%</span>
               </div>
               <div class="fkdl-meta" data-dl-meta>${esc(progressText(g))}</div>
+              ${liveHtml(g)}
               <div class="fkdl-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i data-dl-fill style="width:${pct}%"></i></div>
             </div>
             <div class="fkdl-acts">
@@ -347,10 +370,29 @@
                 <span class="fkdl-pct" data-dl-pct>${pct}%</span>
               </div>
               <div class="fkdl-meta" data-dl-meta>${esc(progressText(g))}</div>
+              ${liveHtml(g)}
               <div class="fkdl-bar"><i data-dl-fill style="width:${pct}%"></i></div>
             </div>
             <div class="fkdl-acts">
               <button type="button" class="fkc-btn${primario}" data-dl-act="openDownloads" data-appid="${esc(g.appid)}" data-fx data-fx-group="content" data-fx-id="${id}${esc(g.appid)}"${defAttr()} data-fx-hints="ok:${t('Abrir fila na Steam')}">${botao}</button>
+            </div>
+          </div>
+        `);
+      }
+    }
+
+    if (finished.length) {
+      parts.push(`<div class="fkdl-sec-head"><h2>${t('Terminados agora · {n}', { n: finished.length })}</h2></div>`);
+      for (const g of finished) {
+        parts.push(`
+          <div class="fkdl-row" data-dl-row="${esc(g.appid)}">
+            ${coverImgHtml(g)}
+            <div class="fkdl-info">
+              <div class="fkdl-title">${esc(g.title)}</div>
+              <div class="fkdl-meta">${esc(t('Pronto para jogar · {b} em disco', { b: fmtBytes(g.sizeOnDisk) }))}</div>
+            </div>
+            <div class="fkdl-acts">
+              <button type="button" class="fkc-btn fkdl-btn-primary" data-dl-play="${esc(g.appid)}" data-fx data-fx-group="content" data-fx-id="dl-play-${esc(g.appid)}"${defAttr()} data-fx-hints="ok:${t('Jogar')}">${t('Jogar')}</button>
             </div>
           </div>
         `);
@@ -376,7 +418,7 @@
       }
     }
 
-    if (!active.length && !queued.length && !paused.length && !updates.length) {
+    if (!active.length && !queued.length && !paused.length && !finished.length && !updates.length) {
       const libs = state.librariesCount || 1, libsTxt = t({ one: 'Nenhum download ativo ou atualização pendente na {n} biblioteca monitorada.', other: 'Nenhum download ativo ou atualização pendente nas {n} bibliotecas monitoradas.' }, { n: libs });
       const acts = `<div class="fkdl-empty-acts">
             <button type="button" class="fkc-btn fkdl-btn-primary" data-dl-refresh="1" data-fx data-fx-group="content" data-fx-id="dl-check-now" data-fx-default data-fx-hints="ok:${t('Verificar')}">${t('Verificar agora')}</button>
@@ -470,6 +512,10 @@
             <span>${t('Conta detectada')}</span>
             <strong>${esc(cfg.accountName || t('Nenhuma'))}${cfg.detectedSteamId ? ` · ${esc(cfg.detectedSteamId)}` : ''}</strong>
           </div>
+          <div class="fkdl-cfg-row">
+            <span id="fkdlAwake">${t('Não deixar o PC dormir enquanto a Steam baixa')}</span>
+            <button type="button" class="fkc-btn" role="switch" aria-labelledby="fkdlAwake" aria-checked="${cfg.keepAwake !== false}" data-dl-awake="1" data-fx data-fx-group="content" data-fx-id="dl-awake" data-fx-hints="ok:${t('Alternar')}">${cfg.keepAwake !== false ? t('Ligado') : t('Desligado')}</button>
+          </div>
         </div>
 
         <label class="fkdl-field">
@@ -494,7 +540,9 @@
   function renderPage() {
     if (!hostEl) return;
     lastStructureSig = structureSig();
-    const focusedId = pageEngine && pageEngine.focused && pageEngine.focused() ? pageEngine.focused().getAttribute('data-fx-id') : '';
+    const focused = pageEngine && pageEngine.focused ? pageEngine.focused() : null;
+    const focusedId = focused ? focused.getAttribute('data-fx-id') : '';
+    const focusedRow = focused && focused.closest('[data-dl-row]') ? focused.closest('[data-dl-row]').getAttribute('data-dl-row') : '';
 
     const qCount = Number(state.totalAttention) || 0;
     const niCount = (state.notInstalled || []).length;
@@ -518,19 +566,12 @@
     hostEl.innerHTML = `
       <section class="fkdl-page${isConsoleMode ? ' is-console' : ' is-std'}" aria-label="${t('Downloads da Steam')}">
         <header class="fkdl-page-head">
-          <div class="fkdl-page-title-wrap">
-            ${ICON_DL}
-            <div>
-              <h1 class="fkdl-page-title">${t('Downloads da Steam')}</h1>
-              <p class="fkdl-page-sub">${t('Acompanhe downloads, atualizações pendentes e jogos da sua conta')}</p>
-            </div>
-          </div>
+          ${tabsBar}
           <div class="fkdl-page-acts">
             <button type="button" class="fkc-btn" data-dl-refresh="1" data-fx data-fx-group="content" data-fx-id="dl-top-refresh" data-fx-hints="ok:Atualizar">Atualizar</button>
             <button type="button" class="fkc-btn" data-dl-act="openDownloads" data-fx data-fx-group="content" data-fx-id="dl-top-steam" data-fx-hints="ok:${t('Abrir na Steam')}">${t('Abrir na Steam')}</button>
           </div>
         </header>
-        ${tabsBar}
         <div class="fkdl-banner" id="fkdlBanner"${(busyMsg || statusMsg) ? '' : ' hidden'}>${esc(busyMsg || statusMsg)}</div>
         <div class="fkdl-list" id="fkdlBody">${bodyHtml}</div>
       </section>
@@ -551,8 +592,10 @@
     if (apiKeyInput) apiKeyInput.addEventListener('input', e => { draftApiKey = e.target.value || ''; });
 
     if (pageEngine && focusedId) {
-      const target = hostEl.querySelector(`[data-fx-id="${CSS.escape(focusedId)}"]`);
+      // o botão muda de nome quando o jogo troca de seção (baixando, fila, terminado): o foco segue o jogo
+      const target = hostEl.querySelector(`[data-fx-id="${CSS.escape(focusedId)}"]`) || (focusedRow && hostEl.querySelector(`[data-dl-row="${CSS.escape(focusedRow)}"] [data-fx]`));
       if (target) pageEngine.focus(target, 'restore');
+      else if (focusedRow) pageEngine.enterGroup('content');
     }
   }
 
@@ -585,6 +628,28 @@
 
     if (e.target.closest('[data-dl-sync-owned]')) {
       await syncOwned(true);
+      return;
+    }
+
+    const playBtn = e.target.closest('[data-dl-play]');
+    if (playBtn) {
+      const appid = playBtn.getAttribute('data-dl-play') || '', b = root.BS_FORK_BRIDGE;
+      const shelf = b && b.getShelves().find(s => s && s.kind !== 'home' && (s.games || []).some(g => g && g.id === 'steam-' + appid));
+      // recém-instalado pode ainda não estar na Biblioteca: aí quem abre é a Steam
+      if (shelf) b.launchGame(shelf.games.find(g => g && g.id === 'steam-' + appid), shelf);
+      else await trigger('run', appid, t('Iniciando jogo pela Steam.'));
+      return;
+    }
+
+    const awakeBtn = e.target.closest('[data-dl-awake]');
+    if (awakeBtn) {
+      const a = api();
+      if (!a || !a.steamDownloadsSetConfig) return;
+      const on = awakeBtn.getAttribute('aria-checked') !== 'true';
+      try { await a.steamDownloadsSetConfig({ keepAwake: on }); } catch (err) { statusMsg = t('Não foi possível salvar: {s}', { s: (err && err.message) || err }); updateBannerDom(); return; }
+      awakeBtn.setAttribute('aria-checked', String(on));
+      awakeBtn.textContent = on ? t('Ligado') : t('Desligado');
+      await refresh(true);
       return;
     }
 
@@ -664,7 +729,7 @@
     refresh(true);
 
     pollTimer = setInterval(() => {
-      if (hostEl) refresh(true);
+      if (hostEl && !(state.active || []).some(g => g.liveTotal > 0)) refresh(true); // ao vivo, a novidade chega sozinha
     }, 2000);
   }
 
@@ -736,7 +801,7 @@
       modalHostBack = root.FORK_MODAL.open({
         ariaLabel: t('Downloads e atualizações da Steam'),
         className: 'fkdl-modal-back',
-        html: `<div class="fk-modal" style="width:min(960px,94vw);max-height:88vh;display:flex;flex-direction:column">
+        html: `<div class="fk-modal" style="width:min(1240px,94vw);height:88vh;display:flex;flex-direction:column">
           <div class="fk-modal-head">
             <h2 style="margin:0;font-size:18px;font-weight:600">${t('Downloads Steam')}</h2>
             <button type="button" class="fk-btn small" data-fkdl-close="1">${t('Fechar')}</button>
