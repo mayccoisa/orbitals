@@ -2,6 +2,19 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.39.0-nightling.7] - 2026-12-23
+
+### Novidades
+- **Página do jogo com abas no modo Console:** as mesmas abas aparecem em todo jogo, como no modo Desktop, com o número de cada uma. A que não tem nada continua na tela, marcada como vazia. LB e RB trocam de aba, e a seta para baixo entra no conteúdo.
+- **Contas da Epic Games e da GOG:** em Configurações, Biblioteca, nos dois modos. Depois de entrar, a Biblioteca mostra também os jogos que você não instalou, e Instalar abre a loja certa. O login é na página da própria loja.
+- **Um cartão por jogo:** o jogo que você tem em mais de uma loja aparece uma vez só. Ao instalar ou jogar, você escolhe a loja.
+
+### Melhorias e Correções
+- **Atualizar jogo da Steam:** o botão agora se chama só Atualizar e começa o download na hora, com o andamento nele mesmo. Se um mod instalado pelo Orbitals trocou arquivos do jogo, ele abre a fila da Steam para não desfazer o mod. Arquivos que você trocou à mão voltam ao original.
+- **Aviso falso de atualização nas recompilações:** a página confere na hora se o RecompLauncher já atualizou o jogo, e o botão sai quando a versão nova já está instalada.
+- **Recompilação com instalador próprio:** o botão Atualizar abre o RecompLauncher. Antes, ele dava erro.
+- **Atualização do Orbitals:** checar as recompilações não gasta mais todas as consultas do GitHub. Isso fazia o app dizer que a versão nova não tinha pacote de atualização.
+
 ## [1.39.0-nightling.6] - 2026-12-23
 
 ### Novidades

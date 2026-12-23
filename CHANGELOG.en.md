@@ -2,6 +2,19 @@
 
 What's new in each official **Orbitals Game** release (`mayccoisa/orbitals`), shown inside the app when a new version is available. Versions before 1.28.0 are only in Portuguese.
 
+## [1.39.0-nightling.7] · 2026-12-23
+
+### What's new
+- **Game page with tabs in Console mode:** the same tabs show on every game, as in Desktop mode, each with its count. A tab with nothing in it stays on screen, marked as empty. LB and RB switch tabs, and the down arrow enters the content.
+- **Epic Games and GOG accounts:** in Settings, Library, in both modes. Once you sign in, the Library also shows the games you have not installed, and Install opens the right store. You sign in on the store's own page.
+- **One card per game:** a game you own in more than one store shows only once. When you install or play it, you choose the store.
+
+### Improvements and fixes
+- **Updating a Steam game:** the button is now just Update and starts the download right away, with the progress on the button itself. If a mod installed by Orbitals replaced game files, it opens the Steam queue so the mod is not undone. Files you replaced by hand go back to the original.
+- **False update notice on recompilations:** the page checks right away whether RecompLauncher already updated the game, and the button goes away when the new version is installed.
+- **Recompilation with its own installer:** the Update button opens RecompLauncher. Before, it showed an error.
+- **Updating Orbitals:** checking recompilations no longer uses up all the GitHub requests. That made the app say the new version had no update package.
+
 ## [1.39.0-nightling.6] · 2026-12-23
 
 ### What's new
