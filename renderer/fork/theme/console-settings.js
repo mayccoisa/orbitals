@@ -895,8 +895,6 @@
       statusShown = statusMsg;
       clearTimeout(statusTimer);
       if (!statusMsg) return;
-      const el = back.querySelector('.fkcs-status');
-      if (el) el.classList.add('is-new');
       if (/…$/.test(statusMsg)) return;
       statusTimer = setTimeout(() => {
         statusMsg = statusShown = '';

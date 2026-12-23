@@ -1588,6 +1588,7 @@ window.FORK_HUB = (() => {
     'fork/theme/console-saves.js',
     'fork/cloud/cloud-storage.js',
     'fork/theme/console-news.js',
+    'fork/theme/console-store-page.js',
     'fork/theme/console-store.js',
     'fork/theme/console-launch.js',
     'fork/theme/console-settings-native.js',

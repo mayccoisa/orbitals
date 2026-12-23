@@ -114,7 +114,7 @@ export const FLUXOS_CONSOLE_TELAS = [
     })
   },
   {
-    id: 'fluxo-console-loja-pagina', tema: 'console', toca: ['renderer/fork/theme/console-store', 'main/fork/store', 'renderer/fork/theme/focus-engine'],
+    id: 'fluxo-console-loja-pagina', tema: 'console', toca: ['renderer/fork/theme/console-store', 'renderer/fork/theme/console-store-page', 'main/fork/store', 'renderer/fork/theme/focus-engine'],
     descricao: 'Console: na Loja o contorno do cartão aparece inteiro; o jogo que vai lançar abre em tela cheia, sem Jogar, e o controle passa por todas as imagens',
     rodar: (page, h) => naTelaDoAlly(page, async () => {
       await responder(h.app, { 'fork:store:get': LOJA, 'fork:store:detail': { ok: true, detail: DETALHE } });
