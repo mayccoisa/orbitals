@@ -69,7 +69,7 @@
     const g = owner.game, link = trailerLink(null, (g.info || {}).video), menu = t('Opções do jogo');
     const recompBtn = root.FORK_RECOMP ? root.FORK_RECOMP.actionHtml(g) : '';
     const steamUpd = !recompBtn ? steamUpdateAppId(g) : '';
-    const steamBtn = steamUpd ? actBtn('steam-update', ' fkg-recomp-update', `data-steam-update="${h.esc(steamUpd)}"`, t('Atualizar na Steam'), `${ICON('download')}<span>${t('Atualizar')}</span>`) : '';
+    const steamBtn = steamUpd ? actBtn('steam-update', ' fkg-recomp-update', `data-steam-update="${h.esc(steamUpd)}"`, t('Atualizar'), `${ICON('download')}<span>${t('Atualizar')}</span>`) : '';
     const updDate = g && Number(g.lastUpdatedAt) > 0
       ? new Date(Number(g.lastUpdatedAt)).toLocaleDateString(LOC(), { day: '2-digit', month: '2-digit', year: 'numeric' })
       : '';

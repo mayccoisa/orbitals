@@ -364,7 +364,7 @@
   }
   function renderAbout(owner) {
     setPanel('about', aboutHtml(owner), owner);
-    if (root.FORK_RECOMP) root.FORK_RECOMP.wire(owner.el);
+    if (root.FORK_RECOMP) root.FORK_RECOMP.wire(owner.el, owner.game);
     if (root.FORK_ACCOUNTS) root.FORK_ACCOUNTS.wireHide(owner.el);
   }
 
@@ -721,8 +721,7 @@
       if (e.target && e.target.closest && e.target.closest('[data-play]')) play();
       else if (e.target && e.target.closest && e.target.closest('[data-steam-update]')) {
         const appid = e.target.closest('[data-steam-update]').getAttribute('data-steam-update') || '';
-        if (root.FORK_STEAM_DOWNLOADS && root.FORK_STEAM_DOWNLOADS.trigger) root.FORK_STEAM_DOWNLOADS.trigger('openDownloads', appid);
-        else if (forkApi() && forkApi().steamAction) forkApi().steamAction({ action: 'openDownloads', appid });
+        if (root.FORK_STEAM_DOWNLOADS) root.FORK_STEAM_DOWNLOADS.startUpdate(appid, e.target.closest('[data-steam-update]'));
       }
       else if (e.target && e.target.closest && e.target.closest('[data-local-updater]')) {
         const btn = e.target.closest('[data-local-updater]');
@@ -752,7 +751,7 @@
       else if (e.target && e.target.closest && e.target.closest('[data-gcard]')) setTab(e.target.closest('[data-gcard]').getAttribute('data-gcard'));
     });
     mountEl.appendChild(el);
-    if (root.FORK_RECOMP) root.FORK_RECOMP.wire(el);
+    if (root.FORK_RECOMP) root.FORK_RECOMP.wire(el, game);
     engine.pushLayer(el, onAction, 'game');
     if (ov()) ov().fillStage(st, Object.assign(stageHelpers(), { isCurrent: isLive(st) }));
     const startTab = sectionsOf(game).some(t => t.id === initialTab) ? initialTab : 'overview';

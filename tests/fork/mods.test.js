@@ -123,6 +123,7 @@ test('createModsManager: importa pasta/zip, cria hardlink no jogo, faz backup ao
     st = await mgr.toggleMod({ gameId: 'steam:100', modId, enabled: true });
     assert.equal(st.mods[0].enabled, true);
     assert.equal(await fsp.readFile(origFile, 'utf8'), 'MOD_CONFIG_BYTES');
+    assert.deepEqual([await mgr.replacesFiles('steam:100'), await mgr.replacesFiles('steam:999')], [true, false]); // a Steam não pode validar este jogo por trás
     assert.equal(await fsp.readFile(path.join(env.gameDir, 'Data', 'extra.pak'), 'utf8'), 'EXTRA_PAK');
 
     // Verifica hardlink (quando o volume/OS permite link) ou fallback explícito para cópia

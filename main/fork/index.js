@@ -1602,6 +1602,13 @@ function registerIpc() {
     const updater = recompUpdater ? { status: recompUpdater.getStatus(), config: await recompUpdater.getConfig() } : null;
     return { launcher, dirs: recompManual ? recompManual.dirs() : [], manual: manual.map(g => ({ id: g.id, title: g.title, version: g.version, latest: g.latest, update: g.update, root: g.root })), swaps: recompManual ? recompManual.swaps() : [], updater };
   });
+  // a página do jogo confere na hora se o aviso de versão nova ainda vale (só um stat quando nada mudou)
+  handle('fork:recomp:check', async o => {
+    if (!recomp) return null;
+    await recomp.refresh();
+    const g = recomp.info(str(obj(o).id, 200));
+    return g ? { version: g.version || g.tag, latest: g.latest, update: !!g.update } : null;
+  });
   handle('fork:recomp:updateOne', o => {
     if (!recompUpdater) throw new Error('Indisponível nesta versão.');
     const p = obj(o);
@@ -3069,6 +3076,8 @@ function init(d) {
       return (c && c.steam && (c.steam.path || c.steam.dir)) || (c && c.steamPath) || '';
     },
     openExternal: url => d.shell.openExternal(url),
+    holdFront: () => require('./keep-front').keepFront(d.getWin && d.getWin(), { log: d.log }),
+    modsReplaceFiles: id => mods.replacesFiles(id),
     createLive: o => require('./steam-live').createSteamLive({ ...o, binDir: path.join(dataDir, 'fork-bin'), log: d.log }),
     setAwake: ligar => { // o PC não dorme no meio do download; a tela pode apagar
       const { powerSaveBlocker } = require('electron');
@@ -3437,7 +3446,7 @@ module.exports = {
       allyFocusWins.add(w);
       w.on('minimize', () => allyCtx({ onDesktop: true }, 'área de trabalho do Windows'));
       w.on('restore', () => allyCtx({ onDesktop: false }, 'Orbitals de volta'));
-      w.on('focus', () => { allyCtx({ onDesktop: false }, 'Orbitals em foco'); healAllyKeys('Orbitals em foco'); });
+      w.on('focus', () => { allyCtx({ onDesktop: false }, 'Orbitals em foco'); healAllyKeys('Orbitals em foco'); if (recomp) recomp.refresh().catch(e => logf('recomp ao voltar ao Orbitals:', e.message)); });
     }
     return startupFocus ? startupFocus.onWindowShown(w) : false;
   },

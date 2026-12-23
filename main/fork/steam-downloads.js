@@ -17,7 +17,7 @@ const OWNED_CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutos (para jogos recém-comp
 const ATIVOS = new Set(['downloading', 'staging', 'starting', 'verifying']);
 const DISCO_MS = 10000, TERMINADOS_MAX = 8;
 const APPID_RE = /^\d{1,10}$/;
-const ALLOWED_ACTIONS = new Set(['install', 'validate', 'run', 'openDownloads']);
+const ALLOWED_ACTIONS = new Set(['install', 'validate', 'run', 'openDownloads', 'update']);
 
 const DEFAULT_STEAM_PATHS = process.platform === 'win32'
   ? ['C:\\Program Files (x86)\\Steam', 'C:\\Program Files\\Steam']
@@ -157,6 +157,9 @@ function buildSteamUri(action, appid) {
   if (!APPID_RE.test(id)) {
     throw new Error('AppID Steam inválido.');
   }
+  // Não existe steam://update, e o install não faz nada num jogo instalado. O validate de um jogo com atualização pendente
+  // tira ela do agendamento e baixa na hora (content_log de 23/12/2026).
+  if (act === 'update') return `steam://validate/${id}`;
   return `steam://${act}/${id}`;
 }
 
@@ -199,6 +202,8 @@ function createSteamDownloadsManager(opts = {}) {
   const onChanged = typeof opts.onChanged === 'function' ? opts.onChanged : () => {};
   const onCompleted = typeof opts.onCompleted === 'function' ? opts.onCompleted : () => {};
   const onUpdates = typeof opts.onUpdates === 'function' ? opts.onUpdates : () => {};
+  const holdFront = typeof opts.holdFront === 'function' ? opts.holdFront : () => {}; // keep-front.js
+  const modsReplaceFiles = typeof opts.modsReplaceFiles === 'function' ? opts.modsReplaceFiles : async () => false;
 
   const configFile = path.join(dataDir, 'steam-downloads.json');
   const ownedCacheFile = path.join(dataDir, 'steam-owned-cache.json');
@@ -657,6 +662,14 @@ function createSteamDownloadsManager(opts = {}) {
 
   async function triggerAction({ action, appid } = {}) {
     const uri = buildSteamUri(action, appid);
+    if (action === 'update') {
+      // o validate devolve os originais: num jogo com mod trocando arquivo ele desfaria o mod, então quem decide é a pessoa
+      if (await modsReplaceFiles(`steam-${appid}`)) {
+        await openExternal(buildSteamUri('openDownloads'));
+        return { ok: true, action: 'openDownloads', appid: String(appid), mods: true };
+      }
+      holdFront();
+    }
     await openExternal(uri);
     return { ok: true, action: String(action), appid: appid ? String(appid) : '', uri };
   }

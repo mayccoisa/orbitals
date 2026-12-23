@@ -37,6 +37,7 @@ test('classifyStateFlags interpreta corretamente flags da Steam e progresso', ()
 test('buildSteamUri aplica allowlist estrita de ações e AppID numérico', () => {
   assert.equal(buildSteamUri('install', '1245620'), 'steam://install/1245620');
   assert.equal(buildSteamUri('validate', '1245620'), 'steam://validate/1245620');
+  assert.equal(buildSteamUri('update', '1245620'), 'steam://validate/1245620');
   assert.throws(() => buildSteamUri('uninstall', '1245620'), /./); // só pelo steam-uninstall.js, que confere o jogo antes
   assert.equal(buildSteamUri('run', '1245620'), 'steam://run/1245620');
   assert.equal(buildSteamUri('openDownloads'), 'steam://open/downloads');
@@ -63,11 +64,14 @@ test('steamDownloads manager lê manifests, velocidade, owned games e notifica c
 
   const completed = [];
   const updateBatches = [];
-  const openedUris = [];
+  const openedUris = [], moddedIds = new Set();
+  let held = 0;
   const mgr = createSteamDownloadsManager({
     dataDir: path.join(dir, 'data'),
     getSteamPath: () => steamDir,
     openExternal: async u => { openedUris.push(u); },
+    holdFront: () => { held++; },
+    modsReplaceFiles: async id => moddedIds.has(id),
     fetch: async () => ({
       ok: true,
       json: async () => ({
@@ -123,6 +127,14 @@ test('steamDownloads manager lê manifests, velocidade, owned games e notifica c
     // Dispara instalação via steam://
     await mgr.triggerAction({ action: 'install', appid: '367520' });
     assert.deepEqual(openedUris, ['steam://install/367520']);
+
+    // Atualizar começa sem abrir a fila; com mod no lugar de arquivo original, abre a fila e não manda validar
+    openedUris.length = 0;
+    const r1 = await mgr.triggerAction({ action: 'update', appid: '1245620' });
+    assert.deepEqual([openedUris, held, !!r1.mods], [['steam://validate/1245620'], 1, false]);
+    moddedIds.add('steam-1245620');
+    const r2 = await mgr.triggerAction({ action: 'update', appid: '1245620' });
+    assert.deepEqual([openedUris[1], held, r2.mods], ['steam://open/downloads', 1, true]);
   } finally {
     mgr.dispose();
     try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
@@ -171,7 +183,7 @@ test('steamDownloads mantém barra de progresso durante escrita atômica vazia e
   }
 });
 
-test('botões Atualizar e Retomar da UI não disparam steam://run/ e abrem a fila da Steam', () => {
+test('Atualizar começa a atualização por trás e Retomar abre a fila; nenhum dos dois inicia o jogo', () => {
   const uiPath = path.join(__dirname, '..', '..', 'renderer', 'fork', 'downloads', 'steam-downloads-ui.js');
   const src = fs.readFileSync(uiPath, 'utf8');
 
@@ -187,7 +199,7 @@ test('botões Atualizar e Retomar da UI não disparam steam://run/ e abrem a fil
   assert.ok(resumeBtns[0].includes('data-dl-act="openDownloads"'));
   assert.ok(!resumeBtns[0].includes('data-dl-act="run"'));
 
-  assert.ok(updateBtns[0].includes('data-dl-act="openDownloads"'));
+  assert.ok(updateBtns[0].includes('data-dl-act="update"')); // pedido do dono, 23/12/2026
   assert.ok(!updateBtns[0].includes('data-dl-act="run"'));
 
   assert.ok(validateBtns[0].includes('data-dl-act="validate"'));

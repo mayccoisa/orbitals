@@ -29,6 +29,9 @@ test('recomp: a newer release is an update; the installed one, an older one or a
   const list = [rel('v0.2.8', '2026-11-29'), rel('v0.2.7', '2026-11-20'), rel('v0.2.6', '2026-11-10')];
   assert.deepEqual(remote.compare('v0.2.7', 0, list), { latest: 'v0.2.8', update: true });
   assert.deepEqual(remote.compare('v0.2.8', 0, list), { latest: 'v0.2.8', update: false });
+  // tag antiga com a versão nova já gravada (visto na biblioteca do dono em 23/12/2026): não é atualização
+  assert.deepEqual(remote.compare('v0.2.7', 0, list, '0.2.8'), { latest: 'v0.2.8', update: false });
+  assert.equal(remote.compare('v0.2.7', 0, list, '0.2.7').update, true);
   // a pre-release on top doesn't count for a game on a stable release
   const withPre = [rel('v0.3.0-beta', '2026-11-30', true), ...list.slice(1)];
   assert.deepEqual(remote.compare('v0.2.7', 0, withPre), { latest: 'v0.2.7', update: false });

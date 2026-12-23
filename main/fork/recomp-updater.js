@@ -572,8 +572,16 @@ function createRecompUpdater({
       } finally { running = false; }
     }
 
+    // o RecompLauncher atualiza sozinho: lê a biblioteca dele agora, senão a tela oferece uma versão que já está instalada
+    if (recomp) await recomp.refresh({ force: true });
     const game = recomp ? recomp.info(id) : null;
-    if (!game || !game.update) throw new Error('Não há atualização disponível para este jogo.');
+    if (!game) throw new Error('Este jogo não está mais na biblioteca do RecompLauncher.');
+    if (!game.update) return { id: game.id, title: game.title, ok: true, version: game.version || game.tag, alreadyLatest: true };
+    if (game.mode === 'own') { // instalador próprio: só o RecompLauncher sabe atualizar
+      const r = await recomp.openLauncher();
+      if (!r || !r.ok) throw new Error('Este jogo só atualiza pelo RecompLauncher, e ele não abriu.');
+      return { id: game.id, title: game.title, ok: true, launcher: true };
+    }
 
     running = true; cancelFlag = false;
     try {
@@ -594,7 +602,7 @@ function createRecompUpdater({
     if (isGameRunning()) throw new Error('Feche o jogo antes de atualizar as recompilações.');
     const compile = typeof opts.compile === 'boolean' ? opts.compile : cfg.autoCompileAfterUpdate;
 
-    const rlGames = recomp ? recomp.entries().filter(g => g.update) : [];
+    const rlGames = recomp ? recomp.entries().filter(g => g.update && g.mode !== 'own') : [];
     const manGames = recompManual ? recompManual.entries(rlGames).filter(g => g.update) : [];
     const queue = [
       ...rlGames.map(g => ({ kind: 'launcher', game: g })),

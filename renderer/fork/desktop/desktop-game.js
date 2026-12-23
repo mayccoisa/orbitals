@@ -398,13 +398,12 @@
     on('[data-dg="back"]', () => goBack());
     on('[data-dg="play"]', () => { const { game, shelf, ctx } = st; if (ctx && ctx.launchGame) ctx.launchGame(game, shelf); });
     on('[data-dg="install"]', () => { const { game, ctx } = st; if (ctx && ctx.installGame) ctx.installGame(game); });
-    on('[data-dg="steam-update"]', () => {
+    on('[data-dg="steam-update"]', e => {
       const m = /^steam-(\d+)$/.exec(String((st && st.game && st.game.id) || ''));
       const appid = String((st && st.game && st.game.appid) || (m ? m[1] : '')).trim();
-      if (root.FORK_STEAM_DOWNLOADS && root.FORK_STEAM_DOWNLOADS.trigger) root.FORK_STEAM_DOWNLOADS.trigger('openDownloads', appid);
-      else if (forkApi() && forkApi().steamAction) forkApi().steamAction({ action: 'openDownloads', appid });
+      if (root.FORK_STEAM_DOWNLOADS) root.FORK_STEAM_DOWNLOADS.startUpdate(appid, e.currentTarget);
     });
-    if (root.FORK_RECOMP) root.FORK_RECOMP.wire(h);
+    if (root.FORK_RECOMP) root.FORK_RECOMP.wire(h, st.game);
     on('[data-dg="local-updater"]', async e => {
       const btn = e.currentTarget;
       const api = forkApi();

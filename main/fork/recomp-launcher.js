@@ -166,7 +166,7 @@ function createRecompLauncher({
     return { at: (gh && gh.at) || 0, releases: [] };
   }
   function view(g) {
-    const { latest, update } = remote.compare(g.tag, g.updatedAt, releasesOf(g).releases);
+    const { latest, update } = remote.compare(g.tag, g.updatedAt, releasesOf(g).releases, g.version);
     const c = state && state.covers[g.id];
     const coverFile = c && c.f && coverDir ? path.join(coverDir, c.f) : '';
     const { sessions, cached, ...rest } = g; // big and only for this module
