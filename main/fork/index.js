@@ -33,8 +33,8 @@ const { createLibraryScan, cleanEvery, everyMs } = require('./library-scan');
 const { createRecompLauncher, defaultRoot: recompRoot } = require('./recomp-launcher');
 const { createProfiles } = require('./profiles');
 const { createOnboarding } = require('./onboarding');
-const { createSystemGuideManager } = require('./system-guide');
-const { createAllyController } = require('./ally-controller');
+const { createSystemGuideManager, usaBotoesDoAlly } = require('./system-guide');
+const { ligarAllyAoGuia, ganchosArmoury } = require('./ally-guide');
 const hubSyncMod = () => require('./hub-sync'); // [FORK] fatia 3: carregado no primeiro uso
 const { createDeviceIdentity } = require('./device-identity');
 const { createConsoleBootManager } = require('./console-boot');
@@ -123,6 +123,10 @@ let ally = null; // modo dos analógicos do ROG Ally (docs/ALLY-MODO-CONTROLE-PL
 function allyCtx(patch, why) {
   // (nos ganchos de jogo: uma falha aqui nunca pode atrapalhar o início ou o fim da sessão)
   try { if (ally) ally.setContext(patch, why).catch(e => logf('ally contexto falhou:', e.message)); } catch (e) { logf('ally contexto falhou:', e.message); }
+}
+// M1/M2 trocados por fora (Armoury Crate): regravados quando a pessoa abre o Guia de outro jeito ou volta ao Orbitals
+function healAllyKeys(why) {
+  if (ally) ally.healKeys(why).catch(e => logf('ally keys failed:', e.message));
 }
 const allyFocusWins = new WeakSet();
 let updater = null;
@@ -1031,6 +1035,7 @@ async function guideHubContext() {
   const cfg = deps.getCfg();
   const w = deps.getWin();
   const updSt = updater ? updater.getState() : null;
+  healAllyKeys('Guia aberto');
   return {
     recentGames: candidates.slice(0, 5),
     recentCaptures,
@@ -2014,7 +2019,7 @@ function registerIpc() {
       patch = rest;
     }
     const next = guide.setConfig(patch);
-    if (ally && Object.prototype.hasOwnProperty.call(patch, 'guideHotkey')) ally.setGuideKeys(next.guideHotkey === 'F13').catch(e => logf('ally keys failed:', e.message));
+    if (ally && Object.prototype.hasOwnProperty.call(patch, 'guideHotkey')) ally.setGuideKeys(usaBotoesDoAlly(next.guideHotkey)).catch(e => logf('ally keys failed:', e.message));
     if (Object.prototype.hasOwnProperty.call(patch, 'gamepadCursor')) padwatch.setMouseMode(!!next.gamepadCursor);
     if ((Object.prototype.hasOwnProperty.call(patch, 'guidePadHold') || Object.prototype.hasOwnProperty.call(patch, 'holdR3ToOpen')) && padwatch.setR3Home) {
       const { guidePadMask } = require('./system-guide');
@@ -2820,11 +2825,12 @@ function init(d) {
   modsImport = once(() => require('./mods-import').createModsImport({ ...modsShared, dataDir, openDialog: d.openDialog, getWin: d.getWin }));
   store = sobDemanda('store', () => require('./store').createStoreManager({ dataDir, log: d.log, getSteamPath: () => { const c = d.getCfg(); return (c && c.steam && c.steam.path) || ''; } }));
   guide = createSystemGuideManager({ dataDir, log: d.log });
-  ally = createAllyController({
+  ally = ligarAllyAoGuia({ // M1/M2 do Ally: skill ally-botoes antes de mexer
+    guide,
     dataDir,
     log: d.log,
-    guideKeys: () => guide.getConfig().guideHotkey === 'F13',
-    onKeys: on => guide.setAllyKeys(on),
+    // a suíte de regressão rodada no próprio Ally não grava no controle que a pessoa está usando
+    ...(process.env.ORBITALS_DATA_DIR && process.env.ORBITALS_SEM_CHIP ? { platform: 'isolado' } : {}),
     // (fatia 3, D6) aviso discreto a cada troca; o modo controle de todo boot não avisa (não é troca que a pessoa fez)
     onModeChanged: ({ hw, source, why }) => {
       if (source === 'boot' || !notifications) return;
@@ -2920,8 +2926,7 @@ function init(d) {
   }));
   consoleBoot = createConsoleBootManager({
     dataDir,
-    // o Armoury Crate grava o perfil dele no controle ao subir, e sem o Explorer morre em seguida: o M1/M2 do Guia vai de novo
-    onStoreAppSettled: () => { if (ally) ally.reapply('depois do Armoury Crate').catch(e => logf('ally reapply failed:', e.message)); },
+    ...ganchosArmoury(() => ally, logf), // o Armoury Crate mexe no controle ao subir: o M1/M2 do Guia vai de novo
     // test data (ORBITALS_DATA_DIR, dev-*.bat and the scripts' isolated apps) never reads or writes the real Windows
     // sign-in (HKCU Winlogon Shell): an isolated test once turned off the owner's "Iniciar como console" (01/12/2026)
     ...(process.env.ORBITALS_DATA_DIR ? { registryAdapter: memoryShellRegistry() } : {}),
@@ -3089,6 +3094,12 @@ function startup(globalShortcut) {
     if (startupFocus) startupFocus.guardBackgroundLaunch({ tag: 'console-boot', durationMs: 6000 });
     consoleBoot.startup().catch(e => logf('consoleBoot startup failed:', e.message));
   }
+  // atalhos antes do controle: quando ele responde, o M1/M2 já tem quem atenda
+  if (guide && globalShortcut) {
+    guide.applyHotkey(globalShortcut, () => {
+      if (deps && typeof deps.toggleGuide === 'function') deps.toggleGuide();
+    });
+  }
   // (ALLY-MODO-CONTROLE D2) fora da fila do estágio 3: em modo desktop o analógico não navega no Orbitals
   if (ally) {
     const c = deps && deps.getCfg ? deps.getCfg() : null;
@@ -3097,11 +3108,6 @@ function startup(globalShortcut) {
     // na volta da suspensão o chip do controle recomeça do zero; 4 s para o Windows achar o aparelho de novo
     try { require('electron').powerMonitor.on('resume', () => { setTimeout(() => ally.reapply('volta da suspensão').catch(e => logf('ally resume failed:', e.message)), 4000).unref(); }); }
     catch (e) { logf('ally: aviso de volta da suspensão indisponível:', e.message); }
-  }
-  if (guide && globalShortcut) {
-    guide.applyHotkey(globalShortcut, () => {
-      if (deps && typeof deps.toggleGuide === 'function') deps.toggleGuide();
-    });
   }
   if (captures) {
     captures.applyHotkey(globalShortcut);
@@ -3311,7 +3317,7 @@ module.exports = {
       allyFocusWins.add(w);
       w.on('minimize', () => allyCtx({ onDesktop: true }, 'área de trabalho do Windows'));
       w.on('restore', () => allyCtx({ onDesktop: false }, 'Orbitals de volta'));
-      w.on('focus', () => allyCtx({ onDesktop: false }, 'Orbitals em foco'));
+      w.on('focus', () => { allyCtx({ onDesktop: false }, 'Orbitals em foco'); healAllyKeys('Orbitals em foco'); });
     }
     return startupFocus ? startupFocus.onWindowShown(w) : false;
   },
@@ -3329,6 +3335,7 @@ module.exports = {
   onLibraryBuilt,
   guideAchievements: g => (achievements ? achievements.guideList(g) : null),
   onGameStart,
+  onGuideClosed: () => { if (ally) ally.guideClosed(); },
   onGameTrack,
   onGamePid,
   onGamePlaying,

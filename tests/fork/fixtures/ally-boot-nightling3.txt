@@ -1,0 +1,25 @@
+[2026-12-23T02:14:39.956Z] Starting Orbitals Game 1.39.0-nightling.2
+[2026-12-23T02:14:43.621Z] [fork:ally] controle encontrado: ROG Ally X 1B4C
+[2026-12-23T02:14:43.621Z] [fork:ally] modo controle aplicado (ao ligar) em 2555 ms
+[2026-12-23T02:14:44.650Z] [console-boot] store app delayed 30 s after boot: Armoury Crate
+[2026-12-23T02:14:44.725Z] [console-boot] started custom gaming app: Lossless Scaling
+[2026-12-23T02:14:44.781Z] [console-boot] store app delayed 30 s after boot: Command Center
+[2026-12-23T02:15:15.618Z] [console-boot] store app process appeared after 1 s: Armoury Crate
+[2026-12-23T02:15:15.760Z] [console-boot] store app process appeared after 1 s: Command Center
+[2026-12-23T02:15:38.217Z] Starting Orbitals Game 1.39.0-nightling.3
+[2026-12-23T02:15:39.487Z] [console-boot] volume keeper started
+[2026-12-23T02:15:41.024Z] [fork:ally] controle encontrado: ROG Ally X 1B4C
+[2026-12-23T02:15:41.024Z] [fork:ally] modo controle aplicado (ao ligar) em 2478 ms
+[2026-12-23T02:15:42.157Z] [console-boot] store app delayed 30 s after boot: Armoury Crate
+[2026-12-23T02:15:42.158Z] [console-boot] custom startup app already running, skipped: Lossless Scaling
+[2026-12-23T02:15:42.219Z] [console-boot] store app delayed 30 s after boot: Command Center
+[2026-12-23T02:16:13.415Z] [console-boot] store app process appeared after 1 s: Armoury Crate
+[2026-12-23T02:16:13.504Z] [console-boot] store app process appeared after 1 s: Command Center
+[2026-12-23T02:16:41.033Z] [console-boot] Explorer desktop shell started on demand.
+[2026-12-23T02:16:41.183Z] [console-boot] Restored deferred user startup apps: 4
+[2026-12-23T02:16:42.017Z] [console-boot] store app activation returned: Armoury Crate PID 17280
+[2026-12-23T02:16:42.491Z] [console-boot] store app activation failed: Command Center | ERR 0x80040905 O texto associado a este c�digo de erro n�o foi localizado. | code=0 | explorer=yes
+[2026-12-23T02:16:44.089Z] [console-boot] store app window visible after 31 s: Armoury Crate
+[2026-12-23T02:16:54.897Z] [console-boot] store app window visible after 43 s, left in background: Command Center
+[2026-12-23T02:17:50.514Z] Starting Orbitals Game 1.39.0-nightling.3
+[2026-12-23T02:17:50.530Z] Already running, focusing the open window

@@ -14,6 +14,7 @@ Leia este arquivo **antes de qualquer mudança**. Ele vale para qualquer assiste
 | Quando | Skill |
 |---|---|
 | Qualquer mudança | `.claude/skills/fork-conventions/SKILL.md` |
+| **ROG Ally: M1, M2, volume, modo dos analógicos, atalho do Guia, boot console, abrir e fechar o Guia, ou gerar qualquer versão** | **`.claude/skills/ally-botoes/SKILL.md` (área mais sensível do app)** |
 | Código no main process, disco, IPC, varreduras, listas grandes | `.claude/skills/electron-performance/SKILL.md` |
 | Handler IPC, caminhos vindos da tela, `shell.*`, CSP, rede | `.claude/skills/ipc-security/SKILL.md` |
 | Mover, excluir, restaurar, sobrescrever arquivos do usuário | `.claude/skills/safe-file-operations/SKILL.md` |
@@ -79,6 +80,19 @@ antes do conserto.
 Depois de terminar uma mudança, rode (ou siga manualmente o checklist de):
 - `.claude/agents/fork-code-reviewer.md` — qualidade, performance, convenções do fork.
 - `.claude/agents/fork-security-reviewer.md` — IPC, caminhos, CSP, operações destrutivas.
+
+## ⚠️ ZONA SENSÍVEL: botões do ROG Ally
+Pedido do dono em 22/12/2026, depois de várias versões seguidas em que o M1 e o M2 pararam, todas com os testes verdes.
+**M1, M2, volume e a troca de modo pelo Guia funcionam em toda versão, desde o boot console, sem o Armoury Crate.**
+Versão com um deles mudo é versão quebrada.
+- **Arquivos:** `main/fork/ally-guide.js`, `ally-controller.js`, `system-guide.js`, `console-boot.js`, `main/homemenu.js`, o
+  `startup()` do `main/fork/index.js`, `guide-button-modal.js` e a parte "ally" do `renderer/home.js`. Mexeu em um, mesmo
+  por outro motivo: leia a skill `ally-botoes` antes e rode `node scripts/portao-ally.mjs` depois.
+- **Teste com a configuração real do dono** (`Ctrl+Shift+G`), nunca só com a ideal. Conserto que depende de a pessoa ir
+  numa tela e escolher uma opção não é conserto.
+- **Nenhum teste daqui é apagado, pulado ou afrouxado** sem o dono pedir. O portão barra a versão.
+- **Só o dedo prova o botão.** Sem apertar M1 e M2 no Ally, no boot console, o relatório diz "falta apertar no Ally" e não
+  "consertado", e o changelog não promete que "não para mais".
 
 ## Regras que nunca podem ser quebradas
 1. **Nada de I/O síncrono** (`readFileSync`, `readdirSync`, `statSync`, `copyFileSync`, `execSync`,

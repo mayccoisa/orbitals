@@ -20,12 +20,27 @@
     return p;
   }
 
-  function registrar(global, src, { metodos = [], semCarga = [], sincronos = {}, deps = [] } = {}) {
+  // o estilo vem antes da tela aparecer; se falhar, a tela abre assim mesmo
+  function carregarCss(href) {
+    if (carregando.has(href)) return carregando.get(href);
+    const p = new Promise(ok => {
+      const l = document.createElement('link');
+      l.rel = 'stylesheet';
+      l.href = href;
+      l.onload = ok;
+      l.onerror = () => { carregando.delete(href); console.warn('[fork:modulos-sob-demanda] ' + href + ' não carregou'); ok(); };
+      document.head.appendChild(l);
+    });
+    carregando.set(href, p);
+    return p;
+  }
+
+  function registrar(global, src, { metodos = [], semCarga = [], sincronos = {}, deps = [], css = [] } = {}) {
     const real = () => (root[global] && !root[global].__esboco ? root[global] : null);
     const garantir = () => {
       const m = real();
       if (m) return Promise.resolve(m);
-      return Promise.all([...deps, src].map(carregarScript)).then(() => {
+      return Promise.all([...css.map(carregarCss), ...[...deps, src].map(carregarScript)]).then(() => {
         const mod = real();
         if (!mod) throw new Error(src + ' carregou sem definir ' + global);
         return mod;
@@ -75,6 +90,7 @@
     sincronos: { consumePass: () => false }
   });
   registrar('FORK_ACTIVITY', 'fork/activity/dashboard.js', {
+    css: ['fork/activity/activity.css'],
     metodos: ['open', 'renderInto'],
     semCarga: ['close'],
     sincronos: {

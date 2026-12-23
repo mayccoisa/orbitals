@@ -495,7 +495,8 @@ test('real process lifecycle: Steam/Local watched game starts, pauses via gameDi
     const closed = launcher.closeRunning(1500);
     assert.equal(closed, true);
 
-    await Promise.race([exitPromise, new Promise(r => setTimeout(r, 6000))]);
+    // medido em 22/12/2026 com o PC a 64%: de 4,9 a 8,5 s, porque o fechamento abre o PowerShell mais de uma vez; 6 s barrava sem defeito
+    await Promise.race([exitPromise, new Promise(r => setTimeout(r, 20000))]);
     assert.ok(exitedInfo && exitedInfo.watched, 'onExit fired cleanly when watched Steam game closed');
     assert.equal(launcher.isRunning(), false, 'launcher state cleared after exit');
   } finally {

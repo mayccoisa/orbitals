@@ -34,13 +34,32 @@ test('latestSave pega o backup mais recente do jogo ou null', () => {
   assert.equal(home.latestSave(null, 'a'), null);
 });
 
-test('H11: com a chave, o Perfil sai do ciclo LB/RB e LB/RB troca as abas dentro dele', () => {
-  assert.match(SHELL, /homeFoco\(\) \? STOPS\.filter\(s => s !== 'profile'\)/);
-  assert.match(SHELL, /\(act === 'lb' \|\| act === 'rb'\) && homeFoco\(\) && section === 'profile'/);
+test('H11: o Perfil sai do ciclo LB/RB e LB/RB troca as abas dentro dele', () => {
+  assert.match(SHELL, /LB_STOPS = STOPS\.filter\(s => s !== 'profile'\)/);
+  assert.match(SHELL, /\(act === 'lb' \|\| act === 'rb'\) && section === 'profile'/);
+});
+
+test('o Início antigo saiu: nenhuma tela lê mais a chave ui.homeFoco (dono, 22/12/2026)', () => {
+  const dir = path.join(__dirname, '..', '..', 'renderer', 'fork');
+  const bad = [];
+  const walk = d => fs.readdirSync(d, { withFileTypes: true }).forEach(e => e.isDirectory() ? walk(path.join(d, e.name))
+    : /\.(js|css)$/.test(e.name) && /homeFoco|fkc-bar-left|\.fkc-hf[ .]|fkh-hf|Início novo \(beta\)/.test(fs.readFileSync(path.join(d, e.name), 'utf8')) && bad.push(e.name));
+  walk(dir);
+  assert.deepEqual(bad, []);
+});
+
+test('toda aba do Console é marcada como aba, e a seta não para nela (dono, 22/12/2026)', () => {
+  const dir = path.join(__dirname, '..', '..', 'renderer', 'fork');
+  const ler = f => fs.readFileSync(path.join(dir, f), 'utf8');
+  const abas = [['theme/console.js', 'data-sec="${s.id}"'], ['theme/console.js', 'data-tab="${pt.id}"'], ['theme/console-library.js', 'data-ltab="${tb.id}"'],
+    ['theme/console-news.js', 'data-ntab="${f.id}"'], ['theme/console-store.js', 'data-stab="${tb.id}"'], ['theme/console-notifications.js', 'data-cfilter="${fl.id}"']];
+  for (const [f, aba] of abas) assert.ok(ler(f).includes(aba + ' data-fx data-fx-tab '), `${f}: ${aba} sem data-fx-tab`);
+  assert.match(ler('music/music-ui.js'), /data-fx data-fx-tab data-fx-group/);
+  assert.match(ler('theme/focus-engine.js'), /hasAttribute\('data-fx-tab'\)\) continue/);
 });
 
 test('H12: o header não desenha glifo de botão', () => {
-  const bar = SHELL.slice(SHELL.indexOf('function barHtmlFoco'), SHELL.indexOf('function tick'));
+  const bar = SHELL.slice(SHELL.indexOf('function barHtml()'), SHELL.indexOf('function tick'));
   assert.doesNotMatch(bar, /glyph\(/);
   const tabs = SHELL.slice(SHELL.indexOf('function tabsHtml'), SHELL.indexOf('function barHtml()'));
   assert.doesNotMatch(tabs, /glyph\(/);

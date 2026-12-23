@@ -40,7 +40,6 @@
 /* a Biblioteca hospedada traz o próprio rodapé de teclas (LB/RB "Trocar módulo"): no Console vale só o rodapé da casca */
 .fkc-host .fk-hints { display: none; }
 .fkc-bar { display: flex; align-items: center; justify-content: space-between; gap: calc(32 * var(--fkc-u)); padding: calc(36 * var(--fkc-u)) var(--fkc-gutter) calc(20 * var(--fkc-u)); }
-.fkc-bar-left { display: flex; align-items: center; min-width: 0; }
 .fkc-secs, .fkc-tools, .fkc-tabs { display: flex; align-items: center; gap: calc(12 * var(--fkc-u)); }
 .fkc-tools { gap: calc(20 * var(--fkc-u)); flex: none; }
 .fkc-secs[hidden], .fkc-tabs[hidden] { display: none; }
@@ -189,7 +188,7 @@
    here fell into the page flow (Captures viewer under the top bar, cut at the bottom, 28/11/2026). */
 .fkc > :not(.fkc-bar):not(.fkc-backdrop):not(.fkc-notif-layer):not(.fkf-layer):not(.fkc-search-layer):not(.fkcol-layer):not(.fkc-session-layer):not(.fks-layer):not(.fkc-foot):not(.fkg):not(.fkcap-lb-layer):not(.fkcap-cfg-layer):not(.fkcap-toast):not(.fkmc-modal-layer):not(.fkmc-toast):not(.fka-detail-layer) { position: relative; z-index: 1; }
 .fkc-backdrop { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
-.fkh-bg-layer { position: absolute; inset: 0; background: center / cover no-repeat; opacity: 0; transition-property: opacity; transition-duration: 420ms; transition-timing-function: ease-out; }
+.fkh-bg-layer { position: absolute; inset: 0; opacity: 0; transition-property: opacity; transition-duration: 420ms; transition-timing-function: ease-out; }
 .fkh-bg-layer.on { opacity: 1; }
 .fkc-backdrop.fkh-bg-instant .fkh-bg-layer { transition: none; }
 /* escurecimento para leitura: mais forte embaixo e à esquerda, onde fica o texto */
@@ -767,15 +766,15 @@ body.perf-low .fkc-session-dialog, body.perf-handheld .fkc-session-dialog, body.
 .fkg-tab-summary.fkg-tab-none { display: inline-flex; opacity: 0.7; }
 .fkg-tab-summary.fkg-tab-none .fkc-inline-ico { width: 1.05em; height: 1.05em; }
 
-/* [FORK] HOME-FOCO-NO-JOGO H5 (docs/HOME-FOCO-NO-JOGO-PLAN.md): só com ui.homeFoco ligada (.fkc-hf).
+/* [FORK] HOME-FOCO-NO-JOGO H5 (docs/HOME-FOCO-NO-JOGO-PLAN.md).
    Perfil na esquerda, seções no centro, ferramentas na direita. Sem glifo de botão no header. Seção atual: fundo claro e texto escuro. */
-.fkc-hf .fkc-bar { display: grid; grid-template-columns: 1fr auto 1fr; }
+.fkc .fkc-bar { display: grid; grid-template-columns: 1fr auto 1fr; }
 .fkc-hf-left { display: flex; align-items: center; gap: 0.6em; justify-self: start; min-width: 0; }
 .fkc-hf-mid { display: flex; align-items: center; gap: 0.6em; justify-self: center; }
-.fkc-hf .fkc-tools { justify-self: end; }
-.fkc-hf .fkc-secs { background: rgba(243, 239, 232, 0.06); border-radius: 999px; padding: 0.3em; gap: 0.2em; }
-.fkc-hf .fkc-sec.sel { background: var(--fkc-ink); color: var(--fkc-bg); box-shadow: none; }
-.fkc-hf .fkc-avatar.sel { box-shadow: inset 0 0 0 2px var(--fkc-ink); }
+.fkc .fkc-tools { justify-self: end; }
+.fkc .fkc-secs { background: rgba(243, 239, 232, 0.06); border-radius: 999px; padding: 0.3em; gap: 0.2em; }
+.fkc .fkc-sec.sel { background: var(--fkc-ink); color: var(--fkc-bg); box-shadow: none; }
+.fkc .fkc-avatar.sel { box-shadow: inset 0 0 0 2px var(--fkc-ink); }
 /* Foco em pílulas da barra superior: anel concêntrico fino por box-shadow para manter o contorno 100% arredondado */
 .fkc .fkc-sec,
 .fkc .fkc-bar .fkc-tab,
@@ -795,10 +794,10 @@ body.perf-low .fkc-session-dialog, body.perf-handheld .fkc-session-dialog, body.
   box-shadow: 0 0 0 2px rgba(14, 16, 22, 0.8), 0 0 0 3.5px rgba(255, 255, 255, 0.9);
 }
 
-/* [FORK] HOME-FOCO-NO-JOGO H7 e H8: destaque do jogo em foco no Início (só com ui.homeFoco).
+/* [FORK] HOME-FOCO-NO-JOGO H7 e H8: destaque do jogo em foco no Início.
    A primeira dobra é o destaque e a fileira; os trilhos ficam abaixo. Sem botões e sem glifos no destaque (H12).
    Estado por fundo e cor de texto; nada de barra colorida nem sombra colorida. */
-.fkh-hf .fkh-top { min-height: calc(100% + 16 * var(--fkc-u)); box-sizing: border-box; justify-content: flex-end; padding-bottom: calc(36 * var(--fkc-u)); } /* H8: só o título de Notícias espia acima do rodapé */
+.fkh-scroll .fkh-top { min-height: calc(100% + 16 * var(--fkc-u)); box-sizing: border-box; justify-content: flex-end; padding-bottom: calc(36 * var(--fkc-u)); } /* H8: só o título de Notícias espia acima do rodapé */
 .fkh-hero { padding: 0 var(--fkc-gutter); max-width: 66%; display: flex; flex-direction: column; gap: calc(14 * var(--fkc-u));
   margin-bottom: calc(22 * var(--fkc-u));
   font-family: 'Mona Sans', var(--fkc-font); font-feature-settings: 'tnum' 1; } /* dono, 14/12: a fonte do app no destaque */
@@ -819,6 +818,6 @@ body.perf-low .fkc-session-dialog, body.perf-handheld .fkc-session-dialog, body.
 .fkh-hs-v { font-size: clamp(16px, calc(var(--fkc-h3) * 0.82), 20px); font-weight: 500; font-stretch: 100%; letter-spacing: -0.005em; color: var(--fkc-ink); font-variant-numeric: tabular-nums; }
 .fkh-hs-ach { display: inline-flex; align-items: center; gap: 0.35em; }
 .fkh-hs-ach svg { width: 0.92em; height: 0.92em; opacity: 0.85; flex: none; }
-.fkh-hf .fkh-rail-title { font-size: var(--fkc-label); font-weight: 500; color: rgba(243, 239, 232, 0.74); margin-bottom: calc(10 * var(--fkc-u)); }
+.fkh-scroll .fkh-rail-title { font-size: var(--fkc-label); font-weight: 500; color: rgba(243, 239, 232, 0.74); margin-bottom: calc(10 * var(--fkc-u)); }
 body.perf-low .fkh-hero > *, body.reduce-motion .fkh-hero > * { animation: none; }
 @media (prefers-reduced-motion: reduce) { .fkh-hero > * { animation: none; } }

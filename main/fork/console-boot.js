@@ -346,6 +346,12 @@ internal static class MeuHubShellHost {
   private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
 
   [DllImport("user32.dll")]
+  private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+
+  [DllImport("user32.dll")]
+  private static extern UIntPtr SetTimer(IntPtr hWnd, UIntPtr id, uint ms, IntPtr fn);
+
+  [DllImport("user32.dll")]
   private static extern int GetMessage(out MSG msg, IntPtr hWnd, uint min, uint max);
 
   [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
@@ -415,15 +421,52 @@ internal static class MeuHubShellHost {
     }
   }
 
-  private static void VolumeKeysLoop() {
+  private const uint WM_TIMER = 0x0113;
+  private static bool volUp, volDown, volMute;
+  private static Func<bool> explorerUp = IsExplorerShellRunning; // the test swaps it
+
+  // A key another program holds is asked for again at every tick, so a busy sign-in never loses the volume for good.
+  private static void SyncVolumeKeys(bool want) {
+    if (want) {
+      volUp = volUp || RegisterHotKey(IntPtr.Zero, VK_VOLUME_UP, 0, VK_VOLUME_UP);
+      volDown = volDown || RegisterHotKey(IntPtr.Zero, VK_VOLUME_DOWN, 0, VK_VOLUME_DOWN);
+      volMute = volMute || RegisterHotKey(IntPtr.Zero, VK_VOLUME_MUTE, MOD_NOREPEAT, VK_VOLUME_MUTE);
+      return;
+    }
+    if (volUp) UnregisterHotKey(IntPtr.Zero, VK_VOLUME_UP);
+    if (volDown) UnregisterHotKey(IntPtr.Zero, VK_VOLUME_DOWN);
+    if (volMute) UnregisterHotKey(IntPtr.Zero, VK_VOLUME_MUTE);
+    volUp = volDown = volMute = false;
+  }
+
+  private static string VolumeState() { return "up=" + volUp + " down=" + volDown + " mute=" + volMute; }
+
+  // --volume-keys <pid>: started by the running Orbitals, so a version just installed has the volume keys at once even if
+  // the guardian from sign-in is an older one, or is gone. Leaves the keys to Explorer while it's up; ends with Orbitals.
+  private static void KeepVolumeKeys(int pid) {
+    Process owner;
+    try { owner = Process.GetProcessById(pid); } catch { return; }
+    VolumeKeysLoop(delegate() { return !owner.HasExited; }, delegate() { return !explorerUp(); });
+  }
+
+  private static void VolumeKeysLoop() { VolumeKeysLoop(delegate() { return true; }, delegate() { return true; }); }
+
+  private static void VolumeKeysLoop(Func<bool> alive, Func<bool> want) {
     try {
-      bool up = RegisterHotKey(IntPtr.Zero, VK_VOLUME_UP, 0, VK_VOLUME_UP);
-      bool down = RegisterHotKey(IntPtr.Zero, VK_VOLUME_DOWN, 0, VK_VOLUME_DOWN);
-      bool mute = RegisterHotKey(IntPtr.Zero, VK_VOLUME_MUTE, MOD_NOREPEAT, VK_VOLUME_MUTE);
-      Log("volume keys without Explorer: up=" + up + " down=" + down + " mute=" + mute);
+      SyncVolumeKeys(want());
+      string state = VolumeState();
+      Log("volume keys without Explorer: " + state);
+      SetTimer(IntPtr.Zero, UIntPtr.Zero, 2000, IntPtr.Zero);
       MSG m;
       bool first = true;
       while (GetMessage(out m, IntPtr.Zero, 0, 0) > 0) {
+        if (m.message == WM_TIMER) {
+          if (!alive()) return;
+          SyncVolumeKeys(want());
+          string s = VolumeState();
+          if (s != state) { state = s; Log("volume keys now: " + state); }
+          continue;
+        }
         if (m.message != WM_HOTKEY) continue;
         if (first) { first = false; Log("first volume key received"); }
         onVolumeKey(m.wParam.ToInt32());
@@ -519,6 +562,13 @@ internal static class MeuHubShellHost {
       if (IsFreshFlag(pendingFlag, 120)) return 0;
       if (!IsShuttingDown() && !IsExplorerShellRunning()) Log("safety net: Orbitals closed without the desktop, going to Windows: Explorer");
       EnsureExplorer();
+      return 0;
+    }
+
+    if (cmd == "--volume-keys") {
+      int owner = 0;
+      if (args.Length > 1) int.TryParse(args[1], out owner);
+      if (owner > 0) KeepVolumeKeys(owner);
       return 0;
     }
 
@@ -909,7 +959,8 @@ function createConsoleBootManager(options = {}) {
     getRepackConfig = () => null,
     onStateChanged = () => {},
     onStoreAppSettled = () => {},
-  log = () => {}
+    onStoreAppStep = () => {}, // o Armoury Crate subiu ou caiu: o M1/M2 do Ally vai de novo ao controle
+    log = () => {}
   } = options;
 
   const cfgPath = path.join(dataDir, 'console-boot.json');
@@ -936,6 +987,23 @@ function createConsoleBootManager(options = {}) {
       });
     });
   });
+  // Volume sem o Explorer: a versão que está aberta liga o próprio vigia, em vez de depender do guardião do login, que
+  // depois de uma atualização ainda é o da versão antiga. Se o vigia cair, sobe de novo.
+  const keeperTimer = options.keeperTimer || ((fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; });
+  let keeperFails = 0;
+  async function startVolumeKeeper() {
+    const again = () => keeperTimer(() => startVolumeKeeper().catch(e => logc('volume keeper failed:', e.message)), Math.min(60000, 5000 * 2 ** keeperFails++));
+    const exe = await ensureShellHostReady();
+    // um guardião antigo não conhece --volume-keys e abriria outro Orbitals: só o desta versão serve
+    if (!exe || !shellHostIsCurrent(shellHostPaths(binDir))) { logc('volume keeper waiting for the new guardian'); again(); return; }
+    const c = spawnFn(exe, ['--volume-keys', String(process.pid)], { stdio: 'ignore', windowsHide: true });
+    let over = false;
+    const end = why => { if (over) return; over = true; logc('volume keeper ended:', why); again(); };
+    c.on('error', e => end(e.message));
+    c.on('exit', code => end(`code ${code}`));
+    c.unref();
+    logc('volume keeper started');
+  }
   let shellHostEnsureFlight = null;
   async function ensureShellHostReady() {
     if (platform !== 'win32') return '';
@@ -1476,6 +1544,7 @@ function createConsoleBootManager(options = {}) {
         if (!procSeen && await procRunning()) {
           procSeen = true;
           logc(`store app process appeared after ${Math.round((now() - tA) / 1000)} s:`, item.name);
+          onStoreAppStep();
         }
         if (outcome && outcome.err && STORE_HANG_CODES.test(outcome.err)) { hungErr = outcome.err; break; }
         if (now() - tA >= waitMs) break;
@@ -1483,6 +1552,7 @@ function createConsoleBootManager(options = {}) {
       }
 
       lastProc = await procRunning();
+      onStoreAppStep();
       let died = false;
       if (lastProc) {
         // (Ally, 21/12/2026) sem Explorer o Windows encerra o app logo depois de ele subir: só conta quem continua de pé
@@ -1909,6 +1979,10 @@ function createConsoleBootManager(options = {}) {
   async function startup() {
     loadConfig();
     const bootedInShell = Array.isArray(argv) && argv.includes('--console-shell-boot');
+    if (platform === 'win32') {
+      (async () => { if (bootedInShell || !(await isExplorerShellRunning())) await startVolumeKeeper(); })()
+        .catch(e => logc('volume keeper failed:', e.message));
+    }
     // [perf] once the registry has answered (off the main process), not before the window
     syncShellStateFromRegistry().then(() => {
       if (!(cfg.shellBootEnabled && platform === 'win32')) return;
@@ -1919,8 +1993,9 @@ function createConsoleBootManager(options = {}) {
       } catch (e) {
         logc('shell host refresh skipped:', e.message);
       }
-      // A guardian compiled by an older Orbitals is rebuilt off the main process (it takes effect at the next sign-in)
-      compilerAsync().catch(e => logc('shell host rebuild skipped:', e.message));
+      // A guardian compiled by an older Orbitals is rebuilt off the main process (it takes effect at the next sign-in).
+      // Through the shared flight: two builds at once would write the same .new.exe and could leave no guardian at all
+      ensureShellHostReady().catch(e => logc('shell host rebuild skipped:', e.message));
     });
     // Defer background service checks & custom gaming startup apps slightly so they never block first paint
     // [FORK] 14/12/2026: os apps de inicialização (Armoury Crate, Lossless Scaling…) são do boot console. Aberto pela

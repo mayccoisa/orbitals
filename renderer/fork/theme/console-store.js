@@ -193,7 +193,7 @@
     const gridList = split.grid;
     const steamLogo = platLogoOf('steam');
 
-    const tabsHtml = TABS.map(tb => `<button type="button" class="fkl-tab${st.tab === tb.id ? ' sel' : ''}" data-stab="${tb.id}" data-fx data-fx-group="store-tabs" data-fx-id="stab-${tb.id}" data-fx-hints="ok:${t('Abrir aba')};ltrt:${t('Trocar aba')}">${ico(tb.icon)}<span>${esc(tb.label)}</span>${counts[tb.id] ? `<span class="fkl-tab-count">${counts[tb.id]}</span>` : ''}</button>`).join('');
+    const tabsHtml = TABS.map(tb => `<button type="button" class="fkl-tab${st.tab === tb.id ? ' sel' : ''}" data-stab="${tb.id}" data-fx data-fx-tab data-fx-group="store-tabs" data-fx-id="stab-${tb.id}" data-fx-hints="ok:${t('Abrir aba')};ltrt:${t('Trocar aba')}">${ico(tb.icon)}<span>${esc(tb.label)}</span>${counts[tb.id] ? `<span class="fkl-tab-count">${counts[tb.id]}</span>` : ''}</button>`).join('');
 
     const actionsHtml = `<div class="fks-actions">
       <button type="button" class="fks-tool-btn${st.query ? ' is-active' : ''}" data-sact="filter" data-fx data-fx-group="store-tabs" data-fx-id="s-filter" data-fx-hints="ok:${t('Filtrar jogos')};ltrt:${t('Trocar aba')}">${ico('search') || ''}<span>${st.query ? t('Filtro: {q}', { q: esc(st.query) }) : t('Filtrar')}</span></button>
@@ -214,13 +214,13 @@
         bodyHtml = `<div class="fks-empty"><h2>${t('Carregando ofertas da Steam')}</h2><p>${t('Buscando preços em R$, promoções e lançamentos…')}</p></div>`;
       } else if (st.tab === 'wishlist' && !d.steamId) {
         const acts = `<div class="fks-empty-actions">
-            <button type="button" class="fkc-btn fks-btn-primary" data-sact="autodetect" data-fx data-fx-group="content" data-fx-id="s-empty-detect" data-fx-default data-fx-hints="ok:${t('Detectar Steam')};back:${t('Barra')}">${t('Detectar deste PC')}</button>
-            <button type="button" class="fkc-btn" data-sact="steamid" data-fx data-fx-group="content" data-fx-id="s-empty-link" data-fx-hints="ok:${t('Digitar SteamID')};back:${t('Barra')}">${t('Digitar SteamID64')}</button>
+            <button type="button" class="fkc-btn fks-btn-primary" data-sact="autodetect" data-fx data-fx-group="content" data-fx-id="s-empty-detect" data-fx-default data-fx-hints="ok:${t('Detectar Steam')};back:${t('Início')}">${t('Detectar deste PC')}</button>
+            <button type="button" class="fkc-btn" data-sact="steamid" data-fx data-fx-group="content" data-fx-id="s-empty-link" data-fx-hints="ok:${t('Digitar SteamID')};back:${t('Início')}">${t('Digitar SteamID64')}</button>
           </div>`;
         bodyHtml = emptyUi({ icon: 'heart', title: t('Conecte sua conta Steam para ver sua Lista de desejos'), text: t('Você pode detectar automaticamente a conta conectada neste PC ou digitar seu SteamID64 pelo controle.'), action: acts },
           `<div class="fks-empty"><h2>${t('Conecte sua conta Steam para ver sua Lista de desejos')}</h2>${acts}</div>`);
       } else {
-        const act = st.query ? `<button type="button" class="fkc-btn fks-btn-primary" data-sact="clearfilter" data-fx data-fx-group="content" data-fx-id="s-empty-clear" data-fx-default data-fx-hints="ok:${t('Limpar filtro')};back:${t('Barra')}">${t('Limpar filtro')}</button>` : `<button type="button" class="fkc-btn fks-btn-primary" data-sact="refresh" data-fx data-fx-group="content" data-fx-id="s-empty-ref" data-fx-default data-fx-hints="ok:${t('Atualizar')};back:${t('Barra')}">${t('Atualizar ofertas')}</button>`;
+        const act = st.query ? `<button type="button" class="fkc-btn fks-btn-primary" data-sact="clearfilter" data-fx data-fx-group="content" data-fx-id="s-empty-clear" data-fx-default data-fx-hints="ok:${t('Limpar filtro')};back:${t('Início')}">${t('Limpar filtro')}</button>` : `<button type="button" class="fkc-btn fks-btn-primary" data-sact="refresh" data-fx data-fx-group="content" data-fx-id="s-empty-ref" data-fx-default data-fx-hints="ok:${t('Atualizar')};back:${t('Início')}">${t('Atualizar ofertas')}</button>`;
         bodyHtml = emptyUi({ icon: 'store', title: t('Nenhum jogo encontrado nesta aba'), text: st.query ? t('Nenhum título corresponde ao filtro "{q}".', { q: st.query }) : t('Tente atualizar as ofertas ou conferir outra aba da Loja.'), action: act },
           `<div class="fks-empty"><h2>${t('Nenhum jogo encontrado nesta aba')}</h2>${act}</div>`);
       }
@@ -228,7 +228,7 @@
       const featHtml = topDeals.length ? `<div class="fks-featured-row" role="list" aria-label="${t('Promoções principais')}">${topDeals.map((it, idx) => {
         const owned = !!matchLibraryByApp(it, st.libIdx);
         const featImg = safeImg(it.image);
-        return `<button type="button" class="fks-feat-card" data-sidx="${idx}" data-fx data-fx-group="content" data-fx-id="sfeat-${it.appid}"${idx === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:${t('Ver oferta')};x:${t('Ordenar')};ltrt:${t('Aba')};back:${t('Barra')}">
+        return `<button type="button" class="fks-feat-card" data-sidx="${idx}" data-fx data-fx-group="content" data-fx-id="sfeat-${it.appid}"${idx === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:${t('Ver oferta')};x:${t('Ordenar')};ltrt:${t('Aba')};back:${t('Início')}">
           <span class="fks-feat-media">
             ${featImg ? `<img src="${esc(featImg)}" alt="${esc(it.name)}" loading="eager" onerror="this.remove()">` : ico('store')}
             <span class="fks-feat-pills">
@@ -256,7 +256,7 @@
         const badges = [];
         if (it.inWishlist) badges.push(`<span class="fks-badge-dark">${ico('heart')}${t('Na lista')}</span>`);
         if (owned) badges.push(`<span class="fks-badge-dark">${ico('library')}${t('Na biblioteca')}</span>`);
-        return `<button type="button" class="fks-card" data-sidx="${idx}" data-fx data-fx-group="content" data-fx-id="sitem-${it.appid}"${!topDeals.length && idx === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:${t('Ver oferta')};x:${t('Ordenar')};ltrt:${t('Aba')};back:${t('Barra')}">
+        return `<button type="button" class="fks-card" data-sidx="${idx}" data-fx data-fx-group="content" data-fx-id="sitem-${it.appid}"${!topDeals.length && idx === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:${t('Ver oferta')};x:${t('Ordenar')};ltrt:${t('Aba')};back:${t('Início')}">
           <span class="fks-thumb">
             ${imgUrl ? `<img src="${esc(imgUrl)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ico('store')}
             ${badges.length ? `<span class="fks-thumb-badges">${badges.join('')}</span>` : ''}

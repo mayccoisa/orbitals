@@ -16,6 +16,8 @@ Leia `docs/NIGHTLING.md` (referência) e `docs/NIGHTLING-PLAN.md` (decisões). R
 2. `node scripts/fork-release.js nightling --dry-run` e confira versão e tag.
 3. Regressão Playwright padrão em Sonnet (`node scripts/regressao/rodar.mjs`, ler só o resumo).
 4. Com aval do dono: `node scripts/fork-release.js nightling` (portão rápido, commit, tag, push só de `nightling` e da tag, release `--prerelease`).
+   O `portao-ally` roda junto e barra a versão; se reprovar, leia `ally-botoes`, nunca afrouxe o teste.
+   Depois de instalada no Ally: a "Conferência no Ally" da skill `ally-botoes`. Até lá, diga ao dono que falta apertar M1 e M2.
 5. Site (`latest-nightling.json`): só com aval, pelo `npm run deploy:site` do repositório `orbitals-hub`.
 
 ## Nunca

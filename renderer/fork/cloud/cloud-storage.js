@@ -40,7 +40,7 @@
     }
     return map;
   }
-  const fx = (id, label) => ` data-fx data-fx-group="content" data-fx-id="cst-${esc(id)}" data-fx-hints="ok:${esc(label)};back:${esc(t('Barra'))}"`;
+  const fx = (id, label) => ` data-fx data-fx-group="content" data-fx-id="cst-${esc(id)}" data-fx-hints="ok:${esc(label)};back:${esc(t('Início'))}"`;
 
   function rowHtml(item, i) {
     const saves = st.view === 'saves';

@@ -21,9 +21,43 @@ public static class VolumeKeysProbe {
   static bool Free(uint vk) { bool ok = RegisterHotKey(IntPtr.Zero, 0x77, 0, vk); if (ok) UnregisterHotKey(IntPtr.Zero, 0x77); return ok; }
   static void Down(byte vk) { keybd_event(vk, 0, 1, UIntPtr.Zero); Thread.Sleep(40); }
   static void Up(byte vk) { keybd_event(vk, 0, 3, UIntPtr.Zero); Thread.Sleep(40); }
+  static bool explorer = false;
+  // The keeper Orbitals starts itself (--volume-keys): keys held by someone else, Explorer coming up and leaving
+  static int Keeper(Type host, BindingFlags f, string log) {
+    if (!Free(0xAF) || !Free(0xAE) || !Free(0xAD)) { Console.WriteLine("busy"); return 3; }
+    host.GetField("logPath", f).SetValue(null, log);
+    List<string> got = new List<string>();
+    Action<int> record = delegate(int vk) { lock (got) got.Add(vk.ToString("X2")); };
+    host.GetField("onVolumeKey", f).SetValue(null, record);
+    Func<bool> up = delegate() { return explorer; };
+    host.GetField("explorerUp", f).SetValue(null, up);
+    RegisterHotKey(IntPtr.Zero, 0x78, 0, 0xAF); // another program holds volume up
+    Thread t = new Thread(delegate() { host.GetMethod("KeepVolumeKeys", f).Invoke(null, new object[] { System.Diagnostics.Process.GetCurrentProcess().Id }); });
+    t.IsBackground = true; t.SetApartmentState(ApartmentState.STA); t.Start();
+    Phase("preso", got, 1500);
+    UnregisterHotKey(IntPtr.Zero, 0x78);
+    Phase("solto", got, 4500);
+    explorer = true; Thread.Sleep(4500);
+    // with Explorer up the keys must be free again; pressing them here would change the real volume
+    Console.WriteLine("explorer " + (Free(0xAF) && Free(0xAE) && Free(0xAD) ? "" : "held"));
+    explorer = false;
+    Phase("semExplorer", got, 4500);
+    return 0;
+  }
+  static void Phase(string name, List<string> got, int wait) {
+    Thread.Sleep(wait);
+    lock (got) got.Clear();
+    if (Free(0xAF)) { Console.WriteLine(name + " free"); return; } // nobody holds it: do not touch the real volume
+    Down(0xAF); Up(0xAF); Thread.Sleep(200);
+    lock (got) Console.WriteLine(name + " " + string.Join(",", got.ToArray()));
+  }
   public static int Main(string[] args) {
     BindingFlags f = BindingFlags.NonPublic | BindingFlags.Static;
     Type host = Assembly.GetExecutingAssembly().GetType("MeuHubShellHost");
+    // one probe at a time: two test files pressing the same real keys would steal them from each other
+    Mutex turn = new Mutex(false, "OrbitalsVolumeKeysProbe");
+    try { turn.WaitOne(60000); } catch (AbandonedMutexException) { }
+    if (args.Length > 1 && args[1] == "keeper") return Keeper(host, f, args[0]);
     MethodInfo next = host.GetMethod("NextVolume", f);
     List<string> steps = new List<string>();
     foreach (float[] c in new float[][] { new float[] { 0.20f, 0xAF }, new float[] { 0.20f, 0xAE }, new float[] { 0.99f, 0xAF }, new float[] { 0.01f, 0xAE }, new float[] { 1f, 0xAF }, new float[] { 0f, 0xAE } })
@@ -57,8 +91,8 @@ function findCsc() {
   return ['Framework64', 'Framework'].map(d => path.join(win, 'Microsoft.NET', d, 'v4.0.30319', 'csc.exe')).find(p => fs.existsSync(p)) || '';
 }
 
-// { status: 'ok' | 'ocupado' | 'falhou' | 'sem-csc', steps, keys, detalhe }
-function testarTeclasVolume(source, { vezes = 1 } = {}) {
+// Compila o guardião junto do condutor e roda fn(exe, pasta)
+function comCondutor(source, fn) {
   const csc = process.platform === 'win32' ? findCsc() : '';
   if (!csc) return { status: 'sem-csc' };
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orb-volume-'));
@@ -67,9 +101,42 @@ function testarTeclasVolume(source, { vezes = 1 } = {}) {
     fs.writeFileSync(path.join(dir, 'probe.cs'), '\ufeff' + HARNESS);
     const exe = path.join(dir, 'probe.exe');
     execFileSync(csc, ['/nologo', '/main:VolumeKeysProbe', '/out:' + exe, path.join(dir, 'host.cs'), path.join(dir, 'probe.cs')], { windowsHide: true, timeout: 30000, encoding: 'utf8' });
+    return fn(exe, dir);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+}
+
+// Vigia do volume (--volume-keys): { status, fases: { preso, solto, explorer, semExplorer } }
+function testarVigiaVolume(source) { return esperandoAVez(() => vigia(source)); }
+// Outro arquivo de teste pode estar com as teclas neste instante: espera a vez antes de dizer que estão ocupadas
+function esperandoAVez(fn) {
+  for (let i = 0; ; i++) {
+    const r = fn();
+    if (r.status !== 'ocupado' || (r.vez || 1) > 1 || i >= 12) return r;
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2000);
+  }
+}
+function vigia(source) {
+  return comCondutor(source, (exe, dir) => {
+    let out;
+    try { out = execFileSync(exe, [path.join(dir, 'vigia.txt'), 'keeper'], { windowsHide: true, timeout: 100000, encoding: 'utf8' }); } catch (e) {
+      if (e.status === 3) return { status: 'ocupado', detalhe: 'teclas em uso por outro programa' };
+      throw e;
+    }
+    const fases = {};
+    for (const n of ['preso', 'solto', 'explorer', 'semExplorer']) fases[n] = ((new RegExp(`^${n} (.*)$`, 'm').exec(out) || [])[1] || '').trim();
+    return { status: 'ok', fases };
+  });
+}
+
+// { status: 'ok' | 'ocupado' | 'falhou' | 'sem-csc', steps, keys, detalhe }
+function testarTeclasVolume(source, { vezes = 1 } = {}) { return esperandoAVez(() => teclasVolume(source, vezes)); }
+function teclasVolume(source, vezes) {
+  return comCondutor(source, (exe, dir) => {
     let out = '';
     for (let i = 0; i < vezes; i++) { // a 2ª vez só registra se a 1ª soltou as teclas ao sair
-      try { out = execFileSync(exe, [path.join(dir, `log${i}.txt`)], { windowsHide: true, timeout: 15000, encoding: 'utf8' }); }
+      try { out = execFileSync(exe, [path.join(dir, `log${i}.txt`)], { windowsHide: true, timeout: 75000, encoding: 'utf8' }); }
       catch (e) {
         if (e.status === 3) return { status: 'ocupado', vez: i + 1, detalhe: String(e.stdout || '').trim() };
         if (e.status === 4) return { status: 'falhou', detalhe: String(e.stdout || '').trim() };
@@ -78,11 +145,9 @@ function testarTeclasVolume(source, { vezes = 1 } = {}) {
     }
     const campo = nome => ((new RegExp(`^${nome} (.*)$`, 'm').exec(out) || [])[1] || '').trim();
     return { status: 'ok', steps: campo('steps'), keys: campo('keys') };
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
-  }
+  });
 }
 
 const ESPERADO = { steps: '0.22,0.18,1.00,0.00,1.00,0.00', keys: 'AF,AE,AF,AF,AF,AD' };
 
-module.exports = { testarTeclasVolume, findCsc, ESPERADO };
+module.exports = { testarTeclasVolume, testarVigiaVolume, findCsc, ESPERADO };

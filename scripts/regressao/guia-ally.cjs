@@ -110,14 +110,14 @@ const fs = require('node:fs');
     assert.ok(hb.dentro && !hb.corta, 'aviso do Desktop dentro da coluna, sem corte: ' + JSON.stringify(hb));
     await snap('3-desktop');
 
-    // 4. escolher o modo que já está ativo não fala com o chip
+    // 4. escolher o modo já marcado manda de novo ao chip: o Command Center pode ter trocado por fora (22/12/2026)
     await click('Desktop');
-    await page.waitForTimeout(250);
-    assert.equal(await page.evaluate(() => window.allyCalls.length), 1);
+    await page.waitForFunction(() => window.allyCalls.length === 2);
+    await page.waitForTimeout(300); // o Guia ignora clique com uma troca em andamento
 
     // 5. Automático mostra o modo de agora
     await click('Automático');
-    await page.waitForFunction(() => window.allyCalls.length === 2);
+    await page.waitForFunction(() => window.allyCalls.length === 3);
     await body.getByText(/agora: controle/).first().waitFor();
     assert.equal(await page.locator('#allyDesktopHint').count(), 0, 'aviso do Desktop some fora dele');
     await snap('4-automatico');
@@ -126,7 +126,7 @@ const fs = require('node:fs');
     await page.keyboard.press('Escape');
     await body.locator('.g-item', { hasText: 'Analógicos' }).getByText(/Automático · agora: controle/).waitFor();
     await snap('5-controles');
-    console.log('Tela dos modos: Desktop e Automático trocam o selo, modo repetido não chama o chip, B volta para Controles.');
+    console.log('Tela dos modos: Desktop e Automático trocam o selo, modo repetido vai de novo ao chip, B volta para Controles.');
 
     // 7. sem Ally o bloco e a linha somem
     await page.evaluate(() => { window.allyState = null; });

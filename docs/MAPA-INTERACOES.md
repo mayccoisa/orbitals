@@ -117,24 +117,24 @@ Versão legível de `scripts/regressao/mapa.json`. Cada linha é um caso do rote
 | Caso | Preparo | Tecla (botão) | O que acontece | Observação |
 |---|---|---|---|---|
 | `con-partida-fria-biblioteca` | tela inicial | nenhuma | jogos aparecem sem trocar o tema após a varredura | Uma pasta temporária nova começa diretamente no Console. A casca deve receber a biblioteca depois da varredura inicial. |
-| `con-rb-proxima-secao` | tela inicial | e (RB) | RB vai para a Biblioteca; foco na aba da seção | LB/RB percorrem home, library, news, store, profile. |
-| `con-lb-ciclo` | tela inicial | q (LB) | LB no Início dá a volta até o Perfil | |
-| `con-seta-barra` | tela inicial | ArrowRight (D-pad direita) | foco anda na barra; seção não muda só com a seta | |
-| `con-baixo-conteudo` | tela inicial | ArrowDown (D-pad baixo) | foco sai da barra; algum item focado | |
-| `con-b-volta-barra` | tela inicial | ArrowDown (D-pad baixo), Escape (B) | B devolve o foco à barra | |
-| `con-d11-inicio-abre-perfil` | ArrowDown (D-pad baixo) | Enter (A) | A abre o perfil do jogo; continua no Início; estatísticas ficam dentro do perfil | D11: A no Início abre o perfil, não inicia o jogo. |
+| `con-rb-proxima-secao` | tela inicial | e (RB) | RB vai para a Biblioteca; foco no conteúdo, abaixo das abas | LB/RB percorrem home, library, news e store. O Perfil abre pelo Start ou pelo avatar. |
+| `con-lb-ciclo` | tela inicial | q (LB) | LB no Início dá a volta até a Loja | |
+| `con-seta-barra` | tela inicial | ArrowRight (D-pad direita) | a seta anda nos jogos e nunca para na aba; seção não muda só com a seta | Dono, 22/12/2026: aba só troca por LB/RB ou clique; a seta age sempre abaixo dela. |
+| `con-baixo-conteudo` | tela inicial | ArrowDown (D-pad baixo) | foco no conteúdo; algum item focado | |
+| `con-b-volta-barra` | tela inicial | Escape (B) | B no Início vai para os ícones do topo | |
+| `con-d11-inicio-abre-perfil` | tela inicial | Enter (A) | A abre o perfil do jogo; continua no Início; estatísticas ficam dentro do perfil | D11: A no Início abre o perfil, não inicia o jogo. |
 | `con-guia-abre` | tela inicial | h (Guia) | Guia aberto bloqueia a tela de baixo | O Guia é a janela home.html; com ele aberto as teclas chegam a ela pelo shelf:menuKey. |
 | `con-busca` | tela inicial | y (Y) | Y no Início abre a Busca por cima da tela; a seção de baixo não muda | O ícone Buscar saiu da barra; a Busca é o Y. |
-| `con-barra-direita-para-buscar` | ArrowRight (D-pad direita) até chegar | ArrowRight (D-pad direita) | da Loja a seta direita fica na barra e chega na primeira ferramenta (Amigos) | Reprodução do defeito que derruba con-busca. Começa na Loja (ateQue) para não depender de quantas seções vêm antes. 04/12/2026: desde a 1.21.2 a Busca saiu da barra (abre pelo Y); a primeira ferramenta à direita da Loja passou a ser a Música, o que o caso continua provando é que a seta direita fica na barra. 16/12/2026: na 1.38.0-nightling.9 a Música foi para Biblioteca › Apps e a primeira ferramenta virou Amigos. |
+| `con-barra-direita-para-buscar` | Escape (B) | ArrowRight (D-pad direita) | nos ícones do topo a seta direita vai de Amigos para Notificações | A barra do Início só tem os ícones no caminho da seta: as abas ficaram de fora (dono, 22/12/2026). |
 | `con-busca-a` | y (Y) | Escape (B) | B fecha só a Busca; continua no Início; o foco volta para a tela | |
-| `con-inicio-sem-detalhes` | ArrowDown (D-pad baixo) | ArrowRight (D-pad direita) | detalhes pessoais do jogo só aparecem dentro do perfil; fileira de jogos continua navegável | Pedido do dono: remover horas, conquistas e demais detalhes do jogo da Home; abrir pelo card continua levando ao perfil. |
+| `con-inicio-sem-detalhes` | tela inicial | ArrowRight (D-pad direita) | detalhes pessoais do jogo só aparecem dentro do perfil; fileira de jogos continua navegável | Pedido do dono: remover horas, conquistas e demais detalhes do jogo da Home; abrir pelo card continua levando ao perfil. |
 
 ### Biblioteca
 
 | Caso | Preparo | Tecla (botão) | O que acontece | Observação |
 |---|---|---|---|---|
-| `con-b-volta-inicio` | e (RB) | Escape (B) | B na barra de outra seção volta ao Início | |
-| `con-d11-biblioteca-abre-perfil` | e (RB), ArrowDown (D-pad baixo) | Enter (A) até chegar | A na Biblioteca chega ao perfil do jogo | D11. A primeira camada da Biblioteca são as plataformas: A entra na plataforma e o próximo A abre o perfil. |
+| `con-b-volta-inicio` | e (RB) | Escape (B) | B em outra seção volta ao Início | |
+| `con-d11-biblioteca-abre-perfil` | e (RB), espera 500 ms | Enter (A) até chegar | A na Biblioteca chega ao perfil do jogo | D11. A primeira camada da Biblioteca são as plataformas: A entra na plataforma e o próximo A abre o perfil. |
 | `con-tema-ida-volta` | e (RB) | preparo por API: `FORK_HUB.toggleTheme()`, preparo por API: `FORK_HUB.toggleTheme()` | volta ao Console; volta à seção de origem | Mesmo caminho da ação theme-toggle do Guia (app.js), sem reiniciar. |
 | `con-biblioteca-rt-aba` | e (RB) | c (RT) | RT na Biblioteca troca para a aba Coleções | LT/RT percorrem Plataformas, Coleções, Favoritos e Todos os jogos na Biblioteca. |
 
@@ -142,8 +142,8 @@ Versão legível de `scripts/regressao/mapa.json`. Cada linha é um caso do rote
 
 | Caso | Preparo | Tecla (botão) | O que acontece | Observação |
 |---|---|---|---|---|
-| `con-perfil-b-fecha` | ArrowDown (D-pad baixo), Enter (A) | Escape (B) | B fecha o perfil do jogo | |
-| `con-perfil-editorial` | ArrowDown (D-pad baixo) | Enter (A) | título, sinopse e números no alto; foco em Jogar; painéis e atalhos abaixo do palco | Página do jogo de 21/12/2026: palco no alto, painéis Conquistas, Atividade e Capturas, e os atalhos embaixo. |
+| `con-perfil-b-fecha` | Enter (A) | Escape (B) | B fecha o perfil do jogo | |
+| `con-perfil-editorial` | tela inicial | Enter (A) | título, sinopse e números no alto; foco em Jogar; painéis e atalhos abaixo do palco | Página do jogo de 21/12/2026: palco no alto, painéis Conquistas, Atividade e Capturas, e os atalhos embaixo. |
 
 ### Guia
 
@@ -155,7 +155,7 @@ Versão legível de `scripts/regressao/mapa.json`. Cada linha é um caso do rote
 
 | Caso | Preparo | Tecla (botão) | O que acontece | Observação |
 |---|---|---|---|---|
-| `con-modal-isola-seta` | preparo por API: `FORK_MODAL.open({html:'<div class="fk-mo…` | ArrowRight (D-pad direita) | foco de baixo parado; camada continua aberta | |
+| `con-modal-isola-seta` | preparo por API: `window.__e2eFoco = (document.querySelect…`, preparo por API: `FORK_MODAL.open({html:'<div class="fk-mo…` | ArrowRight (D-pad direita) | foco de baixo parado; camada continua aberta | |
 
 ### Duas camadas
 
@@ -167,7 +167,7 @@ Versão legível de `scripts/regressao/mapa.json`. Cada linha é um caso do rote
 
 | Caso | Preparo | Tecla (botão) | O que acontece | Observação |
 |---|---|---|---|---|
-| `con-view-perfil-rt` | tela inicial | v (View), c (RT) | View abre o Perfil; RT vai para a aba seguinte, Conquistas | |
+| `con-view-perfil-rt` | tela inicial | m (Start), e (RB) | Start abre o Perfil; RB vai para a aba seguinte, Conquistas | |
 
 ### Loja
 

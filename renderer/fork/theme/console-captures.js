@@ -664,7 +664,7 @@
           ${items.map((it, i) => {
             const platId = resolvePlatformId(st.platMap, it.game);
             const logo = platLogoOf(platId);
-            return `<button type="button" class="fkcap-card" data-cap-i="${i}" data-fx data-fx-group="content" data-fx-id="cap-card-${i}"${i === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:${t('Abrir captura')};back:${t('Barra')}">
+            return `<button type="button" class="fkcap-card" data-cap-i="${i}" data-fx data-fx-group="content" data-fx-id="cap-card-${i}"${i === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:${t('Abrir captura')};back:${t('Início')}">
               <div class="fkcap-thumb">
                 <img src="${esc(it.thumbUrl || it.url)}" alt="" loading="lazy" decoding="async">
                 ${it.pending ? '<span class="fkcap-pend-pill">' + t('Pendente') + '</span>' : ''}
@@ -698,8 +698,8 @@
       ? `<footer class="fkcap-pager">
           <span>${t('Exibindo {de}–{ate} de {total} capturas · Página {page} de {pages}', { de: startIdx.toLocaleString(loc()), ate: endIdx.toLocaleString(loc()), total: totalFiltered.toLocaleString(loc()), page, pages: totalPages })}</span>
           <div class="fkcap-pager-btns">
-            <button type="button" class="fkcap-btn" data-cap-page="${page - 1}" data-fx data-fx-group="content" data-fx-id="cap-prev"${page <= 1 ? ' disabled' : ''} data-fx-hints="ok:${t('Página anterior')};back:${t('Barra')}">${t('Anterior')}</button>
-            <button type="button" class="fkcap-btn" data-cap-page="${page + 1}" data-fx data-fx-group="content" data-fx-id="cap-next"${page >= totalPages ? ' disabled' : ''} data-fx-hints="ok:${t('Próxima página')};back:${t('Barra')}">${t('Próxima')}</button>
+            <button type="button" class="fkcap-btn" data-cap-page="${page - 1}" data-fx data-fx-group="content" data-fx-id="cap-prev"${page <= 1 ? ' disabled' : ''} data-fx-hints="ok:${t('Página anterior')};back:${t('Início')}">${t('Anterior')}</button>
+            <button type="button" class="fkcap-btn" data-cap-page="${page + 1}" data-fx data-fx-group="content" data-fx-id="cap-next"${page >= totalPages ? ' disabled' : ''} data-fx-hints="ok:${t('Próxima página')};back:${t('Início')}">${t('Próxima')}</button>
           </div>
         </footer>`
       : '';
@@ -726,26 +726,26 @@
         </div>
 
         <div class="fkcap-actions">
-          <button type="button" class="fkcap-btn" data-cap-act="capture" data-fx data-fx-group="content" data-fx-id="cap-capture" data-fx-hints="ok:${t('Capturar tela')};back:${t('Barra')}">${ico('camera')}${t('Capturar')}</button>
-          <button type="button" class="fkcap-btn" data-cap-act="organize" data-fx data-fx-group="content" data-fx-id="cap-organize" data-fx-hints="ok:${t('Organizar capturas')};back:${t('Barra')}">${t('Organizar')}${pend > 0 ? `<span class="fkcap-badge-num">${pend}</span>` : ''}</button>
+          <button type="button" class="fkcap-btn" data-cap-act="capture" data-fx data-fx-group="content" data-fx-id="cap-capture" data-fx-hints="ok:${t('Capturar tela')};back:${t('Início')}">${ico('camera')}${t('Capturar')}</button>
+          <button type="button" class="fkcap-btn" data-cap-act="organize" data-fx data-fx-group="content" data-fx-id="cap-organize" data-fx-hints="ok:${t('Organizar capturas')};back:${t('Início')}">${t('Organizar')}${pend > 0 ? `<span class="fkcap-badge-num">${pend}</span>` : ''}</button>
           <span class="fkcap-btn-sep" aria-hidden="true"></span>
-          <button type="button" class="fkcap-btn icon-only" data-cap-act="openDest" data-fx data-fx-group="content" data-fx-id="cap-folder" aria-label="${t('Abrir pasta organizada')}" title="${t('Abrir pasta organizada')}" data-fx-hints="ok:${t('Abrir pasta')};back:${t('Barra')}">${SVG_FOLDER}</button>
-          <button type="button" class="fkcap-btn icon-only${st.loading ? ' is-spinning' : ''}" data-cap-act="refresh" data-fx data-fx-group="content" data-fx-id="cap-refresh" aria-label="${t('Atualizar galeria')}" title="${t('Atualizar galeria')}" data-fx-hints="ok:${t('Atualizar')};back:${t('Barra')}">${SVG_SYNC}</button>
-          <button type="button" class="fkcap-btn icon-only" data-cap-act="settings" data-fx data-fx-group="content" data-fx-id="cap-settings" aria-label="${t('Configurações de capturas')}" title="${t('Configurações de capturas')}" data-fx-hints="ok:${t('Configurações')};back:${t('Barra')}">${SVG_GEAR}</button>
+          <button type="button" class="fkcap-btn icon-only" data-cap-act="openDest" data-fx data-fx-group="content" data-fx-id="cap-folder" aria-label="${t('Abrir pasta organizada')}" title="${t('Abrir pasta organizada')}" data-fx-hints="ok:${t('Abrir pasta')};back:${t('Início')}">${SVG_FOLDER}</button>
+          <button type="button" class="fkcap-btn icon-only${st.loading ? ' is-spinning' : ''}" data-cap-act="refresh" data-fx data-fx-group="content" data-fx-id="cap-refresh" aria-label="${t('Atualizar galeria')}" title="${t('Atualizar galeria')}" data-fx-hints="ok:${t('Atualizar')};back:${t('Início')}">${SVG_SYNC}</button>
+          <button type="button" class="fkcap-btn icon-only" data-cap-act="settings" data-fx data-fx-group="content" data-fx-id="cap-settings" aria-label="${t('Configurações de capturas')}" title="${t('Configurações de capturas')}" data-fx-hints="ok:${t('Configurações')};back:${t('Início')}">${SVG_GEAR}</button>
         </div>
       </section>
 
       <section class="fkcap-filters" aria-label="${t('Filtros da galeria')}">
         <div class="fkcap-scopes">
-          ${scopes.map(sc => `<button type="button" class="fkcap-pill${st.query.kind === sc.id ? ' sel' : ''}" data-cap-kind="${sc.id}" data-fx data-fx-group="content" data-fx-id="cap-kind-${sc.id}" aria-pressed="${st.query.kind === sc.id ? 'true' : 'false'}" data-fx-hints="ok:${t('Filtrar')};back:${t('Barra')}">${sc.label} <span class="cnt">${sc.count.toLocaleString(loc())}</span></button>`).join('')}
+          ${scopes.map(sc => `<button type="button" class="fkcap-pill${st.query.kind === sc.id ? ' sel' : ''}" data-cap-kind="${sc.id}" data-fx data-fx-group="content" data-fx-id="cap-kind-${sc.id}" aria-pressed="${st.query.kind === sc.id ? 'true' : 'false'}" data-fx-hints="ok:${t('Filtrar')};back:${t('Início')}">${sc.label} <span class="cnt">${sc.count.toLocaleString(loc())}</span></button>`).join('')}
         </div>
         <div class="fkcap-controls">
           <label class="fkcap-search">
             ${ico('search')}
-            <input type="search" class="fkcap-search-input" data-cap-search data-fx data-fx-group="content" data-fx-id="cap-search" value="${esc(st.query.search)}" placeholder="${t('Filtrar jogo…')}" autocomplete="off" data-fx-hints="ok:${t('Digitar busca')};back:${t('Barra')}">
+            <input type="search" class="fkcap-search-input" data-cap-search data-fx data-fx-group="content" data-fx-id="cap-search" value="${esc(st.query.search)}" placeholder="${t('Filtrar jogo…')}" autocomplete="off" data-fx-hints="ok:${t('Digitar busca')};back:${t('Início')}">
           </label>
-          <button type="button" class="fkcap-chip" data-cap-game data-fx data-fx-group="content" data-fx-id="cap-game" data-fx-hints="ok:${t('Alternar jogo')};back:${t('Barra')}"><span class="lbl">${t('Jogo:')}</span> <span class="val">${esc(curGameLabel)}</span></button>
-          <button type="button" class="fkcap-chip" data-cap-sort data-fx data-fx-group="content" data-fx-id="cap-sort" data-fx-hints="ok:${t('Alternar ordenação')};back:${t('Barra')}"><span class="lbl">${t('Ordenar:')}</span> <span class="val">${esc(curSort.label)}</span></button>
+          <button type="button" class="fkcap-chip" data-cap-game data-fx data-fx-group="content" data-fx-id="cap-game" data-fx-hints="ok:${t('Alternar jogo')};back:${t('Início')}"><span class="lbl">${t('Jogo:')}</span> <span class="val">${esc(curGameLabel)}</span></button>
+          <button type="button" class="fkcap-chip" data-cap-sort data-fx data-fx-group="content" data-fx-id="cap-sort" data-fx-hints="ok:${t('Alternar ordenação')};back:${t('Início')}"><span class="lbl">${t('Ordenar:')}</span> <span class="val">${esc(curSort.label)}</span></button>
         </div>
       </section>
 

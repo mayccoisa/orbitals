@@ -636,6 +636,7 @@ function publishRelease({ targetVersion = '', buildExe = false, relaunch = true,
   if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(ver)) {
     throw new Error(`Versão inválida: "${ver}". Use o formato X.Y.Z (ex.: 1.1.0).`);
   }
+  allyGate();
 
   if (pkg.version !== ver) {
     pkg.version = ver;
@@ -738,7 +739,17 @@ function assertNightlingBranch(branch) {
   return b;
 }
 
+// M1, M2, volume e ícones no ROG Ally (dono, 22/12/2026): barra a estável e a Nightling, sem opção de pular
+function allyGate() {
+  try {
+    execFileSync(nodeBin(), ['scripts/portao-ally.mjs'], { cwd: ROOT, stdio: 'inherit' });
+  } catch (e) {
+    throw new Error('Portão do ROG Ally falhou (M1, M2, volume ou ícones). Nada foi gravado; corrija e rode de novo.');
+  }
+}
+
 function quickNightlingGate() {
+  allyGate();
   console.log('[nightling] Portão rápido da Nightling (aborta no primeiro que falhar):');
   const etapas = [
     ['checagem rápida (sintaxe + régua estática + testes)', ['scripts/checar.mjs']],
@@ -773,7 +784,7 @@ function nightlingRelease({ dryRun = false, buildExe = false } = {}) {
     console.log(`  tag          : ${tag}`);
     console.log('\n  Etapas (só com a geração real):');
     console.log('  1. node --test tests/fork');
-    console.log('  2. node scripts/checar.mjs (sintaxe + testes, sem régua)');
+    console.log('  2. node scripts/checar.mjs (sintaxe + testes, sem régua), depois do portão do ROG Ally (scripts/portao-ally.mjs)');
     console.log(`  3. package.json -> ${version} e entrada no CHANGELOG`);
     console.log(`  4. commit chore(nightling): Orbitals Game v${version} e tag anotada ${tag}`);
     console.log(`  5. git push origin nightling ${tag}`);
@@ -848,4 +859,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { createZipFromEntries, extractChangelogSection, releaseNotesFiles, packRelease, detectActiveGameSession, safeRelaunchApp, folderBuildEntries, nextNightlingVersion, assertNightlingBranch };
+module.exports = { createZipFromEntries, extractChangelogSection, releaseNotesFiles, packRelease, detectActiveGameSession, safeRelaunchApp, folderBuildEntries, nextNightlingVersion, assertNightlingBranch, publishRelease, nightlingRelease };

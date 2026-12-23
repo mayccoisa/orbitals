@@ -272,15 +272,15 @@
     const toolbar = `<div class="fkr-toolbar" role="toolbar" aria-label="${esc(t('Filtros de Repacks'))}">
       <div class="fkr-sources">
         ${[['all', t('Todos ({n})', { n: counts.all || 0 })], ['fitgirl', `FitGirl (${counts.fitgirl || 0})`], ['skidrow', `SkidRow (${counts.skidrow || 0})`]].map(([id, lbl]) =>
-          `<button type="button" class="fkc-btn fkr-pill${st.source === id ? ' is-sel' : ''}" data-rpsrc="${id}" data-fx data-fx-group="content" data-fx-id="rp-src-${id}" data-fx-hints="ok:${t('Filtrar fonte')};x:${t('Ordenar')};ltrt:${t('Aba')};back:${t('Barra')}">${esc(lbl)}</button>`
+          `<button type="button" class="fkc-btn fkr-pill${st.source === id ? ' is-sel' : ''}" data-rpsrc="${id}" data-fx data-fx-group="content" data-fx-id="rp-src-${id}" data-fx-hints="ok:${t('Filtrar fonte')};x:${t('Ordenar')};ltrt:${t('Aba')};back:${t('Início')}">${esc(lbl)}</button>`
         ).join('')}
-        <button type="button" class="fkc-btn fkr-pill${st.onlyTorrent ? ' is-sel' : ''}" data-rpact="torrent" data-fx data-fx-group="content" data-fx-id="rp-tor" data-fx-hints="ok:${t('Alternar Torrent')};x:${t('Ordenar')};ltrt:${t('Aba')};back:${t('Barra')}">${t('Só Torrent')}</button>
+        <button type="button" class="fkc-btn fkr-pill${st.onlyTorrent ? ' is-sel' : ''}" data-rpact="torrent" data-fx data-fx-group="content" data-fx-id="rp-tor" data-fx-hints="ok:${t('Alternar Torrent')};x:${t('Ordenar')};ltrt:${t('Aba')};back:${t('Início')}">${t('Só Torrent')}</button>
       </div>
       <div class="fkr-tools">
-        <button type="button" class="fkc-btn${st.query ? ' is-sel' : ''}" data-rpact="filter" data-fx data-fx-group="content" data-fx-id="rp-filter" data-fx-hints="ok:${t('Buscar')};ltrt:${t('Aba')};back:${t('Barra')}">${ico('search')}<span>${st.query ? esc(t('Filtro: {busca}', { busca: st.query })) : t('Buscar')}</span></button>
-        <button type="button" class="fkc-btn" data-rpact="sort" data-fx data-fx-group="content" data-fx-id="rp-sort" data-fx-hints="ok:${t('Trocar ordem')};x:${t('Ordenar')};ltrt:${t('Aba')};back:${t('Barra')}">${esc(t('Ordem: {ordem}', { ordem: sortObj.label }))}</button>
-        <button type="button" class="fkc-btn" data-rpact="qbt" data-fx data-fx-group="content" data-fx-id="rp-qbt" data-fx-hints="ok:${t('Configurar qBittorrent')};ltrt:${t('Aba')};back:${t('Barra')}">qBittorrent${cfg.qbtEnabled ? ` · ${t('Ativo')}` : ''}</button>
-        <button type="button" class="fkc-btn" data-rpact="refresh" data-fx data-fx-group="content" data-fx-id="rp-refresh"${st.loading ? ' disabled' : ''} data-fx-hints="ok:${t('Atualizar feed')};ltrt:${t('Aba')};back:${t('Barra')}">${st.loading ? t('Atualizando…') : t('Atualizar')}</button>
+        <button type="button" class="fkc-btn${st.query ? ' is-sel' : ''}" data-rpact="filter" data-fx data-fx-group="content" data-fx-id="rp-filter" data-fx-hints="ok:${t('Buscar')};ltrt:${t('Aba')};back:${t('Início')}">${ico('search')}<span>${st.query ? esc(t('Filtro: {busca}', { busca: st.query })) : t('Buscar')}</span></button>
+        <button type="button" class="fkc-btn" data-rpact="sort" data-fx data-fx-group="content" data-fx-id="rp-sort" data-fx-hints="ok:${t('Trocar ordem')};x:${t('Ordenar')};ltrt:${t('Aba')};back:${t('Início')}">${esc(t('Ordem: {ordem}', { ordem: sortObj.label }))}</button>
+        <button type="button" class="fkc-btn" data-rpact="qbt" data-fx data-fx-group="content" data-fx-id="rp-qbt" data-fx-hints="ok:${t('Configurar qBittorrent')};ltrt:${t('Aba')};back:${t('Início')}">qBittorrent${cfg.qbtEnabled ? ` · ${t('Ativo')}` : ''}</button>
+        <button type="button" class="fkc-btn" data-rpact="refresh" data-fx data-fx-group="content" data-fx-id="rp-refresh"${st.loading ? ' disabled' : ''} data-fx-hints="ok:${t('Atualizar feed')};ltrt:${t('Aba')};back:${t('Início')}">${st.loading ? t('Atualizando…') : t('Atualizar')}</button>
       </div>
     </div>`;
 
@@ -293,7 +293,7 @@
       const dt = fmtDateShort(it.date);
       const cov = safeHttps(it.cover);
       const cached = cov ? (coverCache.get(cov) || '') : '';
-      return `<button type="button" class="fkr-card" data-rpidx="${i}" data-fx data-fx-group="content" data-fx-id="rp-${esc(it.id)}"${i === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:${t('Ver detalhes')};x:${t('Ordenar')};ltrt:${t('Aba')};back:${t('Barra')}">
+      return `<button type="button" class="fkr-card" data-rpidx="${i}" data-fx data-fx-group="content" data-fx-id="rp-${esc(it.id)}"${i === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:${t('Ver detalhes')};x:${t('Ordenar')};ltrt:${t('Aba')};back:${t('Início')}">
         <span class="fkr-thumb"${cov && !cached ? ` data-rpcov="${esc(cov)}"` : ''}>
           ${cached ? `<img src="${esc(cached)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : `<span class="fkr-ph">${isFg ? 'FitGirl' : 'SkidRow'}</span>`}
           <span class="fkr-badges">
@@ -311,8 +311,8 @@
     let bodyHtml = '';
     if (!list.length) {
       const act = st.query
-        ? `<button type="button" class="fkc-btn" data-rpact="clearfilter" data-fx data-fx-group="content" data-fx-id="rp-clear" data-fx-default data-fx-hints="ok:${t('Limpar busca')};back:${t('Barra')}">${t('Limpar busca')}</button>`
-        : `<button type="button" class="fkc-btn" data-rpact="refresh" data-fx data-fx-group="content" data-fx-id="rp-empty-ref" data-fx-default data-fx-hints="ok:${t('Atualizar')};back:${t('Barra')}">${st.loading ? t('Carregando…') : t('Atualizar lançamentos')}</button>`;
+        ? `<button type="button" class="fkc-btn" data-rpact="clearfilter" data-fx data-fx-group="content" data-fx-id="rp-clear" data-fx-default data-fx-hints="ok:${t('Limpar busca')};back:${t('Início')}">${t('Limpar busca')}</button>`
+        : `<button type="button" class="fkc-btn" data-rpact="refresh" data-fx data-fx-group="content" data-fx-id="rp-empty-ref" data-fx-default data-fx-hints="ok:${t('Atualizar')};back:${t('Início')}">${st.loading ? t('Carregando…') : t('Atualizar lançamentos')}</button>`;
       bodyHtml = emptyUi({
         icon: 'download',
         title: st.loading ? t('Buscando lançamentos…') : t('Nenhum lançamento encontrado'),
@@ -324,7 +324,7 @@
       st.vgNeed = !!VG && list.length >= VG.MIN;
       const cardsHtml = st.vgNeed ? '' : list.map((_, i) => tileHtml(i)).join('');
       bodyHtml = `<div class="fkr-grid" role="list" aria-label="${esc(t('Lançamentos Repacks'))}">${cardsHtml}</div>
-        <div class="fkr-more"><button type="button" class="fkc-btn" data-rpact="loadMore" data-fx data-fx-group="content" data-fx-id="rp-more"${st.loadingMore ? ' disabled' : ''} data-fx-hints="ok:${t('Carregar mais páginas')};back:${t('Barra')}">${st.loadingMore ? t('Carregando…') : t('Carregar mais lançamentos')}</button></div>`;
+        <div class="fkr-more"><button type="button" class="fkc-btn" data-rpact="loadMore" data-fx data-fx-group="content" data-fx-id="rp-more"${st.loadingMore ? ' disabled' : ''} data-fx-hints="ok:${t('Carregar mais páginas')};back:${t('Início')}">${st.loadingMore ? t('Carregando…') : t('Carregar mais lançamentos')}</button></div>`;
     }
 
     return `${tabsBar}<div class="fkr-wrap">${toolbar}${statusHtml}${bodyHtml}</div>`;

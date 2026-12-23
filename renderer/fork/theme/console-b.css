@@ -82,8 +82,9 @@
 .fkc > .fkg { position: absolute; inset: 0; z-index: 5; background: var(--fkc-bg); color: var(--fkc-ink); overflow: hidden; }
 /* a capa é retrato e tem o nome do jogo escrito: ampliada virava letras fantasma enormes atrás do título.
    Desfocada, sobra só a cor do jogo como fundo. */
-.fkg-bg { position: absolute; inset: -60px; background-size: cover; background-position: center; opacity: .5; filter: blur(48px) saturate(1.15); }
+.fkg-bg { position: absolute; inset: -60px; opacity: .5; filter: blur(48px) saturate(1.15); }
 body.perf-low .fkg-bg { filter: none; opacity: .18; }
+.fkg-art { position: absolute; inset: 0; }
 .fkg-bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(13,14,17,.2) 0%, rgba(13,14,17,.85) 45%, #0d0e11 70%); }
 .fkg-scroll { position: relative; height: 100%; overflow-y: auto; padding: calc(48 * var(--fkc-u)) var(--fkc-gutter) calc(140 * var(--fkc-u)); scroll-padding-top: calc(32 * var(--fkc-u)); scroll-padding-bottom: calc(110 * var(--fkc-u)); box-sizing: border-box; scrollbar-width: none; }
 .fkg-scroll { overflow-anchor: none; }

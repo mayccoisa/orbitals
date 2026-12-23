@@ -264,6 +264,7 @@ window.FORK_HUB = (() => {
     return nodes.filter(el => {
       if (el.offsetParent === null) return false;
       if (el.closest && el.closest('.fk-loc-card-overlay')) return false;
+      if (el.matches && el.matches('[data-atab], [data-dl-tab]') && el.closest('.fkc')) return false; // no Console, aba só troca por LT/RT ou clique
       const r = el.getBoundingClientRect();
       return r.width > 4 && r.height > 4;
     });
@@ -1549,6 +1550,7 @@ window.FORK_HUB = (() => {
   // [FORK] Tema Console: carga sob demanda e input em ações
 
   const CONSOLE_CSS = [
+    'fork/util/arte-fundo.css',
     'fork/theme/console.css',
     'fork/theme/console-b.css',
     'fork/theme/console-collections.css',
@@ -1566,6 +1568,7 @@ window.FORK_HUB = (() => {
     'fork/theme/console-friends.css'
   ];
   const CONSOLE_JS = [
+    'fork/util/arte-fundo.js',
     'fork/theme/focus-engine.js',
     'fork/util/lojas-rules.js',
     'fork/theme/console-home.js',
@@ -1770,6 +1773,7 @@ window.FORK_HUB = (() => {
       document.head.appendChild(n);
     });
     desktopGameLoad = add('link', { rel: 'stylesheet', href: 'fork/desktop/desktop-game.css' })
+      .then(() => (window.FORK_ARTE ? null : add('link', { rel: 'stylesheet', href: 'fork/util/arte-fundo.css' }).then(() => add('script', { src: 'fork/util/arte-fundo.js' })))) // arte de fundo ajustada à tela
       .then(() => add('script', { src: 'fork/util/achievement-rules.js' }))
       .then(() => add('script', { src: 'fork/desktop/desktop-game-rules.js' }))
       .then(() => (LR() ? null : add('script', { src: 'fork/util/lojas-rules.js' })))

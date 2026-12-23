@@ -99,7 +99,7 @@ test('Padrão: nada do motor de foco é carregado; Console carrega só os arquiv
 
   const c = loadManager();
   await c.hub.setTheme('console', false);
-  assert.deepEqual(c.created, ['fork/theme/console.css', 'fork/theme/focus-engine.js', 'fork/theme/console-b.css', 'fork/theme/console-collections.css', 'fork/theme/console-repack.css', 'fork/theme/console-launch.css', 'fork/theme/console-game-overview.css', 'fork/theme/console-manual.css', 'fork/theme/console-mods.css', 'fork/mods/mods-cloud.css', 'fork/theme/console-store.css', 'fork/theme/console-captures.css', 'fork/theme/console-saves.css', 'fork/cloud/cloud-storage.css', 'fork/theme/console-settings.css', 'fork/theme/console-friends.css', 'fork/util/lojas-rules.js', 'fork/theme/console-home.js', 'fork/theme/console-collections.js', 'fork/theme/console-repack.js', 'fork/theme/console-vgrid.js', 'fork/theme/default-covers.js', 'fork/theme/console-library.js', 'fork/theme/game-status.js', 'fork/theme/console-game.js', 'fork/theme/console-game-overview.js', 'fork/theme/console-status-menu.js', 'fork/theme/game-title-clean.js', 'fork/theme/console-osk.js', 'fork/theme/console-game-menu.js', 'fork/theme/console-image-search.js', 'fork/theme/console-manual.js', 'fork/mods/mods-cloud-view.js', 'fork/mods/mods-cloud-ui.js', 'fork/theme/console-mods.js', 'fork/theme/console-notifications.js', 'fork/theme/console-friends.js', 'fork/theme/console-search.js', 'fork/theme/console-profile.js', 'fork/theme/console-achievements.js', 'fork/theme/console-captures.js', 'fork/theme/console-saves.js', 'fork/cloud/cloud-storage.js', 'fork/theme/console-news.js', 'fork/theme/console-store.js', 'fork/theme/console-launch.js', 'fork/theme/console-settings-native.js', 'fork/theme/console-settings-ps5.js', 'fork/theme/console-settings.js', 'fork/accounts/accounts-ui.js', 'fork/theme/console.js']);
+  assert.deepEqual(c.created, ['fork/util/arte-fundo.css', 'fork/util/arte-fundo.js', 'fork/theme/console.css', 'fork/theme/console-b.css', 'fork/theme/console-collections.css', 'fork/theme/console-repack.css', 'fork/theme/console-launch.css', 'fork/theme/console-game-overview.css', 'fork/theme/console-manual.css', 'fork/theme/console-mods.css', 'fork/mods/mods-cloud.css', 'fork/theme/console-store.css', 'fork/theme/console-captures.css', 'fork/theme/console-saves.css', 'fork/cloud/cloud-storage.css', 'fork/theme/console-settings.css', 'fork/theme/console-friends.css', 'fork/theme/focus-engine.js', 'fork/util/lojas-rules.js', 'fork/theme/console-home.js', 'fork/theme/console-collections.js', 'fork/theme/console-repack.js', 'fork/theme/console-vgrid.js', 'fork/theme/default-covers.js', 'fork/theme/console-library.js', 'fork/theme/game-status.js', 'fork/theme/console-game.js', 'fork/theme/console-game-overview.js', 'fork/theme/console-status-menu.js', 'fork/theme/game-title-clean.js', 'fork/theme/console-osk.js', 'fork/theme/console-game-menu.js', 'fork/theme/console-image-search.js', 'fork/theme/console-manual.js', 'fork/mods/mods-cloud-view.js', 'fork/mods/mods-cloud-ui.js', 'fork/theme/console-mods.js', 'fork/theme/console-notifications.js', 'fork/theme/console-friends.js', 'fork/theme/console-search.js', 'fork/theme/console-profile.js', 'fork/theme/console-achievements.js', 'fork/theme/console-captures.js', 'fork/theme/console-saves.js', 'fork/cloud/cloud-storage.js', 'fork/theme/console-news.js', 'fork/theme/console-store.js', 'fork/theme/console-launch.js', 'fork/theme/console-settings-native.js', 'fork/theme/console-settings-ps5.js', 'fork/theme/console-settings.js', 'fork/accounts/accounts-ui.js', 'fork/theme/console.js']);
 });
 
 test('Console: nenhum módulo do tema lê o controle ou o teclado por fora do roteador', () => {
@@ -590,10 +590,13 @@ test('Guia: atalho global no Windows configurável e Layout/Tema na última aba 
 
     mgr.setConfig({ guideHotkey: 'Ctrl+Shift+G' });
     assert.deepEqual(unregistered, ['Alt+G']);
-    assert.equal(registered[1].accel, 'CommandOrControl+Shift+G');
+    // (22/12/2026) Ctrl+Shift+G também liga o M1/M2 gravado no controle do Ally: F17 e F18 entram junto
+    assert.deepEqual(registered.slice(1).map(r => r.accel), ['F17', 'F18', 'CommandOrControl+Shift+G']);
 
     mgr.setConfig({ guideHotkey: 'off' });
-    assert.deepEqual(unregistered, ['Alt+G', 'CommandOrControl+Shift+G']);
+    assert.ok(unregistered.includes('CommandOrControl+Shift+G'), 'desligado solta o atalho');
+    mgr.setAllyKeys(false); // o controlador avisa que o M1/M2 voltou ao padrão
+    assert.deepEqual([...new Set(unregistered)].sort(), ['Alt+G', 'CommandOrControl+Shift+G', 'F17', 'F18']);
     assert.equal(mgr.getConfig().guideHotkey, 'off');
     mgr.stop();
   } finally {
@@ -685,7 +688,7 @@ test('Perfil: avatares (64), Mais jogados do ano, Últimas sessões e filtro Tod
   assert.ok(dashSrc.includes('Todos os tempos') && dashSrc.includes('data-atop="year"'));
   assert.ok(!dashSrc.includes('Próximos lançamentos') && !dashSrc.includes('Em promoção'), 'Atividade não deve exibir blocos de Loja');
   const conSrc = read('renderer/fork/theme/console.js');
-  assert.ok(conSrc.includes('fkc-bar-left') && conSrc.includes('secs.hidden = section === \'profile\''), 'abas do Perfil devem ficar integradas na barra superior');
+  assert.ok(conSrc.includes('fkc-hf-left') && conSrc.includes('secs.hidden = section === \'profile\''), 'abas do Perfil devem ficar integradas na barra superior');
   const updSrc = read('renderer/fork/updater/updater-ui.js');
   assert.ok(updSrc.includes('fmtNoteLine') && !updSrc.includes('ATUALIZAÇÕES DO MEU HUB'), 'modal de atualização deve formatar markdown e usar nome Orbitals Game');
   const mainSrc = read('main.js');

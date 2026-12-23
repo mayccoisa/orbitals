@@ -1,0 +1,23 @@
+/* [FORK] Arte de fundo ajustada à tela (util/arte-fundo.js). --arte: imagem; --arte-r: largura / altura dela.
+   As medidas são da caixa (cqw, cqh), então valem para 16:9, 16:10, ultralarga e janela, sem recalcular nada. */
+.fk-arte { container-type: size; overflow: hidden; background-image: none; }
+.fk-arte::before {
+  /* paisagem: cobre a tela, mas nunca perde mais de 28% dos lados; o que faltar embaixo some no fundo */
+  --w: max(100cqw, min(100cqh * var(--arte-r), 139cqw));
+  --h: calc(var(--w) / var(--arte-r));
+  --some: clamp(0px, (100cqh - var(--h)) * 99, var(--h) * .4);
+  content: ''; position: absolute; width: var(--w); height: var(--h);
+  left: calc((100cqw - var(--w)) / 2); top: min(0px, (100cqh - var(--h)) * .3);
+  background: var(--arte) center / 100% 100% no-repeat;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - var(--some)), transparent);
+  mask-image: linear-gradient(#000 calc(100% - var(--some)), transparent);
+}
+/* capa em pé ou quadrada: inteira e nítida à direita, com a própria capa desfocada no resto da tela */
+.fk-arte.is-capa::before { inset: -6%; width: auto; height: auto; background-size: cover; filter: blur(36px) saturate(1.1); opacity: .5; -webkit-mask-image: none; mask-image: none; }
+.fk-arte.is-capa::after {
+  --w: min(100cqh * var(--arte-r), 58cqw);
+  content: ''; position: absolute; right: 0; top: 0; width: var(--w); height: calc(var(--w) / var(--arte-r));
+  background: var(--arte) center / 100% 100% no-repeat;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 38%); mask-image: linear-gradient(90deg, transparent, #000 38%);
+}
+body.perf-low .fk-arte.is-capa::before, body.perf-handheld .fk-arte.is-capa::before { filter: none; opacity: .14; }

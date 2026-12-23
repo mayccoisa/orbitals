@@ -70,7 +70,7 @@ async function homeCon(page) {
   await page.evaluate(`(() => { if (window.FORK_MODAL) FORK_MODAL.closeAll(); })()`);
   for (let i = 0; i < 3 && (await page.evaluate(`!!document.querySelector('.fkg, .fkcol-layer:not([hidden]), .fkgm, .fkc-session-layer:not([hidden])')`)); i++) await aperta(page, 'Escape', 500);
   for (const k of ['Escape', 'Escape', 'e', 'q']) await aperta(page, k, 380);
-  return (await ate(page, `${SECAO} === 'home' && ${FOCO_C} === 'sec-home'`, 3000)) ? null : `não voltei ao Início (${await ler(page, `[${SECAO}, ${FOCO_C}]`)})`;
+  return (await ate(page, `${SECAO} === 'home' && !!document.querySelector('.fkc-host .fx-focus')`, 3000)) ? null : `não voltei ao Início (${await ler(page, `[${SECAO}, ${FOCO_C}]`)})`;
 }
 // Palco: a seção aberta (data-game-tab) e o painel ou atalho do No jogo em foco
 const TABS_C = `[(document.querySelector('.fkg') || { dataset: {} }).dataset.gameTab, ...[...document.querySelectorAll('.fkg [data-gcard].fx-focus')].map(b => b.dataset.gcard)]`;
@@ -101,17 +101,98 @@ export const FLUXOS_INPUT = [
   // ----- navegação -----
   {
     id: 'fluxo-console-nav-a-secao', tema: 'console', toca: TOCA_C,
-    descricao: 'Console: seta anda na barra sem trocar de seção, A entra na seção focada e B volta à barra',
+    descricao: 'Console: seta não troca de seção nem para na aba, RB entra na Biblioteca já no conteúdo e B volta ao Início',
     rodar: async page => {
       const m = await homeCon(page); if (m) return m;
-      await aperta(page, 'ArrowRight');
-      if ((await page.evaluate(`[${SECAO}, ${FOCO_C}].join()`)) !== 'home,sec-library') return `seta: ${await ler(page, `[${SECAO}, ${FOCO_C}]`)}`;
-      await aperta(page, 'Enter', 700);
-      if ((await page.evaluate(SECAO)) !== 'library') return `A não entrou na Biblioteca: ${await page.evaluate(SECAO)}`;
-      await aperta(page, 'ArrowDown');
-      if (String(await page.evaluate(FOCO_C)).startsWith('sec-')) return 'seta para baixo não entrou no conteúdo da Biblioteca';
+      for (const k of ['ArrowRight', 'ArrowUp', 'ArrowUp']) await aperta(page, k);
+      if (!(await page.evaluate(`${SECAO} === 'home' && !!document.querySelector('.fkc-host .fx-focus')`))) return `seta: ${await ler(page, `[${SECAO}, ${FOCO_C}]`)}`;
+      await aperta(page, 'e', 700);
+      if ((await page.evaluate(SECAO)) !== 'library') return `RB não entrou na Biblioteca: ${await page.evaluate(SECAO)}`;
+      if (!(await ate(page, `!!document.querySelector('.fkc-host .fx-focus:not([data-fx-tab])')`, 3000))) return 'a Biblioteca não abriu com o foco abaixo das abas';
       await aperta(page, 'Escape');
-      return (await ate(page, `${FOCO_C} === 'sec-library' && ${SECAO} === 'library'`, 2000)) ? null : `B não voltou à barra: ${await ler(page, `[${SECAO}, ${FOCO_C}]`)}`;
+      return (await ate(page, `${SECAO} === 'home' && !!document.querySelector('.fkc-host .fx-focus')`, 2000)) ? null : `B não voltou ao Início: ${await ler(page, `[${SECAO}, ${FOCO_C}]`)}`;
+    }
+  },
+  {
+    id: 'fluxo-console-abre-no-primeiro-jogo', tema: 'console', toca: [...TOCA_C, 'renderer/fork/theme/console-home'],
+    descricao: 'Console: aberto antes de a varredura terminar, o foco vai para o primeiro jogo quando a biblioteca chega',
+    rodar: async page => {
+      const m = await homeCon(page); if (m) return m;
+      const r = await page.evaluate(`(() => { const B = BS_FORK_BRIDGE, C = FORK_CONSOLE, ctx = C.getCtx(), real = ctx.getShelves;
+        const ler = () => ({ jogos: document.querySelectorAll('.fkh-tile[data-row]').length, foco: ${FOCO_C} });
+        try { ctx.getShelves = () => []; C.unmount(); C.mount(document.getElementById('forkHub'), ctx); const antes = ler(); ctx.getShelves = real; C.refreshLibrary(); return { antes, depois: ler() }; }
+        finally { ctx.getShelves = real; } })()`);
+      if (r.antes.jogos) return 'a biblioteca vazia não foi simulada: ' + JSON.stringify(r);
+      return r.depois.jogos && /^row-/.test(r.depois.foco) && r.depois.foco !== 'row-library' ? null : 'foco errado: ' + JSON.stringify(r);
+    }
+  },
+  {
+    // dono, 22/12/2026: "os botões de trocar de aba não devem mais aceitar seta. Deve só ser no RB e LB. Ou no clique."
+    id: 'fluxo-console-abas-sem-seta', tema: 'console', toca: [...TOCA_C, 'renderer/fork/theme/focus-engine', 'renderer/fork/music/', 'renderer/fork/downloads/', 'renderer/fork/activity/'],
+    descricao: 'Console: em toda seção e aba, nenhuma seta chega a um botão de aba; LB/RB, LT/RT e o clique trocam, e o foco cai no conteúdo',
+    rodar: async page => {
+      const m = await homeCon(page); if (m) return m;
+      // a ação do controle, pelo mesmo ponto que o manager usa: a tecla do teclado seria escrita nos campos de busca
+      const ACAO = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', e: 'rb', c: 'rt', m: 'menu', Escape: 'back' };
+      const aperta = async (pg, k, ms = 450) => { await pg.evaluate(`FORK_CONSOLE.handle('${ACAO[k]}')`); await espera(ms); };
+      const ESTADO = `(() => { const f = document.querySelector('.fkc .fx-focus'), p = document.querySelector('.fkc-host .fk-pad-focus'); const naAba = [f, p].find(x => x && x.matches('[data-fx-tab], [data-atab], [data-dl-tab], [data-m-tab], [data-sec]:not(.fkc-avatar)'));
+        return { onde: [FORK_CONSOLE.getSection(), FORK_CONSOLE.getTab(), ...[...document.querySelectorAll('.fkc-host [data-fx-tab].sel, .fkc-host [data-atab].active')].map(b => b.textContent.trim())].join(' › '), aba: naAba ? naAba.textContent.trim() : '', foco: !!(f && f.isConnected) || !!p, itens: document.querySelectorAll('.fkc-host [data-fx]:not([data-fx-tab])').length, topo: !!(f && f.closest('.fkc-bar')) }; })()`;
+      const confere = async rotulo => {
+        await ate(page, `(e => e.foco || !e.itens)(${ESTADO})`, 4000);
+        const antes = await page.evaluate(ESTADO);
+        if (antes.aba) return `${rotulo}: a tela abriu com o foco na aba ${antes.aba}`;
+        if (!antes.foco && antes.itens) return `${rotulo}: a tela abriu sem foco no conteúdo`;
+        for (const k of ['ArrowUp', 'ArrowUp', 'ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'ArrowUp', 'ArrowLeft']) {
+          await aperta(page, k, 70);
+          const e = await page.evaluate(ESTADO);
+          if (e.aba) return `${rotulo}: ${k} parou na aba ${e.aba}`;
+          if (e.topo) return `${rotulo}: ${k} subiu para a barra do topo`;
+          if (e.onde !== antes.onde) return `${rotulo}: ${k} trocou de aba (${antes.onde} para ${e.onde})`;
+        }
+        return null;
+      };
+      let r = await confere('Início'); if (r) return r;
+      const vistos = [];
+      for (const [secao, abas] of [['library', 5], ['news', 2], ['store', 3]]) {
+        await aperta(page, 'e', 700);
+        if ((await page.evaluate(SECAO)) !== secao) return `RB não chegou em ${secao}: ${await page.evaluate(SECAO)}`;
+        for (let i = 0; i < abas; i++) {
+          r = await confere(`${secao}, aba ${i + 1}`); if (r) return r;
+          const antes = (await page.evaluate(ESTADO)).onde; vistos.push(antes);
+          await aperta(page, 'c', 600);
+          if ((await page.evaluate(ESTADO)).onde === antes) return `${secao}: RT não trocou de aba (${antes})`;
+        }
+      }
+      for (const s of ['downloads', 'music']) {
+        await page.evaluate(`FORK_CONSOLE.${s === 'music' ? 'openMusic' : 'openDownloads'}()`); await espera(700);
+        r = await confere(s); if (r) return r;
+      }
+      await aperta(page, 'm', 700);
+      if ((await page.evaluate(SECAO)) !== 'profile') return 'Start não abriu o Perfil';
+      const n = await page.evaluate(`document.querySelectorAll('.fkc-tabs [data-tab]').length`);
+      for (let i = 0; i < n; i++) {
+        const tab = await page.evaluate(`FORK_CONSOLE.getTab()`);
+        r = await confere(`Perfil, ${tab}`); if (r) return r;
+        if (tab === 'activity') {
+          if (!(await ate(page, `!!document.querySelector('[data-atab="retro"]')`, 6000))) return 'a Atividade não abriu';
+          await aperta(page, 'c', 900);
+          if (!(await page.evaluate(`document.querySelector('[data-atab="retro"]').classList.contains('active')`))) return 'RT não abriu a Retrospectiva';
+          r = await confere('Atividade, Retrospectiva'); if (r) return r;
+        }
+        await aperta(page, 'e', 600);
+        if ((await page.evaluate(`FORK_CONSOLE.getTab()`)) === tab) return `RB não trocou a aba do Perfil (${tab})`;
+      }
+      // o clique do mouse continua trocando
+      const c = await clicar(page, '.fkc-tabs [data-tab="achievements"]'); if (c) return c;
+      await espera(500);
+      if ((await page.evaluate(`FORK_CONSOLE.getTab()`)) !== 'achievements') return 'o clique não trocou a aba do Perfil';
+      await aperta(page, 'Escape', 600);
+      if ((await page.evaluate(SECAO)) !== 'home') return 'B no Perfil não voltou ao Início';
+      // no Início, B alcança os ícones do topo; a seta anda só neles e desce para os jogos
+      await aperta(page, 'Escape', 400);
+      for (let i = 0; i < 6; i++) { await aperta(page, i < 3 ? 'ArrowLeft' : 'ArrowRight', 80); const e = await page.evaluate(ESTADO); if (e.aba || !e.topo) return `barra do Início: a seta foi para ${e.aba || 'fora dela'}`; }
+      await aperta(page, 'ArrowDown', 300);
+      return (await page.evaluate(`!!document.querySelector('.fkc-host .fx-focus')`)) ? null : 'a seta para baixo não voltou para os jogos';
     }
   },
   {

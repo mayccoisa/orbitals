@@ -68,11 +68,10 @@
     return real();
   }
 
-  // fundo e cabeçalho do perfil: o fundo escolhido vem primeiro; capa feita do ícone do .exe não serve de imagem,
+  // fundo e cabeçalho do perfil: o fundo escolhido vem primeiro, depois imagem larga e só então a capa; capa feita do ícone do .exe não serve de imagem,
   // e jogo de PC sem arte cai no getCoverUrl
   function backdropOf(g, ctx) {
-    const a = g.art || {}, inf = g.info || {};
-    return a.hero || (a.madeFromIcon ? '' : a.front) || inf.bg || (inf.shots && inf.shots[0]) || (g.kind !== 'steam' && ctx && ctx.getCoverUrl ? ctx.getCoverUrl(g) : '') || '';
+    return root.FORK_ARTE.melhor(g, () => (g.kind !== 'steam' && ctx && ctx.getCoverUrl ? ctx.getCoverUrl(g) : ''));
   }
 
   // o jogo como está agora na biblioteca (depois de escolher capa, ícone ou fundo)
@@ -86,14 +85,14 @@
   }
 
   // capa, ícone ou fundo escolhidos com o perfil do jogo aberto (console-game.js): troca a arte sem reabrir a tela.
-  // st é o estado do perfil ({ game, ctx, el }); heroOf e cssUrl vêm de lá para o fundo seguir a mesma regra.
-  function refreshProfileArt(st, heroOf, cssUrl) {
+  // st é o estado do perfil ({ game, ctx, el }); heroOf vem de lá para o fundo seguir a mesma regra.
+  function refreshProfileArt(st, heroOf) {
     const fresh = st && freshGame(st.game.id);
     if (!fresh) return false;
     st.game = fresh;
     const hero = heroOf(st.ctx, fresh);
-    const bg = st.el.querySelector('.fkg-bg');
-    if (bg) bg.style.backgroundImage = hero ? cssUrl(hero) : '';
+    const bg = st.el.querySelector('.fkg-art');
+    if (bg) root.FORK_ARTE.por(bg, hero);
     const put = (box, src, alt) => {
       if (!box) return;
       let img = box.querySelector(':scope > img');

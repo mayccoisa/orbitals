@@ -49,8 +49,7 @@
   padding: 0 var(--fkd-gutter) 28px;
 }
 .fkd-hero-media { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.fkd-hero-art { width: 100%; height: 100%; object-fit: cover; object-position: center 35%; }
-.fkd-hero-art.from-cover { filter: blur(3px); transform: scale(1.03); }
+.fkd-hero-art { position: absolute; inset: 0; }
 .fkd-hero-veil {
   position: absolute; inset: 0;
   background:
@@ -212,7 +211,6 @@
 
 /* modos de desempenho do app: sem transição */
 body.perf-low .fkd-game *, body.perf-handheld .fkd-game *, body.reduce-motion .fkd-game * { transition: none !important; }
-body.perf-low .fkd-hero-art.from-cover, body.perf-handheld .fkd-hero-art.from-cover { filter: none; transform: none; }
 
 /* ---------- fatia 2: estado vazio, chips, Conquistas e Capturas ---------- */
 .fkd-empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 36px 16px; }

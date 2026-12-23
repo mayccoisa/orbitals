@@ -13,6 +13,14 @@ async function perfilConsole(page) {
   }
 }
 
+// Fecha o Museu pelo B, como a pessoa, e confere que o Console voltou: sem isso os casos seguintes rodavam sem tela
+async function voltouAoConsole(page) {
+  const aberto = `document.getElementById('museum')?.classList.contains('on')`;
+  for (let i = 0; i < 5 && await page.evaluate(aberto); i++) { await page.keyboard.press('Escape'); await page.waitForTimeout(900); }
+  if (await page.evaluate(aberto)) return 'B não fechou o Museu';
+  return (await ate(page, `!!(window.FORK_CONSOLE && FORK_CONSOLE.isMounted() && document.querySelector('.fkc'))`, 8000)) ? null : 'o Console não voltou depois do Museu: ' + JSON.stringify(await page.evaluate(`({ tema: FORK_HUB.getTheme && FORK_HUB.getTheme(), montado: FORK_CONSOLE.isMounted(), hub: document.getElementById('forkHub').className, filhos: document.getElementById('forkHub').children.length, app: document.getElementById('app') && document.getElementById('app').className, camadas: [...document.querySelectorAll('.fk-modal-backdrop')].map(e => e.className) })`));
+}
+
 export const FLUXOS_POLIMENTO = [
   {
     id: 'padrao-home-destaques-6-icones',
@@ -367,6 +375,7 @@ export const FLUXOS_POLIMENTO = [
         const l0 = await f.profilesList();
         let p2 = l0.accounts.find(a => a.id !== l0.active);
         if (!p2) p2 = await f.profilesAdd({ name: 'Teste Modo' });
+        window.__perfilAntes = l0.active;
         await f.profilesSwitch(p2.id);
         return p2.id;
       })()`);
@@ -413,7 +422,9 @@ export const FLUXOS_POLIMENTO = [
       if (!(await ate(page, `!document.getElementById('museum')?.classList.contains('on')`, 5000))) {
         return 'Escape não fechou o Museu 3D de volta para o Console';
       }
-      return null;
+      // devolve o perfil de antes: o novo não tem jogo jogado, e os casos seguintes precisam da fileira do Início
+      await page.evaluate(`window.boxshelf.fork.profilesSwitch(window.__perfilAntes)`);
+      return voltouAoConsole(page);
     }
   },
   {
@@ -498,8 +509,7 @@ export const FLUXOS_POLIMENTO = [
       if (stats.visPct < 15 || stats.maxLuma < 60) {
         return 'Museu 3D com biblioteca grande ficou escuro/engolido pelo fog: ' + JSON.stringify(stats);
       }
-      return null;
-    },
-    depois: [{ tecla: 'Escape', pausa: 600 }]
+      return voltouAoConsole(page);
+    }
   }
 ];
