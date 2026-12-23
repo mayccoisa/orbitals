@@ -82,7 +82,86 @@ async function levaDeConquistas(page, h) {
   return avisos().length ? 'sobrou janela de aviso aberta' : null;
 }
 
+// Print feito por outro programa (M2 do Ally, Barra de Jogos) com o jogo aberto: som e aviso na hora, com "Silenciar em jogo"
+async function printDeFora(page, h) {
+  const { app, sleep } = h;
+  await page.evaluate(`(() => { window.__sons = []; window.__play = Sound.play; Sound.play = (n, o) => { __sons.push(n); return __play(n, o); }; })()`);
+  // a semente já usa esta pasta como origem e destino das capturas
+  const pasta = await app.evaluate(() => process.getBuiltinModule('path').join(process.env.ORBITALS_DATA_DIR, 'semente-capturas'));
+  try {
+    const r = await app.evaluate(async ({ nativeImage }, dir) => {
+      const fsp = process.getBuiltinModule('fs/promises'), path = process.getBuiltinModule('path');
+      await fsp.mkdir(dir, { recursive: true });
+      Object.values(global.__e2eCache).find(m => /main[\\/]fork[\\/]index\.js$/.test(m.id)).exports.onGameStart('e2e-print');
+      await new Promise(ok => setTimeout(ok, 300));
+      const px = Buffer.alloc(320 * 180 * 4); for (let i = 0; i < px.length; i += 4) { px[i] = 150; px[i + 1] = 90; px[i + 2] = 60; px[i + 3] = 255; }
+      const f = path.join(dir, `e2e-print-${Date.now()}.png`);
+      await fsp.writeFile(f, nativeImage.createFromBitmap(px, { width: 320, height: 180 }).toPNG());
+      global.__e2ePrint = f; return true;
+    }, pasta);
+    if (!r) return 'não deu para simular o print';
+    let toast = null; const t0 = Date.now();
+    while (Date.now() - t0 < 6000 && !toast) { toast = app.windows().find(w => /toast\.html/.test(w.url())); if (!toast) await sleep(80); }
+    if (!toast) return 'o print de outro programa não abriu aviso com o jogo aberto';
+    const demora = Date.now() - t0;
+    await sleep(500);
+    const txt = await toast.evaluate(() => document.body.innerText).catch(() => '');
+    if (!/Captura salva/i.test(txt)) return `o aviso não diz Captura salva: ${txt.slice(0, 80)}`;
+    if (process.env.ORBITALS_PRINT_AVISO) await toast.screenshot({ path: process.env.ORBITALS_PRINT_AVISO }).catch(() => {});
+    const sons = await page.evaluate(`__sons.filter(n => n === 'shot').length`);
+    if (sons !== 1) return `o som do print tocou ${sons} vez(es), esperado 1`;
+    return demora > 3000 ? `o aviso demorou ${demora} ms` : null;
+  } finally {
+    await page.evaluate(`(() => { Sound.play = window.__play; })()`);
+    await app.evaluate(async () => {
+      const i = Object.values(global.__e2eCache).find(m => /main[\\/]fork[\\/]index\.js$/.test(m.id)); if (i.exports.onGameUndo) i.exports.onGameUndo();
+      if (global.__e2ePrint) await process.getBuiltinModule('fs/promises').rm(global.__e2ePrint, { force: true });
+    });
+  }
+}
+
+// A barra de volume de verdade, na tela: o nível certo, sem pegar o foco da janela do jogo, e some sozinha
+async function barraDeVolume(page, h) {
+  const { app, sleep } = h;
+  const foco = () => app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getFocusedWindow(); return w ? w.id : 0; });
+  const antes = await foco();
+  await app.evaluate(async () => {
+    const id = Object.values(global.__e2eCache).find(m => /main[\\/]fork[\\/]index\.js$/.test(m.id)).id;
+    const req = process.getBuiltinModule('module').createRequire(id);
+    global.__e2eOsd = req('./volume-osd').createVolumeOsd({ log: (...a) => { global.__e2eOsdErro = a.join(' '); } });
+    await global.__e2eOsd.show({ level: 34, muted: false });
+  });
+  try {
+    let w = null; for (let i = 0; i < 40 && !w; i++) { w = app.windows().find(x => /volume-osd\.html/.test(x.url())); if (!w) await sleep(50); }
+    if (!w) return `a barra de volume não abriu (${await app.evaluate(() => global.__e2eOsdErro || '')})`;
+    await sleep(350);
+    const ler = () => w.evaluate(() => { const o = document.getElementById('osd'), p = document.getElementById('bar'), r = o.getBoundingClientRect(); return { num: document.getElementById('num').textContent, val: p.value, larg: p.getBoundingClientRect().width, op: +getComputedStyle(o).opacity, mudo: getComputedStyle(document.querySelector('.off')).display !== 'none', cabe: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; });
+    const a = await ler();
+    if (a.num !== '34' || a.val !== 34 || a.larg < 150 || a.op < 0.95 || a.mudo || !a.cabe) return `barra errada: ${JSON.stringify(a)}`;
+    const dirPrint = process.env.ORBITALS_PRINT_VOLUME;
+    if (dirPrint) await w.screenshot({ path: dirPrint });
+    if ((await foco()) !== antes) return 'a barra de volume pegou o foco';
+    await app.evaluate(() => global.__e2eOsd.show({ level: 34, muted: true }));
+    await sleep(200);
+    if (!(await ler()).mudo) return 'no mudo o ícone não muda';
+    const visivel = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some(x => /volume-osd/.test(x.webContents.getURL()) && x.isVisible()));
+    if (!(await visivel())) return 'a barra não está visível';
+    await sleep(2300);
+    return (await visivel()) ? 'a barra não sumiu sozinha' : null;
+  } finally { await app.evaluate(() => { global.__e2eOsd.dispose(); }); }
+}
+
 export const FLUXOS_NOTIFICACOES = [
+  {
+    id: 'fluxo-console-print-de-fora', tema: 'console', toca: ['main/fork/capture', 'main/fork/notifications', 'main/fork/achievement-toast', 'renderer/fork/captures/capture-sound', 'main/fork/index'],
+    descricao: 'Console: print feito por outro programa com o jogo aberto toca o som e mostra o aviso na hora, uma vez só',
+    rodar: printDeFora
+  },
+  {
+    id: 'fluxo-console-barra-volume', tema: 'console', toca: ['main/fork/volume-osd', 'renderer/fork/overlay/volume-osd', 'main/fork/console-boot'],
+    descricao: 'Console: a barra de volume mostra o nível e o mudo, não pega o foco e some sozinha',
+    rodar: barraDeVolume
+  },
   {
     id: 'fluxo-console-conquista-leva', tema: 'console', toca: TOCA,
     descricao: 'Console: três conquistas juntas abrem empilhadas, com um som só e saída animada',

@@ -260,18 +260,17 @@
         <div class="fkcol-hero-scrim" aria-hidden="true"></div>
         <div class="fkcol-hero-art">${renderCoverVisual(col, entries, false)}</div>
         <div class="fkcol-hero-copy">
-          <div class="fkcol-hero-badges">
+          <div class="fkcol-hero-line">
+            <h1 class="fkl-title">${esc(col.name)}</h1>
             <span class="fkcol-hero-badge">${esc(kindLabel)}</span>
             <span class="fkcol-hero-badge">${ico('game')}${entries.length}</span>
             ${totalHoursTxt ? `<span class="fkcol-hero-badge">${ico('clock')}${esc(totalHoursTxt)}</span>` : ''}
           </div>
-          <h1 class="fkl-title">${esc(col.name)}</h1>
           ${col.description ? `<p class="fkcol-hero-desc">${esc(col.description)}</p>` : ''}
-          <div class="fkcol-hero-actions">
-            <button type="button" class="fkcol-btn-primary" data-col-edit="${esc(col.id)}" data-fx data-fx-group="content" data-fx-id="col-edit" data-fx-hints="ok:${t('Editar e capa')};back:${t('Coleções')}">${t('Editar e capa')}</button>
-            <button type="button" class="fkcol-btn-ghost" data-col-manage="${esc(col.id)}" data-fx data-fx-group="content" data-fx-id="col-manage" data-fx-hints="ok:${t('Gerenciar jogos')};back:${t('Coleções')}">${t('Gerenciar jogos')}</button>
-            <button type="button" class="fkcol-btn-ghost" data-col-back data-fx data-fx-group="content" data-fx-id="col-back" data-fx-hints="ok:${t('Voltar às coleções')};back:${t('Coleções')}">${t('Voltar')}</button>
-          </div>
+        </div>
+        <div class="fkcol-hero-actions">
+          <button type="button" class="fkcol-btn-primary" data-col-edit="${esc(col.id)}" data-fx data-fx-group="content" data-fx-id="col-edit" data-fx-hints="ok:${t('Editar e capa')};back:${t('Coleções')}">${t('Editar e capa')}</button>
+          <button type="button" class="fkcol-btn-ghost" data-col-manage="${esc(col.id)}" data-fx data-fx-group="content" data-fx-id="col-manage" data-fx-hints="ok:${t('Gerenciar jogos')};back:${t('Coleções')}">${t('Gerenciar jogos')}</button>
         </div>
       </div>`;
 
@@ -482,8 +481,6 @@
       const col = st.collections.find(c => c.id === manageBtn.getAttribute('data-col-manage'));
       if (col) openEditor(col, true);
     });
-    const backBtn = wrap.querySelector('[data-col-back]');
-    if (backBtn) backBtn.addEventListener('click', () => backToOverview());
     // um ouvinte só na grade: com muitos jogos os quadros entram e saem (console-vgrid.js)
     const grid = wrap.querySelector('.fkl-grid');
     if (grid) grid.addEventListener('click', ev => {

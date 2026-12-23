@@ -9,11 +9,16 @@ const path = require('path');
 
 const SRC = fs.readFileSync(path.join(__dirname, '..', '..', 'renderer', 'fork', 'theme', 'console-settings.js'), 'utf8');
 
-test('console-settings: barra de status fica visível no topo (antes das linhas roláveis), nunca escondida no fim', () => {
+test('console-settings: o aviso fica embaixo, fora da lista rolável, e nunca na barra de cima (dono, 23/12/2026)', () => {
   const idxStatus = SRC.indexOf('class="fkcs-status"');
   const idxList = SRC.indexOf('class="fkcs-list fk-modal-body"');
-  assert.ok(idxStatus > 0 && idxList > 0, 'status e lista precisam existir');
-  assert.ok(idxStatus < idxList, 'fkcs-status deve ficar acima da lista rolável para ser visível sem rolar');
+  const idxFoot = SRC.indexOf('class="fkcs-foot"');
+  assert.ok(idxStatus > 0 && idxList > 0 && idxFoot > 0, 'status, lista e rodapé precisam existir');
+  assert.ok(idxStatus > idxList && idxStatus < idxFoot, 'o aviso vem depois da lista e antes do rodapé');
+  const css = fs.readFileSync(path.join(__dirname, '..', '..', 'renderer', 'fork', 'theme', 'console-settings.css'), 'utf8');
+  const regra = (css.match(/\n\.fkcs-status\{([^}]*)\}/) || [])[1] || '';
+  assert.match(regra, /position:absolute/, 'solto da lista: aparece sem rolar');
+  assert.match(regra, /bottom:/, 'preso embaixo');
 });
 
 test('console-settings: checkUpdateNow abre a modal do updater quando encontra versão nova', () => {

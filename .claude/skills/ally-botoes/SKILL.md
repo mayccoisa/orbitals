@@ -65,7 +65,7 @@ Reinicie no boot console e **não** abra a área de trabalho (com o Explorer abe
 2. M1 e M2 abrem o Guia: logo ao aparecer o Orbitals, aos 2 min e aos 5 min.
 3. M1 abre o Guia dentro de um jogo.
 4. No Guia, com jogo aberto: Desktop, feche, o analógico move o mouse; Controle, feche, o jogo responde.
-5. Suspenda, volte, aperte M1. Volume sobe e desce.
+5. Suspenda, volte, aperte M1. Volume sobe e desce. No boot de console, a barra com o nível aparece por cima do jogo.
 
 ## Por que quebrou (não repita)
 | Versão | O que se achava | O que era |

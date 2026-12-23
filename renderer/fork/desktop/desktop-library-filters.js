@@ -435,7 +435,7 @@
     }
     if (isAll) {
       return `
-        <button type="button" role="menuitem" class="fkdl-pop-item" data-rc-rescan="1">${ic.refresh}<span>${t('Varrer agora')}</span></button>
+        <button type="button" role="menuitem" class="fkdl-pop-item" data-rc-rescan="1">${ic.refresh}<span>${t('Escanear agora')}</span></button>
         <button type="button" role="menuitem" class="fkdl-pop-item" data-local-quick="addExe">${ic.plus}<span>${t('Adicionar jogo (.exe)')}</span></button>
         <button type="button" role="menuitem" class="fkdl-pop-item" data-open-local="1">${ic.folder}<span>${t('Pastas e Jogos Locais')}</span></button>
       `;

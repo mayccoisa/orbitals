@@ -7,8 +7,14 @@
 .fkcs-l1-text,.fkcs-row-main,.fkcs-account-main,.fkcs-picker-label{flex:1}
 .fkcs-crumb{font-size:var(--fs-cap);letter-spacing:.02em;color:var(--txt-muted);min-height:1.3em}
 .fkcs-title{margin:0;font-size:var(--fs-title);font-weight:300;letter-spacing:-.015em;line-height:1.12;color:var(--txt)}
-.fkcs-status{flex-shrink:0;margin:0 var(--gx) var(--gap);padding:var(--gap) var(--px);border-radius:2px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);font-size:var(--fs-cap);color:var(--txt)}
-.fkcs-status:empty{display:none;margin:0;padding:0;border:0}
+/* o retorno de cada ação fica embaixo, logo acima das dicas, e some sozinho (dono, 23/12/2026: nada na barra de cima) */
+.fkcs-status{position:absolute;left:50%;bottom:calc(max(56px,calc(76 * var(--u))) + var(--gap));z-index:20;transform:translateX(-50%);box-sizing:border-box;width:max-content;max-width:min(78%,calc(1100 * var(--u)));padding:var(--gap) var(--px);border-radius:12px;background:var(--picker-bg);border:1px solid rgba(255,255,255,.2);box-shadow:0 14px 36px rgba(0,0,0,.55);font-size:var(--fs-body);line-height:1.35;color:var(--txt);text-align:center;pointer-events:none}
+.fkcs-status:empty{display:none}
+.fkcs-status.is-new{animation:fkcsStatusIn 200ms var(--ease) both}
+@keyframes fkcsStatusIn{from{opacity:0;transform:translate(-50%,8px)}}
+body.perf-low .fkcs-status,body.perf-handheld .fkcs-status,body.reduce-motion .fkcs-status{animation:none}
+/* janela aberta a partir das Configurações fica na frente delas: a camada comum é 80 e a das Configurações, 1200 */
+.fkcs-backdrop ~ .fk-modal-backdrop{z-index:var(--fk-z-modal,1200)}
 .fkcs-l1{flex:1;min-height:0;display:flex;justify-content:center;padding:var(--gap) var(--gx) var(--px)}
 .fkcs-l1-list{width:min(100%,max(720px,calc(1120 * var(--u))));min-height:0;overflow-y:auto;padding:4px 6px var(--px)}
 :is(.fkcs-l1-list,.fkcs-list,.fkcs-picker-list)::-webkit-scrollbar{width:3px}
@@ -47,7 +53,7 @@
 .fkcs-switch.is-on span{transform:translate(calc(max(42px,calc(50 * var(--u))) - max(22px,calc(26 * var(--u))) + 3px),-50%);background:#0b0d12}
 .fkcs-sel-val,.fkcs-link-val{font-size:var(--fs-body);color:var(--txt-2);white-space:nowrap}
 .fkcs-btn{display:inline-flex;align-items:center;justify-content:center;min-height:var(--btn-h);padding:0 var(--px);border-radius:999px;background:rgba(255,255,255,.11);color:var(--txt);font-size:var(--fs-label);font-weight:500;transition:background-color 150ms,color 150ms}
-.fkcs-row.fk-pad-focus .fkcs-btn{background:#fff;color:#0b0d12;box-shadow:0 0 0 2px #0b0d12,0 0 0 4px rgba(255,255,255,.9)}
+.fkcs-row.fk-pad-focus .fkcs-btn{background:#fff;color:#0b0d12}
 .fkcs-chev{font-size:var(--fs-item);color:var(--txt-muted);line-height:1}
 .fkcs-flag,.fkcs-swatch{display:inline-flex;align-items:center;justify-content:center;width:max(24px,calc(30 * var(--u)));height:max(16px,calc(20 * var(--u)));border-radius:2px;overflow:hidden;border:1px solid rgba(255,255,255,.2);flex-shrink:0}
 .fkcs-flag.is-sm,.fkcs-swatch.is-sm{width:max(20px,calc(24 * var(--u)));height:max(14px,calc(16 * var(--u)))}

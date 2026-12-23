@@ -274,8 +274,8 @@
           <button type="button" class="fkdl-view-opt${uiState.platView === 'grid' ? ' sel' : ''}" data-fkdl-pview="grid" title="${t('Grade')}">${ICONS.library}<span>${t('Grade')}</span></button>
           <button type="button" class="fkdl-view-opt${uiState.platView === 'showcase' ? ' sel' : ''}" data-fkdl-pview="showcase" title="${t('Vitrine')}">${ICONS.showcase}<span>${t('Vitrine')}</span></button>
         </div>
-        <button type="button" class="fkdl-btn" data-rc-rescan="1" title="${t('Varrer emuladores, lojas e jogos locais')}">${ICONS.refresh}<span>${t('Varrer agora')}</span></button>
-        <button type="button" class="fkdl-btn is-ico" data-rc-scanlog="1" title="${t('Histórico de varreduras')}" aria-label="${t('Histórico de varreduras')}">${ICONS.clock}</button>
+        <button type="button" class="fkdl-btn" data-rc-rescan="1" title="${t('Escanear emuladores, lojas e jogos locais')}">${ICONS.refresh}<span>${t('Escanear agora')}</span></button>
+        <button type="button" class="fkdl-btn is-ico" data-rc-scanlog="1" title="${t('Histórico de escaneamentos')}" aria-label="${t('Histórico de escaneamentos')}">${ICONS.clock}</button>
         <button type="button" class="fkdl-btn" data-open-local="1" title="${t('Jogos locais')}">${ICONS.folder}<span>${t('Jogos locais')}</span></button>
       `;
     }

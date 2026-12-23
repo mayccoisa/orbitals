@@ -99,10 +99,10 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
   function scanSection() {
     const M = window.FORK_LIBRARY_SCAN;
     if (!M || !snap.scan) return '';
-    return sec(t('Varredura da biblioteca'), t('Procura jogos novos e os que sumiram em cada plataforma. Nunca começa com um jogo aberto.'), card(
-      row(t('Varrer sozinho'), t('Vale para esta conta do Orbitals.'), `<span data-cfg="lojas.scanEvery">${sel('scan.every', M.EVERY(), snap.scan.every, t('Varrer sozinho'))}</span>`)
-      + row(t('Histórico de varreduras'), t('O saldo de cada varredura'), btn('scanLog', t('Abrir')))),
-    btn('scanNow', t('Varrer agora')));
+    return sec(t('Escaneamento da biblioteca'), t('Procura jogos novos e os que sumiram em cada plataforma. Nunca começa com um jogo aberto.'), card(
+      row(t('Escanear sozinho'), t('Vale para esta conta do Orbitals.'), `<span data-cfg="lojas.scanEvery">${sel('scan.every', M.EVERY(), snap.scan.every, t('Escanear sozinho'))}</span>`)
+      + row(t('Histórico de escaneamentos'), t('O saldo de cada escaneamento'), btn('scanLog', t('Abrir')))),
+    btn('scanNow', t('Escanear agora')));
   }
 
   // ---------- Biblioteca ----------
@@ -333,7 +333,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
   }
 
   async function onSelect(id, v) {
-    if (id === 'scan.every') { snap.scan = await api().libraryScanSetEvery(v); return t('Frequência da varredura salva.'); }
+    if (id === 'scan.every') { snap.scan = await api().libraryScanSetEvery(v); return t('Frequência do escaneamento salva.'); }
     if (id === 'profiles.autoLogin' && api() && api().profilesSetAutoLogin) {
       const res = await api().profilesSetAutoLogin(v || '');
       if (res) snap.profiles = res;
@@ -379,7 +379,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
       case 'scanLocal': { if (!f.localScan) return ''; await step('scanLocal', () => f.localScan()); if (f.localState) env.set('local', await f.localState()); return t('Procura concluída.'); }
       case 'addExe': { if (!f.localPickAndAddExe) return ''; const r = await f.localPickAndAddExe(); if (r && r.state) env.set('local', r.state); return r && r.canceled ? '' : t('Jogo adicionado.'); }
       case 'openLocalModal': env.openTool('local'); return '';
-      case 'scanNow': window.FORK_HUB.scanLibrary(); return t('Varredura iniciada.');
+      case 'scanNow': window.FORK_HUB.scanLibrary(); return t('Escaneamento iniciado.');
       case 'scanLog': env.openTool('library-scan'); return '';
       case 'openLibLogs': env.openTool('local-logs'); return '';
       case 'recompOpen': if (f.recompOpenLauncher) await f.recompOpenLauncher(); return '';

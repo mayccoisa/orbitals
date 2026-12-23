@@ -7,6 +7,7 @@
   if (!f || !f.onCapturesChanged) return;
   f.onCapturesChanged(d => {
     if (!d || !(Number(d.captured) > 0) || !window.Sound) return;
-    try { window.Sound.play('shot'); } catch {}
+    try { window.Sound.play('shot'); } catch (e) { console.warn('[fork:capturas] som do print', e); }
+    if (typeof window.soundOff === 'function') setTimeout(window.soundOff, 800); // com jogo aberto, o som volta a dormir (soundOff só age aí)
   });
 })();

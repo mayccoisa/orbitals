@@ -14,6 +14,7 @@
   let pillEl = null;
   let pillClick = null; // tarefa que abre uma janela ao clicar
   let scanEnd = null;
+  let scanManual = false; // escaneamento pedido pela pessoa: no fim a janela abre com o resultado
   let toastRoot = null;
   let prevHubSyncing = false;
   let prevHubErr = '';
@@ -163,7 +164,8 @@
   function onLibraryScan(v) {
     if (!v || !root.FORK_HUB || !root.FORK_HUB.loadLibraryScan) return;
     clearTimeout(scanEnd);
-    if (v.running) clearTask('localScan');
+    if (v.running) { clearTask('localScan'); scanManual = v.tipo === 'manual'; }
+    else if (scanManual) { scanManual = false; showScanResult(40); }
     root.FORK_HUB.loadLibraryScan().then(m => {
       const text = m && m.pillText(v);
       if (!text) return;
@@ -171,6 +173,17 @@
       setTask('libraryScan', text, { pct, onClick: () => root.FORK_HUB.openTool('library-scan') });
       if (!v.running) scanEnd = setTimeout(() => clearTask('libraryScan'), 12000);
     });
+  }
+
+  // Fim do escaneamento pedido (dono, 23/12/2026): a janela abre com o resultado. O automático nunca abre janela, e com um
+  // jogo rodando ou outra janela na frente ela espera a vez (até 1 min), para não tomar o controle da mão da pessoa.
+  function showScanResult(left) {
+    if (document.getElementById('fkLibraryScan')) return; // já está aberta e virou resultado
+    const top = root.FORK_MODAL && root.FORK_MODAL.top();
+    const busy = document.hidden || document.body.classList.contains('fk-game-running') || (top && !top.classList.contains('fkcs-backdrop'))
+      || !!document.querySelector('.fkf-layer, .fkg-lightbox, .fkcs-picker-backdrop, .fkcs-osk');
+    if (!busy) root.FORK_HUB.openTool('library-scan', { auto: true });
+    else if (left > 0) setTimeout(() => showScanResult(left - 1), 1500);
   }
 
   function onLocal(info) {
@@ -191,10 +204,10 @@
     }
     if (phase === 'error') {
       clearTask('localScan');
-      toast(t('Erro ao varrer jogos locais'), String(info.message || info.error || ''), { kind: 'err', dedupeKey: 'local:err' });
+      toast(t('Erro ao escanear jogos locais'), String(info.message || info.error || ''), { kind: 'err', dedupeKey: 'local:err' });
       return;
     }
-    setTask('localScan', info.message || t('Varrendo jogos locais…'));
+    setTask('localScan', info.message || t('Escaneando jogos locais…'));
   }
 
   function onAchievements(info) {

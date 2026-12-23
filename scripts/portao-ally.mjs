@@ -17,6 +17,7 @@ export const CONTRATOS = {
   'tests/fork/ally-maratona.test.js': 7, // 280 histórias de uso sorteadas, sempre as mesmas
   'tests/fork/ally-caminho.test.js': 21, // da tela até o chip, e as cercas
   'tests/fork/ally-botoes-contrato.test.js': 20,
+  'tests/fork/volume-barra.test.js': 5, // o nível chega à tela sem nunca mexer nas teclas
   'tests/fork/icones-contrato.test.js': 4,
   'tests/fork/ally-controller.test.js': 25,
   'tests/fork/guide-m1-hotkey.test.js': 8

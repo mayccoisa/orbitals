@@ -37,3 +37,12 @@ Três fatias prontas em 22/12/2026 na branch `nightling`. Testes: `tests/fork/li
 - Recompilações são lidas alguns segundos depois do boot; a varredura espera essa leitura, senão o saldo daria um salto na segunda.
 - A conta da Steam só aparece com a chave da API e o SteamID salvos; sem isso a linha mostra só os instalados.
 - Falta ver com a conta real da Steam do dono e com a biblioteca de mil jogos.
+
+## Ajustes pedidos em 23/12/2026
+
+| # | Decisão | Origem |
+| --- | --- | --- |
+| D9 | O nome na tela é **Escanear / escaneamento**. Código, ids e este plano continuam com "varredura". | Dono |
+| D10 | Escaneamento **manual** abre a janela do resultado sozinho no fim, nos dois modos, também se a pessoa fechou a janela no meio. Espera se houver jogo aberto ou outra camada na frente. O automático nunca abre janela. | Dono |
+| D11 | Nas Configurações do Console a janela abria atrás da tela (z-index 80 contra 1200) e o aviso pequeno ficava escondido: agora os dois ficam na frente. Caso `fluxo-console-config-escanear`. | Bug |
+| D12 | Avisos das Configurações do Console ficam embaixo, acima das dicas, e somem em 5 s. | Dono |

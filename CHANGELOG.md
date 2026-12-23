@@ -2,6 +2,22 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.39.0-nightling.5] - 2026-12-23
+
+### Novidades
+- **Som e aviso na hora do print:** com o jogo aberto, o print toca o som e mostra "Captura salva" no canto da tela, mesmo com Silenciar em jogo ligado. Vale também para prints feitos por outros programas, como a Barra de Jogos, nas pastas de origem das suas capturas. Se o print pelo atalho do Orbitals falhar, ele avisa.
+- **Barra de volume no modo Console:** quando o aparelho inicia direto no Orbitals, mudar o volume mostra uma barra com o nível.
+
+### Melhorias e Correções
+- **Escanear no lugar de varrer:** o nome mudou em todas as telas.
+- **Escanear agora nas Configurações:** a janela com o andamento abre na frente. Se você fechar, o andamento continua no canto e a janela volta com o resultado no fim.
+- **Configurações no modo Console:** os avisos saíram do topo. Eles aparecem embaixo e somem sozinhos.
+- **Capturas do jogo no modo Console:** a imagem abre com uma seta de cada lado, sem a fileira de botões embaixo.
+- **Notícias no modo Console:** A entra na notícia e já para em Ler matéria completa. As setas para os lados só andam entre os botões, para cima e para baixo rolam o texto, e B volta à lista. O contorno da notícia escolhida aparece inteiro.
+- **Coleções no modo Console:** o cabeçalho virou uma faixa fina, com metade da altura, sem o botão Voltar, com Editar e capa e Gerenciar jogos no canto do cartão. B volta às coleções.
+- **Loja no modo Console:** o contorno do cartão escolhido aparece inteiro.
+- **Página do jogo na Loja:** ofertas e lançamentos abrem em tela cheia, com as imagens da Steam para passar uma a uma e ampliar.
+
 ## [1.39.0-nightling.4] - 2026-12-23
 
 ### Melhorias e Correções

@@ -26,8 +26,8 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Sem pasta": "No folder",
   "Atualizar pasta": "Refresh folder",
   "Atualizar jogos desta pasta": "Refresh games in this folder",
-  "Pasta varrida e biblioteca atualizada.": "Folder scanned and library refreshed.",
-  "{n} jogos na biblioteca · varre a pasta em busca de jogos novos": "{n} games in the library · scans the folder for new games",
+  "Pasta escaneada e biblioteca atualizada.": "Folder scanned and library refreshed.",
+  "{n} jogos na biblioteca · escaneia a pasta em busca de jogos novos": "{n} games in the library · scans the folder for new games",
   "{console} adicionado. Configure o emulador e a pasta de jogos.": "{console} added. Set up the emulator and the games folder.",
 
   // Configurações do Console › Som
@@ -136,7 +136,7 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Escanear": "Scan",
   "Escanear pastas de saves e verificar novas cópias": "Scan save folders and check for new backups",
   "Escaneando pastas de saves e verificando novas cópias…": "Scanning save folders and checking for new backups…",
-  "Varredura concluída: {n} entradas verificadas.": "Scan complete: {n} entries checked.",
+  "Escaneamento concluído: {n} entradas verificadas.": "Scan complete: {n} entries checked.",
   "Sair do tema oculto?": "Leave hidden theme?",
   "O tema {nome} fica ativo apenas nesta sessão. Se sair agora, o Orbitals volta para o tema padrão.": "The {nome} theme is active only for this session. If you leave now, Orbitals will return to the default theme.",
   "Continuar com o tema": "Keep theme",

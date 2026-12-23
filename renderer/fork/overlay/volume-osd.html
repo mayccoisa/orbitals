@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'">
+  <title>Orbitals · Volume</title>
+  <link rel="stylesheet" href="volume-osd.css">
+</head>
+<body>
+  <div id="osd" class="osd">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path class="on" d="M15 9.5a3.5 3.5 0 0 1 0 5"/><path class="on alto" d="M17.8 7a7 7 0 0 1 0 10"/><path class="off" d="m16 9.5 5 5M21 9.5l-5 5"/></svg>
+    <progress id="bar" max="100" value="0"></progress>
+    <b id="num">0</b>
+  </div>
+  <script src="volume-osd.js"></script>
+</body>
+</html>

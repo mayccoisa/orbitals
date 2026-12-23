@@ -166,7 +166,7 @@ test('fontes: jogo adicionado à mão e local ficam fora da comparação', () =>
 });
 
 test('tela: textos do aviso e registro antigo sem resumo', () => {
-  assert.equal(UI.pillText({ running: true, done: 2, total: 14, fontes: [{ nome: 'Steam', estado: 'lendo' }] }), 'Varrendo Steam (3 de 14)');
+  assert.equal(UI.pillText({ running: true, done: 2, total: 14, fontes: [{ nome: 'Steam', estado: 'lendo' }] }), 'Escaneando Steam (3 de 14)');
   assert.equal(UI.pillText({ running: false, fontes: [], result: { fontes: [] } }), 'Biblioteca em dia');
   assert.equal(UI.pillText({ running: false, fontes: [], result: { fontes: [{ tipo: 'emulador', novos: 1, sumidos: 2 }] } }), '1 novo · 2 não encontrados');
   assert.equal(UI.signed(-3), '−3');

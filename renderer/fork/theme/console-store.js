@@ -351,8 +351,11 @@
     layerOpener = null;
     layerData = null;
     el.hidden = true;
+    el.classList.remove('is-page');
+    const view = el.querySelector('.fks-viewer');
     el.innerHTML = '';
     if (eng) {
+      if (view) eng.popLayer(view);
       eng.popLayer(el);
       if (prev && prev.isConnected) eng.focus(prev, 'restore');
     }
@@ -372,13 +375,18 @@
     return el;
   }
 
+  const ARROW = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+  const shotUrl = s => safeImg((s && (s.full || s.thumb)) || '');
+
+  // Página do jogo na Loja (oferta ou lançamento), em tela cheia: a imagem escolhida é o fundo da página
   function paintOfferModal() {
     if (!isLayerOpen() || layerMode !== 'offer' || !layerData) return;
     const { item, detail, loading, shots, activeShot } = layerData;
     const matched = st ? matchLibraryByApp(item, st.libIdx) : null;
     const title = (detail && detail.name) || item.name || t('Oferta');
-    const stageUrl = safeImg((shots[activeShot] && shots[activeShot].full) || (detail && detail.headerImage) || item.image);
+    const bgUrl = shotUrl(shots[activeShot]) || safeImg((detail && detail.headerImage) || item.image);
     const steamLogo = platLogoOf('steam');
+    const soon = !!item.isComingSoon || !!(st && st.tab === 'upcoming');
     const disc = detail && detail.discountPct > 0 ? detail.discountPct : item.discountPct;
     const origPrice = (detail && detail.originalPriceText) || item.originalPriceText;
     const nowPrice = (detail && detail.priceText) || item.priceText || t('Ver na Steam');
@@ -388,44 +396,43 @@
     if (detail && detail.genres && detail.genres.length) facts.push(t('Gêneros: {v}', { v: detail.genres.join(' · ') }));
     if (detail && detail.metacritic) facts.push(`Metacritic: ${detail.metacritic}`);
     const steamUrl = safeUrl(item.url) || (item.appid ? `https://store.steampowered.com/app/${item.appid}/` : '');
+    const more = `${shots.length > 1 ? `lbrb:${t('Outra imagem')};` : ''}back:${t('Loja')}`;
 
-    layerEl.innerHTML = `<div class="fks-backdrop" data-fks-close></div>
-      <div class="fks-offer-dialog" role="dialog" aria-modal="true" aria-label="${esc(title)}">
-        <div class="fks-offer-media">
-          <div class="fks-offer-stage">${stageUrl ? `<img src="${esc(stageUrl)}" alt="${esc(title)}">` : ico('store')}</div>
-          ${shots.length ? `<div class="fks-offer-shots">${shots.map((s, i) => `<button type="button" class="fks-shot-btn${i === activeShot ? ' sel' : ''}" data-sshot="${i}" data-fx data-fx-group="store-offer" data-fx-id="so-shot-${i}" data-fx-hints="ok:${t('Ampliar captura')};back:${t('Fechar')}"><img src="${esc(safeImg(s.thumb || s.full))}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
-        </div>
-        <div class="fks-offer-copy">
-          <div class="fks-hero-pills">
-            ${(item.isComingSoon || (st && st.tab === 'upcoming')) ? '' : `<span class="fks-pill">${steamLogo ? `<img class="fkc-plat-inline" src="${esc(steamLogo)}" alt="${esc(t('Loja Steam'))}">` : esc(t('Loja Steam'))}</span>`}
+    layerEl.innerHTML = `<div class="fks-page" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+        <div class="fks-page-bg" aria-hidden="true">${bgUrl ? `<img src="${esc(bgUrl)}" alt="">` : ''}</div>
+        <button type="button" class="fks-page-x" data-fks-close tabindex="-1" aria-label="${t('Voltar para a Loja')}">${ARROW('M6 6l12 12M18 6 6 18')}</button>
+        <div class="fks-page-copy">
+          <div class="fks-page-pills">
+            ${soon ? '' : `<span class="fks-pill">${steamLogo ? `<img class="fkc-plat-inline" src="${esc(steamLogo)}" alt="${esc(t('Loja Steam'))}">` : esc(t('Loja Steam'))}</span>`}
             ${item.inWishlist ? `<span class="fks-pill is-sel">${ico('heart')}${t('Na lista de desejos')}</span>` : ''}
             ${matched ? `<span class="fks-pill">${ico('library')}${t('Na sua biblioteca')}</span>` : ''}
             ${detail && detail.controllerLabel ? `<span class="fks-pill">${ico('game')}${esc(detail.controllerLabel)}</span>` : ''}
           </div>
-          <h2 class="fks-offer-title">${esc(title)}</h2>
-          <div class="fks-offer-price-box">
-            ${item.isComingSoon
-              ? `<span class="fks-price-now">${esc((detail && detail.releaseDateText) || item.releaseDateText || t('Em breve'))}</span>`
+          <h2 class="fks-page-title">${esc(title)}</h2>
+          <div class="fks-page-price">
+            ${soon
+              ? `${ico('calendar')}<span class="fks-price-now">${esc((detail && detail.releaseDateText) || item.releaseDateText || t('Em breve'))}</span>${item.releaseCountdown ? `<span class="fks-pill">${esc(item.releaseCountdown)}</span>` : ''}`
               : `${disc > 0 ? `<span class="fks-off">-${Number(disc)}%</span>` : ''}${disc > 0 && origPrice ? `<span class="fks-price-old">${esc(origPrice)}</span>` : ''}<span class="fks-price-now">${esc(nowPrice)}</span>`}
           </div>
-          <p class="fks-offer-desc">${esc(desc)}</p>
-          ${facts.length ? `<div class="fks-offer-facts">${esc(facts.join(' · '))}</div>` : ''}
-          <div class="fks-offer-actions">
-            ${steamUrl ? `<button type="button" class="fkc-btn fks-btn-primary" data-so="open" data-fx data-fx-group="store-offer" data-fx-id="so-open" data-fx-default data-fx-hints="ok:${t('Abrir na Steam')};back:${t('Fechar')}">${ico('external')}<span>${t('Abrir na Steam')}</span></button>` : ''}
-            ${matched ? `<button type="button" class="fkc-btn" data-so="lib" data-fx data-fx-group="store-offer" data-fx-id="so-lib" data-fx-hints="ok:${t('Abrir na Biblioteca')};back:${t('Fechar')}">${ico('library')}<span>${t('Ver na Biblioteca')}</span></button>` : ''}
-            <button type="button" class="fkc-btn" data-fks-close data-fx data-fx-group="store-offer" data-fx-id="so-close" data-fx-hints="ok:${t('Fechar')};back:${t('Fechar')}">${t('Fechar')}</button>
+          <p class="fks-page-desc">${esc(desc)}</p>
+          ${facts.length ? `<div class="fks-page-facts">${facts.map(f => `<span>${esc(f)}</span>`).join('')}</div>` : ''}
+          <div class="fks-page-actions">
+            ${steamUrl ? `<button type="button" class="fkc-btn fks-btn-primary" data-so="open" data-fx data-fx-group="store-offer" data-fx-id="so-open" data-fx-default data-fx-hints="ok:${t('Abrir na Steam')};${more}">${ico('external')}<span>${t('Abrir na Steam')}</span></button>` : ''}
+            ${matched ? `<button type="button" class="fkc-btn" data-so="lib" data-fx data-fx-group="store-offer" data-fx-id="so-lib" data-fx-hints="ok:${t('Abrir na Biblioteca')};${more}">${ico('library')}<span>${t('Ver na Biblioteca')}</span></button>` : ''}
           </div>
         </div>
+        ${shots.length ? `<div class="fks-page-shots">
+          <span class="fks-page-count">${t('Imagem {n} de {total}', { n: activeShot + 1, total: shots.length })}</span>
+          <div class="fks-page-strip">${shots.map((s, i) => `<button type="button" class="fks-shot-btn${i === activeShot ? ' sel' : ''}" data-sshot="${i}" data-fx data-fx-group="store-shots" data-fx-id="so-shot-${i}" aria-label="${t('Imagem {n} de {total}', { n: i + 1, total: shots.length })}" data-fx-hints="ok:${t('Tela cheia')};${more}"><img src="${esc(safeImg(s.thumb || s.full))}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div>
+        </div>` : ''}
       </div>`;
 
     layerEl.querySelectorAll('[data-fks-close]').forEach(b => b.addEventListener('click', closeLayer));
-    layerEl.querySelectorAll('[data-sshot]').forEach(b => b.addEventListener('click', () => {
-      if (!layerData) return;
-      layerData.activeShot = Number(b.getAttribute('data-sshot')) || 0;
-      paintOfferModal();
-      const target = layerEl && layerEl.querySelector(`[data-fx-id="so-shot-${layerData.activeShot}"]`);
-      if (target && st && st.engine) st.engine.focus(target, 'restore');
-    }));
+    layerEl.querySelectorAll('[data-sshot]').forEach(b => {
+      const i = Number(b.getAttribute('data-sshot')) || 0;
+      b.addEventListener('focus', () => showShot(i)); // andar pelas miniaturas já troca a imagem grande
+      b.addEventListener('click', () => { showShot(i); openViewer(b); });
+    });
     const openBtn = layerEl.querySelector('[data-so="open"]');
     if (openBtn && steamUrl) openBtn.addEventListener('click', () => {
       if (root.boxshelf && root.boxshelf.openExternal) root.boxshelf.openExternal(steamUrl);
@@ -438,6 +445,87 @@
         ctx.openDetails(matched.game, matched.shelf);
       });
     }
+  }
+
+  // Troca a imagem grande sem redesenhar a página (o foco e a rolagem das miniaturas ficam onde estão)
+  function showShot(i) {
+    if (!layerData || !layerEl || i === layerData.activeShot || !layerData.shots[i]) return;
+    layerData.activeShot = i;
+    const url = shotUrl(layerData.shots[i]);
+    const n = t('Imagem {n} de {total}', { n: i + 1, total: layerData.shots.length });
+    const bg = layerEl.querySelector('.fks-page-bg');
+    if (bg && url) {
+      const img = document.createElement('img');
+      img.alt = '';
+      img.onload = () => { if (layerData && layerData.activeShot === i && bg.isConnected) bg.replaceChildren(img); };
+      img.src = url; // a anterior fica na tela até a nova chegar
+    }
+    const count = layerEl.querySelector('.fks-page-count');
+    if (count) count.textContent = n;
+    layerEl.querySelectorAll('[data-sshot]').forEach((b, k) => b.classList.toggle('sel', k === i));
+    const view = layerEl.querySelector('.fks-viewer');
+    if (view) {
+      view.querySelector('.fkg-lb-img').src = url;
+      view.querySelector('.fkg-lb-count').textContent = n;
+    }
+  }
+  function stepShot(delta) {
+    const n = layerData ? layerData.shots.length : 0;
+    if (n < 2) return;
+    showShot((layerData.activeShot + delta + n) % n);
+    const b = layerEl.querySelector(`[data-sshot="${layerData.activeShot}"]`);
+    if (b && b.scrollIntoView) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+
+  // A na miniatura: só a imagem, com uma seta de cada lado (mesmo desenho das capturas do jogo)
+  function openViewer() {
+    if (!layerData || !st || !st.engine || layerEl.querySelector('.fks-viewer')) return;
+    const { shots, activeShot } = layerData;
+    const many = shots.length > 1;
+    const v = document.createElement('div');
+    v.className = 'fkg-lightbox fks-viewer';
+    v.setAttribute('role', 'dialog');
+    v.setAttribute('aria-modal', 'true');
+    v.setAttribute('aria-label', t('Imagens do jogo'));
+    v.setAttribute('data-fx-hints', `${many ? `lbrb:${t('Outra imagem')};` : ''}back:${t('Fechar')}`);
+    v.innerHTML = `<div class="fkg-lb-backdrop"></div>
+      <div class="fkg-lb-dialog">
+        <header class="fkg-lb-head"><span class="fkg-lb-title">${esc((layerData.detail && layerData.detail.name) || layerData.item.name || '')}</span><span class="fkg-lb-count">${t('Imagem {n} de {total}', { n: activeShot + 1, total: shots.length })}</span></header>
+        <div class="fkg-lb-main">
+          ${many ? `<button type="button" class="fkg-lb-nav" data-v="-1" tabindex="-1" aria-label="${t('Anterior')}">${ARROW('m15 5-7 7 7 7')}</button>` : ''}
+          <div class="fkg-lb-stage" tabindex="-1" data-fx data-fx-default data-fx-group="store-view" data-fx-id="sv-stage"><img class="fkg-lb-img" src="${esc(shotUrl(shots[activeShot]))}" alt=""></div>
+          ${many ? `<button type="button" class="fkg-lb-nav" data-v="1" tabindex="-1" aria-label="${t('Próxima')}">${ARROW('m9 5 7 7-7 7')}</button>` : ''}
+        </div>
+      </div>`;
+    const eng = st.engine;
+    const close = () => {
+      v.remove();
+      eng.popLayer(v);
+      const b = layerEl && layerData && layerEl.querySelector(`[data-sshot="${layerData.activeShot}"]`);
+      if (b) eng.focus(b);
+    };
+    v.querySelector('.fkg-lb-backdrop').addEventListener('click', close);
+    v.querySelectorAll('[data-v]').forEach(b => b.addEventListener('click', () => stepShot(Number(b.getAttribute('data-v')))));
+    layerEl.appendChild(v);
+    eng.pushLayer(v, act => {
+      if (act === 'back') close();
+      else if (act === 'left' || act === 'lb' || act === 'lt') stepShot(-1);
+      else if (act === 'right' || act === 'rb' || act === 'rt') stepShot(1);
+      return true;
+    }, 'store-view');
+    eng.focus(v.querySelector('.fkg-lb-stage'), 'restore');
+  }
+
+  function offerAction(act) {
+    if (act === 'back') { closeLayer(); return true; }
+    if (act === 'lb' || act === 'lt' || act === 'rb' || act === 'rt') {
+      const f = st && st.engine.focused();
+      stepShot(act[0] === 'r' ? 1 : -1);
+      const b = f && f.hasAttribute('data-sshot') && layerEl.querySelector(`[data-sshot="${layerData.activeShot}"]`);
+      if (b) st.engine.focus(b);
+      return true;
+    }
+    return act === 'x' || act === 'y'; // atalhos da Loja de baixo não valem aqui
   }
 
   function openOfferModal(item, opener) {
@@ -460,10 +548,8 @@
     };
     el.hidden = false;
     paintOfferModal();
-    st.engine.pushLayer(el, act => {
-      if (act === 'back') { closeLayer(); return true; }
-      return false;
-    }, 'store-offer');
+    el.classList.add('is-page');
+    st.engine.pushLayer(el, offerAction, 'store-offer');
     const openDef = el.querySelector('[data-fx-default]');
     if (openDef) st.engine.focus(openDef, 'restore');
 

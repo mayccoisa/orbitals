@@ -129,6 +129,8 @@
     let rowIdx = 0;
     let picker = null; // { rowId, title, sub, opts: [[k, label]], curKey, idx }
     let statusMsg = '';
+    let statusShown = '';
+    let statusTimer = 0;
     let back = null;
     let snap = { hub: null, consoleBoot: null, updater: null, local: null, captures: null, guide: null, discord: null, profiles: null, soundPacks: [] };
     async function loadSnapshot() {
@@ -821,7 +823,6 @@
               <h1 class="fkcs-title">${esc(heading)}</h1>
             </div>
           </header>
-          <div class="fkcs-status" aria-live="polite">${statusMsg ? esc(statusMsg) : ''}</div>
           ${level === 1
             ? (PS5() && PS5().l1Html ? PS5().l1Html(CATS, catIdx, catMeta, esc, t) : '')
             : `
@@ -847,6 +848,7 @@
                 </button>`).join('')}
             </div>
           </div>`}
+          <div class="fkcs-status" aria-live="polite">${statusMsg ? esc(statusMsg) : ''}</div>
           <footer class="fkcs-foot" data-cs-foot></footer>
           ${pickerHtml()}
         </div>`;
@@ -884,7 +886,23 @@
           });
         });
       }
+      armStatus();
       syncFocus(true);
+    }
+    // o aviso some sozinho; "Procurando…" fica até a resposta chegar
+    function armStatus() {
+      if (statusMsg === statusShown) return;
+      statusShown = statusMsg;
+      clearTimeout(statusTimer);
+      if (!statusMsg) return;
+      const el = back.querySelector('.fkcs-status');
+      if (el) el.classList.add('is-new');
+      if (/…$/.test(statusMsg)) return;
+      statusTimer = setTimeout(() => {
+        statusMsg = statusShown = '';
+        const cur = back && back.querySelector('.fkcs-status');
+        if (cur) cur.textContent = '';
+      }, 5000);
     }
     back = window.FORK_MODAL.open({
       id: 'fkConsoleSettings',
@@ -892,7 +910,7 @@
       ariaLabel: t('Configurações'),
       html: '<div class="fkcs-shell fkcs-panel"></div>',
       onAction: handleAction,
-      onClose: () => { back = null; }
+      onClose: () => { clearTimeout(statusTimer); back = null; }
     });
     paint();
     loadSnapshot();

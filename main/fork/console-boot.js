@@ -421,6 +421,63 @@ internal static class MeuHubShellHost {
     }
   }
 
+  // Tells Orbitals the level after each change, so it draws the bar Explorer would. It only reads, on a thread of its own:
+  // the volume keys never depend on it, and any program changing the volume (the sign-in guardian included) is seen.
+  private static Func<string> readVolume = ReadVolume; // the test swaps it
+  private static volatile bool volumePressed; // at 0 or 100 a press changes nothing, and the bar shows all the same
+
+  private static string ReadVolume() {
+    object en = null, ep = null;
+    IMMDevice dev = null;
+    try {
+      en = new MMDeviceEnumerator();
+      if (((IMMDeviceEnumerator)en).GetDefaultAudioEndpoint(0, 1, out dev) != 0 || dev == null) return "";
+      Guid iid = typeof(IAudioEndpointVolume).GUID;
+      if (dev.Activate(ref iid, 23, IntPtr.Zero, out ep) != 0) return "";
+      float level;
+      bool muted;
+      IAudioEndpointVolume vol = (IAudioEndpointVolume)ep;
+      if (vol.GetMasterVolumeLevelScalar(out level) != 0 || vol.GetMute(out muted) != 0) return "";
+      return ((int)Math.Round(level * 100)) + " " + (muted ? "1" : "0");
+    } finally {
+      if (ep != null) Marshal.ReleaseComObject(ep);
+      if (dev != null) Marshal.ReleaseComObject(dev);
+      if (en != null) Marshal.ReleaseComObject(en);
+    }
+  }
+
+  // A failed reading (no output device, say) is tried again later: it never ends the report nor touches the keys
+  private static void ReportVolume(Func<bool> want) {
+    string last = "", failed = "";
+    bool on = false;
+    int checkedAt = Environment.TickCount - 5000;
+    while (true) {
+      int pause = 1000;
+      try {
+        if (Environment.TickCount - checkedAt >= 2000) {
+          checkedAt = Environment.TickCount;
+          bool was = on;
+          on = want();
+          if (on != was) last = "";
+        }
+        if (on) {
+          pause = 150;
+          bool pressed = volumePressed;
+          volumePressed = false;
+          string now = readVolume();
+          if (now != "" && (now != last || pressed)) {
+            if (last != "" || pressed) { Console.Out.WriteLine("volume " + now); Console.Out.Flush(); }
+            last = now;
+          }
+        }
+      } catch (Exception e) {
+        pause = 2000;
+        if (e.Message != failed) { failed = e.Message; Log("volume level not read: " + e.Message); }
+      }
+      Thread.Sleep(pause);
+    }
+  }
+
   private const uint WM_TIMER = 0x0113;
   private static bool volUp, volDown, volMute;
   private static Func<bool> explorerUp = IsExplorerShellRunning; // the test swaps it
@@ -446,6 +503,9 @@ internal static class MeuHubShellHost {
   private static void KeepVolumeKeys(int pid) {
     Process owner;
     try { owner = Process.GetProcessById(pid); } catch { return; }
+    Thread report = new Thread(delegate() { ReportVolume(delegate() { return !explorerUp(); }); });
+    report.IsBackground = true;
+    report.Start();
     VolumeKeysLoop(delegate() { return !owner.HasExited; }, delegate() { return !explorerUp(); });
   }
 
@@ -470,6 +530,7 @@ internal static class MeuHubShellHost {
         if (m.message != WM_HOTKEY) continue;
         if (first) { first = false; Log("first volume key received"); }
         onVolumeKey(m.wParam.ToInt32());
+        volumePressed = true;
       }
     } catch (Exception e) {
       Log("volume keys stopped: " + e.Message);
@@ -959,6 +1020,7 @@ function createConsoleBootManager(options = {}) {
     getRepackConfig = () => null,
     onStateChanged = () => {},
     onStoreAppSettled = () => {},
+    onVolume = () => {}, // { level, muted } depois de cada mudança, só sem o Explorer: quem recebe desenha a barra
     onStoreAppStep = () => {}, // o Armoury Crate subiu ou caiu: o M1/M2 do Ally vai de novo ao controle
     log = () => {}
   } = options;
@@ -996,7 +1058,20 @@ function createConsoleBootManager(options = {}) {
     const exe = await ensureShellHostReady();
     // um guardião antigo não conhece --volume-keys e abriria outro Orbitals: só o desta versão serve
     if (!exe || !shellHostIsCurrent(shellHostPaths(binDir))) { logc('volume keeper waiting for the new guardian'); again(); return; }
-    const c = spawnFn(exe, ['--volume-keys', String(process.pid)], { stdio: 'ignore', windowsHide: true });
+    const c = spawnFn(exe, ['--volume-keys', String(process.pid)], { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+    if (c.stdout) {
+      let buf = '';
+      c.stdout.setEncoding('utf8');
+      c.stdout.on('error', e => logc('volume level failed:', e.message));
+      c.stdout.on('data', txt => {
+        const lines = (buf + txt).split(/\r?\n/);
+        buf = lines.pop().slice(-40);
+        for (const l of lines) {
+          const m = /^volume (\d{1,3}) ([01])$/.exec(l);
+          if (m) { try { onVolume({ level: Math.min(100, Number(m[1])), muted: m[2] === '1' }); } catch (e) { logc('volume bar failed:', e.message); } }
+        }
+      });
+    }
     let over = false;
     const end = why => { if (over) return; over = true; logc('volume keeper ended:', why); again(); };
     c.on('error', e => end(e.message));

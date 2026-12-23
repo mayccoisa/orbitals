@@ -2,6 +2,21 @@
 
 What's new in each official **Orbitals Game** release (`mayccoisa/orbitals`), shown inside the app when a new version is available. Versions before 1.28.0 are only in Portuguese.
 
+## [1.39.0-nightling.5] · 2026-12-23
+
+### What's new
+- **Sound and notice when you take a screenshot:** with a game open, a screenshot plays the sound and shows "Capture saved" in the corner, even with Silence in game on. It also works for screenshots taken by other programs, such as Game Bar, in your capture source folders. If a screenshot from the Orbitals shortcut fails, it tells you.
+- **Volume bar in Console mode:** when the device starts straight into Orbitals, changing the volume shows a bar with the level.
+
+### Improvements and fixes
+- **Scan now in Settings:** the progress window opens in front. If you close it, progress stays in the corner and the window comes back with the result at the end.
+- **Settings in Console mode:** messages moved from the top to the bottom, and they go away by themselves.
+- **Game captures in Console mode:** the picture opens with an arrow on each side, without the row of buttons below.
+- **News in Console mode:** A enters the story and lands on Read full article. Left and right only move between the buttons, up and down scroll the text, and B goes back to the list. The outline of the selected story shows in full.
+- **Collections in Console mode:** the header is now a thin strip, half as tall, without the Back button, with Edit and cover and Manage games in the corner of the card. B goes back to collections.
+- **Store in Console mode:** the outline of the selected card shows in full.
+- **Game page in the Store:** deals and upcoming games open full screen, with the Steam pictures to go through one by one and enlarge.
+
 ## [1.39.0-nightling.4] · 2026-12-23
 
 ### Improvements and fixes

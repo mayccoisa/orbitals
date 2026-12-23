@@ -717,7 +717,6 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Coleção por gênero": "Genre collection",
   "Coleção personalizada": "Custom collection",
   "Gerenciar jogos": "Manage games",
-  "Voltar às coleções": "Back to collections",
   "Editar coleção": "Edit collection",
   "Jogos de {nome}": "{nome} games",
   "Nenhum jogo adicionado a esta coleção ainda. Use Gerenciar jogos para incluir títulos da sua biblioteca.": "No games added to this collection yet. Use Manage games to add titles from your library.",

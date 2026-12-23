@@ -102,7 +102,7 @@ test('Loja Em breve omite símbolo da Steam e telas Console exibem só o símbol
   const storeSrc = read('renderer/fork/theme/console-store.js');
   assert.match(storeSrc, /st\.tab === 'upcoming' \? ''/, 'aba Em breve não exibe pill/símbolo da Steam');
   assert.doesNotMatch(storeSrc, /fkc-plat-inline"[^>]*>Steam/, 'pill da Loja não repete texto Steam ao lado do símbolo');
-  assert.match(storeSrc, /item\.isComingSoon \|\| \(st && st\.tab === 'upcoming'\)\) \? ''/, 'modal de oferta em Em breve não exibe pill da Steam');
+  assert.match(storeSrc, /const soon = !!item\.isComingSoon \|\| !!\(st && st\.tab === 'upcoming'\);[\s\S]*\$\{soon \? '' : `<span class=\"fks-pill\">/, 'modal de oferta em Em breve não exibe pill da Steam');
 
   const gameSrc = read('renderer/fork/theme/console-game.js');
   assert.doesNotMatch(gameSrc, /fkc-plat-inline"[^>]*>'\s*:\s*''\}\$\{esc\(platName/, 'página do jogo exibe só o símbolo quando há logo');

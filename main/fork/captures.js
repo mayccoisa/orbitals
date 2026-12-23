@@ -9,7 +9,8 @@ const path = require('path');
 const os = require('os');
 const { execFile } = require('child_process');
 const fsx = require('./util/fsx');
-const { assertInside, dangerousRootReason } = require('./util/safe-path');
+const { assertInside, isInside, dangerousRootReason } = require('./util/safe-path');
+const { createCaptureWatch } = require('./capture-watch');
 
 function resolvePlayniteExtPath(subPath) {
   const candidates = [
@@ -268,7 +269,7 @@ async function isStable(full, stat, now) {
 const fmtSize = n => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 // isMine(ms): Multi conta (slice 3), whether a capture taken at ms belongs to the active account; the gallery shows only those
-function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl, onChanged, trashItem = null, diagnostics = null, playniteConfigPath = PLAYNITE_GCO_CONFIG, playniteSessionsPath = PLAYNITE_GCO_SESSIONS, isMine = null }) {
+function createCapturesManager({ watchFolders = () => [], onShotFailed = null, dataDir, log, getShelves, getSessions, fileUrl, onChanged, trashItem = null, diagnostics = null, playniteConfigPath = PLAYNITE_GCO_CONFIG, playniteSessionsPath = PLAYNITE_GCO_SESSIONS, isMine = null }) {
   // Só o ambiente isolado pode expor esta pasta fictícia dentro dos próprios dados.
   // O caminho vem do processo, nunca da tela. As demais raízes mantêm a proteção normal.
   const seededRoot = process.env.ORBITALS_DATA_DIR &&
@@ -357,7 +358,7 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
     await fsx.writeJsonAtomic(cfgPath, next, true);
     cfg = next;
     invalidateGalleryCache();
-    if (globalShortcutRef) applyHotkey(globalShortcutRef);
+    if (globalShortcutRef) { applyHotkey(globalShortcutRef); watch.sync(); }
     rearmAutoTimer();
     return cfg;
   }
@@ -589,6 +590,7 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
     const prefix = title ? sanitizeFilename(title) : 'Screenshot';
     const rawFile = path.join(outDir, `${prefix}_${stamp}.png`);
 
+    watch.ignore(rawFile);
     await captureScreenPng(rawFile);
     appendLog(`Captura (${reason}): ${rawFile}`);
     let org = null;
@@ -601,6 +603,7 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
     if (onChanged) {
       onChanged({
         captured: 1,
+        reason,
         file: finalFile,
         thumb: fileUrl ? fileUrl(finalFile) : '',
         gameId: (activeGame && activeGame.id) || '',
@@ -610,6 +613,32 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
     }
     return { ok: true, file: finalFile, organized: org };
   }
+
+  // Print de outro programa (botão do Ally, Barra de Jogos): o mesmo aviso e som do print do Orbitals
+  const watch = createCaptureWatch({
+    log: logf,
+    isImage: name => mediaExts(getConfig().imageExtensions, '.png,.jpg,.jpeg,.bmp,.webp', SAFE_IMAGE_EXTS).has(path.extname(name).toLowerCase()),
+    getFolders: () => {
+      const known = getAllowedRoots().map(r => path.resolve(r).toLowerCase());
+      return [...parseSourceFolders(getConfig().sourceFolders).filter(d => known.includes(path.resolve(d).toLowerCase())), ...watchFolders()];
+    },
+    onShot: file => {
+      invalidateGalleryCache();
+      const inGallery = getAllowedRoots().some(r => isInside(r, file));
+      if (onChanged) {
+        onChanged({
+          captured: 1,
+          reason: 'externo',
+          file,
+          folder: inGallery ? '' : path.basename(path.dirname(file)),
+          thumb: inGallery && fileUrl ? fileUrl(file) : '',
+          gameId: (activeGame && activeGame.id) || '',
+          gameTitle: (activeGame && activeGame.title) || '',
+          capturedAt: Date.now()
+        });
+      }
+    }
+  });
 
   async function peekSessionCaptures(startedAtMs) {
     const since = Number(startedAtMs);
@@ -853,7 +882,7 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
       const accel = buildAccelerator(c);
       if (!accel) return false;
       const ok = globalShortcut.register(accel, () => {
-        captureNow('atalho').catch(e => logf('hotkey capture failed:', e.message));
+        captureNow('atalho').catch(e => { logf('hotkey capture failed:', e.message); if (onShotFailed) onShotFailed(); });
       });
       if (ok) hotkeyAccel = accel;
       else logf('hotkey already taken by another program:', accel);
@@ -891,6 +920,7 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
       systemId: meta && meta.systemId || '',
       startedAt: Date.now()
     };
+    watch.sync();
     rearmAutoTimer();
   }
 
@@ -908,6 +938,7 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
   }
 
   function dispose() {
+    watch.dispose();
     clearInterval(autoTimer);
     clearTimeout(delayTimer);
     if (globalShortcutRef && hotkeyAccel) {
@@ -929,6 +960,7 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
     deleteCapture,
     readRecentLogs,
     applyHotkey,
+    watchShots: () => watch.sync(),
     onGameStarted,
     onGameEnded,
     dispose,

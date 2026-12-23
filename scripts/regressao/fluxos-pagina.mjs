@@ -162,6 +162,44 @@ export const FLUXOS_PAGINA = [
     rodar: async page => (await paginaCon(page)) || cartoes(page, C_ABAS)
   },
   {
+    id: 'fluxo-console-jogo-captura-setas', tema: 'console', toca: TOCA_C,
+    descricao: 'Console: a captura ampliada do jogo tem uma seta de cada lado e nenhum botão embaixo; LB/RB e setas trocam e B fecha',
+    rodar: async page => {
+      const m = (await paginaCon(page)) || (await clicar(page, '.fkg [data-gcard="captures"]')); if (m) return m;
+      if (!(await ate(page, `document.querySelectorAll('.fkg-shot').length >= 2`, 6000))) return 'o jogo da semente precisa de duas capturas';
+      await page.locator('.fkg-shot').first().click({ timeout: 5000 });
+      if (!(await ate(page, `(i => !!i && i.complete && i.naturalWidth > 0)(document.querySelector('.fkg-lb-img'))`, 6000))) return 'a captura não abriu';
+      const tela = page.viewportSize() || await page.evaluate('({ width: innerWidth, height: innerHeight })');
+      try {
+        for (const [width, height] of [[1280, 720], [1920, 1080]]) {
+          await page.setViewportSize({ width, height });
+          await page.waitForTimeout(300);
+          if (process.env.VARREDURA_PRINTS) await page.screenshot({ path: `${process.env.VARREDURA_PRINTS}/console-captura-${width}.png` });
+          const ruim = await page.evaluate(`(() => { const q = s => document.querySelector('.fkg-lightbox ' + s), r = e => e.getBoundingClientRect(), img = r(q('.fkg-lb-img')), p = r(q('[data-lb-prev]')), n = r(q('[data-lb-next]')), foot = document.querySelector('.fkc-foot');
+            if (document.querySelectorAll('.fkg-lightbox button').length !== 2) return 'sobrou botão além das duas setas';
+            if (q('.fkg-lb-dialog').innerText.match(/Anterior|Próxima|Fechar/)) return 'sobrou texto de botão';
+            if (p.right > img.left + 1 || n.left < img.right - 1) return 'as setas estão em cima da imagem';
+            if (Math.abs((p.top + p.bottom) / 2 - (img.top + img.bottom) / 2) > 40) return 'as setas não estão no meio da altura';
+            if (img.top < 0 || (foot && foot.getClientRects().length && img.bottom > r(foot).top)) return 'a imagem invade a legenda';
+            return ''; })()`);
+          if (ruim) return `${width}x${height}: ${ruim}`;
+        }
+      } finally { await page.setViewportSize(tela); }
+      const conta = `document.querySelector('.fkg-lb-count').textContent.trim()`;
+      const c1 = await page.evaluate(conta);
+      await page.keyboard.press('ArrowRight');
+      if (!(await ate(page, `${conta} !== ${JSON.stringify(c1)}`, 2000))) return 'a seta direita não trocou a captura';
+      await page.locator('[data-lb-prev]').click({ timeout: 5000 });
+      if (!(await ate(page, `${conta} === ${JSON.stringify(c1)}`, 2000))) return 'clicar na seta esquerda não voltou a captura';
+      const dicas = await page.evaluate(`document.querySelector('.fkc-foot').innerText`);
+      if (!/Outra captura/.test(dicas) || !/Fechar/.test(dicas)) return `a legenda não explica os botões: ${dicas}`;
+      await page.keyboard.press('Enter'); // A não faz nada numa imagem
+      if (!(await page.evaluate(`!!document.querySelector('.fkg-lightbox')`))) return 'A fechou a captura';
+      await page.keyboard.press('Escape');
+      return (await ate(page, `!document.querySelector('.fkg-lightbox') && !!document.querySelector('.fkg-shot.fx-focus')`, 3000)) ? null : 'B não fechou a captura ou o foco não voltou para ela';
+    }
+  },
+  {
     id: 'fluxo-console-jogo-acoes', tema: 'console', toca: TOCA_C,
     descricao: 'Console: Jogar presente, Favoritar marca e desmarca, Opções abre o menu numa camada e B fecha',
     rodar: async page => (await paginaCon(page)) || acoes(page, { play: '.fkg [data-play]', fav: '.fkg [data-fav]', menu: '.fkg [data-gmenu]', camada: '.fkgm' })

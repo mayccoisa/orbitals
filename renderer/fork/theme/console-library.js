@@ -168,7 +168,7 @@
   const ICO_MUSEUM = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 10h18M5 10v8M10 10v8M14 10v8M19 10v8M2 18h20M12 3l9 5H3l9-5z"/></svg>';
   const ICO_RESCAN = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>';
   function museumBtnHtml(hasAuto) {
-    return `<button type="button" class="fkc-btn fkl-museum-btn${hasAuto ? '' : ' is-auto'}" data-lib-rescan="1" data-fx data-fx-group="lib-tabs" data-fx-id="lib-rescan" data-fx-hints="ok:${t('Varrer agora')};ltrt:${t('Trocar aba')};back:${t('Ir para a barra')}" title="${t('Varrer emuladores, lojas e jogos locais')}">${ICO_RESCAN}<span>${t('Varrer agora')}</span></button>`
+    return `<button type="button" class="fkc-btn fkl-museum-btn${hasAuto ? '' : ' is-auto'}" data-lib-rescan="1" data-fx data-fx-group="lib-tabs" data-fx-id="lib-rescan" data-fx-hints="ok:${t('Escanear agora')};ltrt:${t('Trocar aba')};back:${t('Ir para a barra')}" title="${t('Escanear emuladores, lojas e jogos locais')}">${ICO_RESCAN}<span>${t('Escanear agora')}</span></button>`
       + `<button type="button" class="fkc-btn fkl-museum-btn" data-lib-museum="1" data-fx data-fx-group="lib-tabs" data-fx-id="lib-museum" data-fx-hints="ok:Abrir Museu 3D;ltrt:Trocar aba;back:Ir para a barra" title="Abrir Museu 3D">${ICO_MUSEUM}<span>Museu</span></button>`;
   }
   function platViewBtnHtml() {

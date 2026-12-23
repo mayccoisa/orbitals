@@ -47,6 +47,8 @@ module.exports = {
   'Cofre de saves sincronizado': 'Save vault synced',
   'Backup automático de {jogo} concluído': 'Automatic backup of {jogo} finished',
   'Captura salva': 'Capture saved',
+  'Não deu para salvar o print': 'Could not save the screenshot',
+  'Print salvo na pasta {pasta}': 'Screenshot saved to the {pasta} folder',
   'Nova captura em {jogo}': 'New capture in {jogo}',
   'Nova captura adicionada à galeria': 'New capture added to the gallery',
   'Galeria de Capturas': 'Capture Gallery',

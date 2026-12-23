@@ -320,7 +320,7 @@ function createStoreManager({ dataDir, log, getSteamPath }) {
           full: safeSteamAssetUrl((s && s.path_full) || (s && s.path_thumbnail))
         }))
         .filter(s => s.thumb || s.full)
-        .slice(0, 4);
+        .slice(0, 12);
       const detail = {
         appid: id,
         name: String(d.name || '').slice(0, 200),
