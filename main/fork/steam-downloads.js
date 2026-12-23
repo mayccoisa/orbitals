@@ -15,6 +15,7 @@ const { createContentLog, aplicarLog } = require('./steam-content-log');
 
 const OWNED_CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutos (para jogos recém-comprados aparecerem rápido)
 const ATIVOS = new Set(['downloading', 'staging', 'starting', 'verifying']);
+const DISCO_MS = 10000, TERMINADOS_MAX = 8;
 const APPID_RE = /^\d{1,10}$/;
 const ALLOWED_ACTIONS = new Set(['install', 'uninstall', 'validate', 'run', 'openDownloads']);
 
@@ -201,8 +202,13 @@ function createSteamDownloadsManager(opts = {}) {
   const configFile = path.join(dataDir, 'steam-downloads.json');
   const ownedCacheFile = path.join(dataDir, 'steam-owned-cache.json');
 
-  let config = { steamId: '', apiKeyEnc: '', apiKeyPlain: '' };
+  let config = { steamId: '', apiKeyEnc: '', apiKeyPlain: '', keepAwake: true };
   let ownedCache = { fetchedAt: 0, steamId: '', games: [] };
+  // Progresso ao vivo (steam-live.js), PC acordado e terminados: docs/DOWNLOADS-AO-VIVO-PLAN.md
+  const live = typeof opts.createLive === 'function' ? opts.createLive({ onSample: aoVivo }) : null;
+  const setAwake = typeof opts.setAwake === 'function' ? opts.setAwake : () => {};
+  const discos = new Map(); // biblioteca -> { em, livre }
+  let terminados = [];
   const contentLog = createContentLog({ log, ...(opts.steamAberta ? { steamAberta: opts.steamAberta } : {}) });
   let lastSnapshot = null;
   let prevStates = new Map(); // appid -> state
@@ -246,7 +252,8 @@ function createSteamDownloadsManager(opts = {}) {
         config = {
           steamId: String(raw.steamId || '').replace(/\D+/g, '').slice(0, 20),
           apiKeyEnc: String(raw.apiKeyEnc || ''),
-          apiKeyPlain: String(raw.apiKeyPlain || '')
+          apiKeyPlain: String(raw.apiKeyPlain || ''),
+          keepAwake: raw.keepAwake !== false
         };
       }
     } catch (e) {
@@ -275,7 +282,9 @@ function createSteamDownloadsManager(opts = {}) {
       next.apiKeyEnc = enc.apiKeyEnc;
       next.apiKeyPlain = enc.apiKeyPlain;
     }
+    if (Object.prototype.hasOwnProperty.call(patch, 'keepAwake')) next.keepAwake = patch.keepAwake !== false;
     config = next;
+    acordar();
     await fsp.mkdir(path.dirname(configFile), { recursive: true });
     const tmp = configFile + '.tmp';
     await fsp.writeFile(tmp, JSON.stringify(config, null, 2), 'utf8');
@@ -365,11 +374,75 @@ function createSteamDownloadsManager(opts = {}) {
     let speed = { mbps: 0, mbPerSec: 0 };
     if (items.some(it => it.state !== 'installed' && it.state !== 'uninstalled')) {
       const doLog = await contentLog.read(rootDir);
-      for (const it of items) aplicarLog(it, doLog.apps.get(it.appid), doLog.existe);
+      for (const it of items) {
+        const app = doLog.apps.get(it.appid);
+        aplicarLog(it, app, doLog.existe);
+        it.rodando = !!app && app.estado === 'rodando';
+      }
       if (items.some(it => ATIVOS.has(it.state))) speed = doLog.speed;
     }
     return { rootDir, libs, items, speed };
   }
+
+  // O que a Steam aberta diz agora vale mais que os arquivos. true quando o jogo trocou de seção (fila, baixando).
+  function porAoVivo(it, s) {
+    const a = s && s.apps.get(it.appid), antes = it.state;
+    if (!a) return false;
+    if (!a.rodando) {
+      it.rodando = false;
+      if (ATIVOS.has(it.state)) Object.assign(it, { state: 'queued', bytesPerSec: 0, etaSec: 0 });
+      return it.state !== antes;
+    }
+    Object.assign(it, { state: a.fase, reason: '', rodando: true, bytesPerSec: 0, etaSec: 0 });
+    if (a.total) Object.assign(it, { liveDone: a.feito, liveTotal: a.total, progressPct: Math.min(99, Math.floor(a.feito * 100 / a.total)), bytesPerSec: a.bytesPerSec || 0, etaSec: a.etaSec || 0 });
+    return ATIVOS.has(antes) !== ATIVOS.has(it.state);
+  }
+
+  let relendo = false, sigVivo = '';
+  function aoVivo(s) {
+    if (disposed || !lastSnapshot) return;
+    const itens = [...lastSnapshot.active, ...lastSnapshot.queued];
+    let mudou = !s;
+    if (s) for (const it of itens) if (porAoVivo(it, s)) mudou = true;
+    if (mudou) { // começou, parou ou o auxiliar saiu: a leitura completa refaz as seções
+      if (relendo) return;
+      relendo = true;
+      refresh({ notify: true }).catch(e => log('[fork:steam-downloads] live refresh failed:', e.message)).finally(() => { relendo = false; });
+      return;
+    }
+    if (!itens.length) return;
+    lastSnapshot.speed = velocidadeDe(lastSnapshot.active, lastSnapshot.speed);
+    for (const it of lastSnapshot.active) lastSnapshot.badgesByGameId[it.gameId] = { state: it.state, progressPct: it.progressPct };
+    // a cada segundo só vai o que muda, e só quando muda: a lista de não instalados passa de mil jogos
+    const sig = JSON.stringify(itens.map(it => [it.appid, it.state, it.progressPct, it.liveDone, it.bytesPerSec, it.etaSec]));
+    if (sig === sigVivo) return;
+    sigVivo = sig;
+    const { active, queued, speed, badgesByGameId } = lastSnapshot;
+    try { onChanged({ active, queued, speed, badgesByGameId }); } catch (e) { log('[fork:steam-downloads] onChanged failed:', e.message); }
+  }
+
+  function velocidadeDe(ativos, doLog) {
+    if (!ativos.some(it => it.liveTotal)) return doLog;
+    const b = ativos.reduce((n, it) => n + (it.bytesPerSec || 0), 0);
+    return { mbPerSec: Math.round(b / 1048576 * 10) / 10, mbps: Math.round(b * 8 / 1e6 * 10) / 10 };
+  }
+
+  async function porDisco(itens) {
+    const agora = Date.now();
+    for (const it of itens) {
+      const raiz = path.parse(it.libraryPath).root;
+      if (!raiz) continue;
+      let d = discos.get(it.libraryPath); // a biblioteca, não a raiz: no Linux a raiz é uma só
+      if (!d || agora - d.em > DISCO_MS) {
+        try { const s = await fsp.statfs(it.libraryPath); d = { em: agora, livre: s.bavail * s.bsize }; } catch (e) { d = { em: agora, livre: null }; log('[fork:steam-downloads] espaço em disco:', e.message); }
+        discos.set(it.libraryPath, d);
+      }
+      Object.assign(it, { drive: raiz.replace(/[\\/]+$/, '') || raiz, freeBytes: d.livre });
+    }
+  }
+
+  let baixando = false;
+  function acordar() { setAwake(!disposed && baixando && config.keepAwake !== false); }
 
   // Baixando lê a cada 1,5 s. Só com fila, a cada 5 s: a Steam retoma sem regravar o appmanifest, e só o log avisa.
   function syncActivePoller(ms) {
@@ -394,12 +467,30 @@ function createSteamDownloadsManager(opts = {}) {
       steamId: config.steamId || detected.steamId || '',
       detectedSteamId: detected.steamId || '',
       accountName: detected.accountName || '',
-      hasApiKey
+      hasApiKey,
+      keepAwake: config.keepAwake !== false
     };
   }
 
-  async function refresh(options = {}) {
-    const { rootDir, libs, items, speed } = await scanManifests();
+  // Uma leitura por vez: uma atrasada gravaria "baixando" por cima da que já viu o jogo pronto. Quem chega no meio espera a
+  // seguinte, que começa depois e por isso enxerga o que mudou.
+  let lendo = null, seguinte = null;
+  function refresh(options = {}) {
+    if (!lendo) { lendo = lerTudo(options).finally(() => { lendo = null; }); return lendo; }
+    if (seguinte) {
+      seguinte.o.notify = seguinte.o.notify || options.notify;
+      if (options.emit !== false) seguinte.o.emit = true;
+      return seguinte.p;
+    }
+    const o = { ...options };
+    seguinte = { o, p: lendo.catch(() => null).then(() => { seguinte = null; return refresh(o); }) };
+    return seguinte.p;
+  }
+
+  async function lerTudo(options) {
+    const { rootDir, libs, items, speed: doLog } = await scanManifests();
+    const vivo = live && live.last();
+    if (vivo) for (const it of items) if (ATIVOS.has(it.state) || it.state === 'queued') porAoVivo(it, vivo);
     const active = [];
     const paused = [];
     const queued = [];
@@ -426,13 +517,19 @@ function createSteamDownloadsManager(opts = {}) {
       if (options.notify && prevStates.size > 0) {
         const prev = prevStates.get(it.appid);
         if ((ATIVOS.has(prev) || prev === 'queued') && it.state === 'installed') {
+          terminados = [{ appid: it.appid, gameId: it.gameId, title: it.title, coverUrl: it.coverUrl, fallbackCoverUrl: it.fallbackCoverUrl, sizeOnDisk: it.sizeOnDisk, at: Date.now() }, ...terminados.filter(x => x.appid !== it.appid)];
           try { onCompleted(it); } catch (e) { log('[fork:steam-downloads] onCompleted failed:', e.message); }
         }
       }
     }
 
     prevStates = new Map(items.map(it => [it.appid, it.state]));
-    syncActivePoller(active.length ? 1500 : queued.length ? 5000 : 0);
+    if (live) live.setApps([...active, ...queued].map(it => it.appid));
+    syncActivePoller(active.length ? (vivo ? 5000 : 1500) : queued.length ? 5000 : 0); // ao vivo, os arquivos só confirmam
+    baixando = active.some(it => it.rodando); // só o appmanifest não basta: download largado pela metade prenderia o PC acordado
+    acordar();
+    terminados = terminados.filter(x => items.some(it => it.appid === x.appid && it.state === 'installed')).slice(0, TERMINADOS_MAX);
+    await porDisco([...active, ...queued, ...paused]);
 
     const notInstalled = (ownedCache.games || [])
       .filter(g => g && APPID_RE.test(String(g.appid)) && !installedIds.has(String(g.appid)))
@@ -449,6 +546,7 @@ function createSteamDownloadsManager(opts = {}) {
     const newNotInstalledCount = notInstalled.filter(g => g.isNew).length;
 
     const pubCfg = await getPublicConfig();
+    const speed = velocidadeDe(active, doLog);
     const snapshot = {
       steamDetected: !!rootDir,
       librariesCount: libs.length,
@@ -457,6 +555,7 @@ function createSteamDownloadsManager(opts = {}) {
       paused,
       queued,
       updates,
+      finished: terminados,
       totalAttention: active.length + paused.length + queued.length + updates.length,
       badgesByGameId,
       notInstalled,
@@ -472,6 +571,7 @@ function createSteamDownloadsManager(opts = {}) {
       p: paused.map(x => [x.appid, x.progressPct, x.reason]),
       q: queued.map(x => [x.appid, x.progressPct, x.reason]),
       u: updates.map(x => x.appid),
+      f: terminados.map(x => x.appid + x.at),
       s: speed.mbPerSec,
       n: notInstalled.length
     });
@@ -586,6 +686,8 @@ function createSteamDownloadsManager(opts = {}) {
 
   function dispose() {
     disposed = true;
+    if (live) live.dispose();
+    acordar();
     stopWatching();
   }
 
