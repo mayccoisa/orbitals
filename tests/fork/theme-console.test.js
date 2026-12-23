@@ -590,10 +590,13 @@ test('Guia: atalho global no Windows configurável e Layout/Tema na última aba 
 
     mgr.setConfig({ guideHotkey: 'Ctrl+Shift+G' });
     assert.deepEqual(unregistered, ['Alt+G']);
-    assert.equal(registered[1].accel, 'CommandOrControl+Shift+G');
+    // (22/12/2026) Ctrl+Shift+G também liga o M1/M2 gravado no controle do Ally: F17 e F18 entram junto
+    assert.deepEqual(registered.slice(1).map(r => r.accel), ['F17', 'F18', 'CommandOrControl+Shift+G']);
 
     mgr.setConfig({ guideHotkey: 'off' });
-    assert.deepEqual(unregistered, ['Alt+G', 'CommandOrControl+Shift+G']);
+    assert.ok(unregistered.includes('CommandOrControl+Shift+G'), 'desligado solta o atalho');
+    mgr.setAllyKeys(false); // o controlador avisa que o M1/M2 voltou ao padrão
+    assert.deepEqual([...new Set(unregistered)].sort(), ['Alt+G', 'CommandOrControl+Shift+G', 'F17', 'F18']);
     assert.equal(mgr.getConfig().guideHotkey, 'off');
     mgr.stop();
   } finally {

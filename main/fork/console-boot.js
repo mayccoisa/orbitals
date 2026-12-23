@@ -959,7 +959,8 @@ function createConsoleBootManager(options = {}) {
     getRepackConfig = () => null,
     onStateChanged = () => {},
     onStoreAppSettled = () => {},
-  log = () => {}
+    onStoreAppStep = () => {}, // o Armoury Crate subiu ou caiu: o M1/M2 do Ally vai de novo ao controle
+    log = () => {}
   } = options;
 
   const cfgPath = path.join(dataDir, 'console-boot.json');
@@ -1543,6 +1544,7 @@ function createConsoleBootManager(options = {}) {
         if (!procSeen && await procRunning()) {
           procSeen = true;
           logc(`store app process appeared after ${Math.round((now() - tA) / 1000)} s:`, item.name);
+          onStoreAppStep();
         }
         if (outcome && outcome.err && STORE_HANG_CODES.test(outcome.err)) { hungErr = outcome.err; break; }
         if (now() - tA >= waitMs) break;
@@ -1550,6 +1552,7 @@ function createConsoleBootManager(options = {}) {
       }
 
       lastProc = await procRunning();
+      onStoreAppStep();
       let died = false;
       if (lastProc) {
         // (Ally, 21/12/2026) sem Explorer o Windows encerra o app logo depois de ele subir: só conta quem continua de pé

@@ -7,10 +7,15 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { sabotar } from './ally-sabotagem.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // arquivo → mínimo de testes; suba o número ao acrescentar, nunca desça
 export const CONTRATOS = {
+  'tests/fork/ally-config-real.test.js': 19, // a configuração de verdade do Ally do dono: foi o que faltou na nightling.3
+  'tests/fork/ally-matriz.test.js': 80, // tecla × aparelho × modo × momento de risco
+  'tests/fork/ally-maratona.test.js': 7, // 280 histórias de uso sorteadas, sempre as mesmas
+  'tests/fork/ally-caminho.test.js': 21, // da tela até o chip, e as cercas
   'tests/fork/ally-botoes-contrato.test.js': 20,
   'tests/fork/icones-contrato.test.js': 4,
   'tests/fork/ally-controller.test.js': 25,
@@ -51,5 +56,10 @@ export function rodar(contratos = CONTRATOS, raiz = REPO) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  if (!rodar()) { console.error('[portao-ally] M1, M2, volume ou ícones do ROG Ally quebrados: versão não sai.'); process.exit(1); }
+  if (!rodar()) { console.error('[portao-ally] M1, M2, volume ou ícones do ROG Ally quebrados: versão não sai. Leia .claude/skills/ally-botoes/SKILL.md.'); process.exit(1); }
+  // os testes passam; agora a prova de que eles reprovam quando o código quebra
+  const vivas = await sabotar();
+  for (const e of vivas) console.error('[portao-ally] BARRADO  ' + e);
+  if (vivas.length) { console.error('[portao-ally] Há quebra que os testes não percebem: versão não sai. Leia .claude/skills/ally-botoes/SKILL.md.'); process.exit(1); }
+  console.log('[portao-ally] Falta o que só o aparelho prova: no Ally, node scripts/ally-conferir.mjs e apertar M1 e M2 no boot console.');
 }

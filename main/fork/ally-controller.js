@@ -5,7 +5,7 @@
 // 01 = controle e 03 = desktop (mouse). Confirmado no Ally X em 20/12/2026; o Ally comum (1ABE) aparece "em teste" (D8).
 // O chip não informa o modo atual: `applied` é o último modo que o Orbitals mandou.
 // D2/D5: ao ligar, sempre modo controle; a escolha Automático continua salva, Desktop escolhido na mão não volta.
-// M1/M2 (22/12/2026): com a tecla do Guia em F13, o chip passa a mandar F18 no M1 e F17 no M2 (bloco `5A D1 02 08 2C`, igual ao do
+// M1/M2 (22/12/2026, ÁREA SENSÍVEL: skill ally-botoes): com a tecla do Guia em F13 ou Ctrl+Shift+G, o chip passa a mandar F18 no M1 e F17 no M2 (bloco `5A D1 02 08 2C`, igual ao do
 // Handheld Companion), sem Armoury Crate. O chip não informa o mapa: `keysBound` guarda se foi o Orbitals que mexeu nele.
 // Fatia 2 (D1): no Automático, `setContext` recebe tema, jogo e área de trabalho e manda o modo que vale.
 
@@ -24,8 +24,14 @@ const REAPPLY_RETRY_MS = [6000, 10000, 20000, 40000, 60000];
 // O Armoury Crate regrava o M1/M2 com o perfil do jogo: as teclas vão de novo algumas vezes enquanto o jogo carrega
 const GAME_START_MS = [5000, 20000, 60000];
 const GAME_END_MS = [3000];
+// O programa da ASUS reage à troca de janela e pode desfazer o modo escolhido no Guia (22/12/2026): a escolha é confirmada
+// quando o Guia fecha ou o jogo abre, uma vez só e até 2 min depois dela
+const CONFIRM_MS = [1000, 4000];
+const CHOICE_TTL_MS = 120000;
+const ARMOURY_MS = [3000, 10000]; // o Armoury Crate subiu ou caiu: o perfil dele chega ao controle alguns segundos depois
 const HEAL_EVERY_MS = 60000;
-const NO_ALLY_TRIES = 5; // F13 escolhido num PC que nunca teve Ally: para de procurar
+const NO_ALLY_TRIES = 7; // todas as tentativas do boot (~2 min 20 s); tecla do M1/M2 escolhida num PC que nunca teve Ally: para de procurar
+const NO_ALLY_MS = 120000; // e nunca antes disto: suspensões seguidas gastavam as tentativas em segundos
 // caminho absoluto: por nome, um powershell.exe plantado na pasta atual rodaria no lugar do real
 const PS_EXE = process.env.SystemRoot
   ? path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
@@ -225,13 +231,18 @@ function createAllyController(opts = {}) {
   const log = typeof opts.log === 'function' ? opts.log : () => {};
   // (fatia 3, D6) chamado quando o chip aceita um modo diferente do anterior: { hw, source: 'user'|'auto'|'boot', why }
   const onModeChanged = typeof opts.onModeChanged === 'function' ? opts.onModeChanged : () => {};
-  // M1/M2 abrindo o Guia: guideKeys() diz se a pessoa escolheu F13; onKeys(ligado) avisa o que o chip manda agora
+  // M1/M2 abrindo o Guia: guideKeys() diz se a tecla escolhida usa os botões; onKeys(ligado) avisa o que o chip manda agora
   let guideKeys = !!(typeof opts.guideKeys === 'function' && opts.guideKeys());
   const onKeys = typeof opts.onKeys === 'function' ? opts.onKeys : () => {};
+  const guideHotkey = typeof opts.guideHotkey === 'function' ? opts.guideHotkey : () => 'outra'; // (só para o log)
   const platform = opts.platform || process.platform;
   const setTimer = opts.setTimer || ((fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; });
   const configFile = path.join(dataDir, 'ally-config.json');
-  const runHelper = opts.runHelper || (platform === 'win32' ? createPsHelper({ dataDir, log }) : null);
+  const helper = opts.runHelper || (platform === 'win32' ? createPsHelper({ dataDir, log }) : null);
+  // erro lançado (disco cheio, antivírus segurando o script) vira resposta de falha: solto, matava o boot e os botões ficavam mudos
+  const runHelper = helper && (async (...a) => {
+    try { return await helper(...a); } catch (e) { return { ok: false, found: false, pid: '', error: e.message, keys: '' }; }
+  });
 
   let config = loadConfig();
   let device = null;        // { pid, model, tested } quando achado
@@ -284,14 +295,14 @@ function createAllyController(opts = {}) {
       misses = 0;
       // lembrado entre aberturas: no boot o controle demora a aparecer, e uma procura vazia não prova que não há Ally
       if (config.seen !== r.pid) { config = { ...config, seen: r.pid }; saveConfig(); }
-    } else if (r && r.ok) misses++;
+    } else if (r && r.ok && !misses++) missAt = now();
     // achado uma vez, continua valendo: na volta da suspensão o chip some por uns segundos, e "não tem Ally" travaria tudo até reabrir
   }
 
-  let misses = 0; // procuras vazias seguidas
+  let misses = 0, missAt = 0; // procuras vazias seguidas, e quando foi a primeira
   function noAlly() {
     if (device || config.seen || !detected) return false;
-    return !(guideKeys || config.keysBound) || misses >= NO_ALLY_TRIES;
+    return !(guideKeys || config.keysBound) || (misses >= NO_ALLY_TRIES && now() - missAt >= NO_ALLY_MS);
   }
 
   // Uma conversa com o chip por vez; o modo pedido por último é o que vale
@@ -333,7 +344,7 @@ function createAllyController(opts = {}) {
     if (typeof p.inGame === 'boolean') next.inGame = p.inGame;
     if (typeof p.onDesktop === 'boolean') next.onDesktop = p.onDesktop;
     ctx = next;
-    if (ctx.inGame !== wasInGame) healAround(ctx.inGame);
+    if (ctx.inGame !== wasInGame) { healAround(ctx.inGame); if (ctx.inGame) confirmChoice('jogo abriu'); }
     if (!booted || config.mode !== 'auto' || !runHelper) return Promise.resolve({ ok: true, skipped: true });
     const target = autoTarget();
     if (target === requested) return Promise.resolve({ ok: true, skipped: true }); // (foco repetido, mesmo modo já pedido)
@@ -354,7 +365,7 @@ function createAllyController(opts = {}) {
       if (noAlly()) return { ok: false, reason: 'no-device' };
       if (!f && applied === hw) return { ok: true, skipped: true };
       const t0 = Date.now();
-      const keys = guideKeys ? 1 : (config.keysBound ? 2 : 0); // nunca mexe no M1/M2 de quem não escolheu F13
+      const keys = guideKeys ? 1 : (config.keysBound ? 2 : 0); // nunca mexe no M1/M2 de quem escolheu outra tecla
       const r = await (keys ? runHelper('set', HW[hw], keys) : runHelper('set', HW[hw]));
       noteDevice(r);
       if (!r.ok) {
@@ -437,8 +448,34 @@ function createAllyController(opts = {}) {
     }
   }
 
+  let choiceAt = 0;
+  function confirmChoice(why) {
+    if (!choiceAt || now() - choiceAt > CHOICE_TTL_MS) return;
+    choiceAt = 0;
+    for (const ms of CONFIRM_MS) {
+      setTimer(() => { // (o modo de agora: se a pessoa escolheu outro no meio, vale o novo)
+        applyHardware(hwModeFor(config.mode), `confirmação, ${why}`, { force: true }).catch(e => log('[fork:ally] confirmação falhou:', e.message));
+      }, ms);
+    }
+  }
+  const guideClosed = () => confirmChoice('Guia fechou');
+
+  let stepSeq = 0;
+  function rewriteSoon(why) {
+    const vez = ++stepSeq;
+    if (!runHelper || !guideKeys) return;
+    for (const ms of ARMOURY_MS) setTimer(() => { if (vez === stepSeq) writeKeys(why).catch(e => log('[fork:ally] M1/M2 falhou:', e.message)); }, ms);
+  }
+
+  // PC sem Ally: as teclas F17 e F18, registradas ao abrir, voltam para o Windows
+  function semAlly() {
+    if (!guideKeys) return;
+    try { onKeys(false); } catch (e) { log('[fork:ally] atalho do M1/M2 falhou:', e.message); }
+  }
+
   function reapply(why) {
     if (!booted || !runHelper || (!guideKeys && !config.keysBound)) return Promise.resolve({ ok: true, skipped: true });
+    if (noAlly()) misses = NO_ALLY_TRIES - 2; // "não tem Ally" ganha mais duas procuras na volta da suspensão, sem recomeçar tudo
     return insist(why);
   }
   function setGuideKeys(on) {
@@ -465,7 +502,9 @@ function createAllyController(opts = {}) {
     const changed = config.mode !== raw;
     if (changed) config = { ...config, mode: raw };
     // o pedido entra na fila na hora (a ordem dos cliques vale); a gravação vem depois
-    const applying = applyHardware(hwModeFor(raw), 'escolha do usuário');
+    // sempre ao chip, mesmo que `applied` diga que já está nesse modo: o Command Center troca por fora e o chip não conta
+    choiceAt = now();
+    const applying = applyHardware(hwModeFor(raw), 'escolha do usuário', { force: true });
     if (changed) await saveConfig();
     const r = await applying;
     return { ok: r.ok, reason: r.reason, state: getState() };
@@ -484,8 +523,10 @@ function createAllyController(opts = {}) {
       r = await new Promise(res => setTimer(() => applyHardware('controle', 'ao ligar, 2ª tentativa', { force: true }).then(res), BOOT_RETRY_MS));
     }
     booted = true;
+    // nunca calado: foi a falta desta linha que escondeu o M1/M2 mudo na nightling.3
+    if (r.ok && !guideKeys) log('[fork:ally] M1/M2 não abrem o Guia: a tecla do Guia é', guideHotkey(), '(para usar os botões, escolha F13 ou Ctrl+Shift+G em Botão do Guia)');
     if (!noAlly() && (!r.ok || r.keysFailed)) {
-      insist('ao ligar, de novo', r).then(x => { if (!x.ok) log('[fork:ally] controle não respondeu no boot; tento de novo no jogo, no Guia e na volta da suspensão'); })
+      insist('ao ligar, de novo', r).then(x => { if (noAlly()) semAlly(); else if (!x.ok) log('[fork:ally] controle não respondeu no boot; tento de novo no jogo, no Guia e na volta da suspensão'); })
         .catch(e => log('[fork:ally] tentativa do boot falhou:', e.message));
       return r;
     }
@@ -498,7 +539,7 @@ function createAllyController(opts = {}) {
     return r;
   }
 
-  return { getState, setMode, detect, startup, setContext, setGuideKeys, reapply, healKeys };
+  return { getState, setMode, detect, startup, setContext, setGuideKeys, reapply, rewriteSoon, healKeys, guideClosed };
 }
 
 module.exports = { createAllyController, parseHelperOutput, buildHelperScript };

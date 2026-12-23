@@ -172,7 +172,33 @@ Causas achadas no código, cada uma com teste em `tests/fork/ally-botoes-contrat
   sobe o próprio vigia (`MeuHubShellHost.exe --volume-keys <pid>`), que solta as teclas com o Explorer de pé e fecha junto.
 - `guide-config.json` cortado voltava calado para Alt+G. Agora a gravação é atômica e há uma cópia `.bak`.
 
+(Superado em parte pela seção seguinte: tudo isto só ligava com a tecla do Guia em F13.)
+
 Trava: `scripts/portao-ally.mjs` roda antes da Nightling e da estável; teste pulado também barra.
 **Falta conferir no aparelho:** o motivo exato de cada parada que o dono viu (o log do Ally não foi lido), e se regravar as
 teclas com o jogo aberto passa despercebido. Durante o jogo, depois do primeiro minuto, uma troca feita pelo Armoury Crate
 só é desfeita ao abrir o Guia pelo R3, voltar ao Orbitals ou fechar o jogo.
+
+## M1/M2 mudo na nightling.3 e troca de modo pelo Guia (22/12/2026, noite, branch `fix/ally-m1-m2-boot`)
+
+Lido no log do Ally, com a nightling.3 instalada:
+- **M1/M2:** a abertura de 23:15 não tem nenhuma linha `M1/M2`. A gravação só ligava com `guideHotkey` em F13, e o Ally do
+  dono usa Ctrl+Shift+G (o atalho que o Armoury Crate manda pelo M1). Agora as duas teclas ligam (`usaBotoesDoAlly`), a
+  ligação mora em `ally-guide.js` e o log sempre diz se gravou ou por que não.
+- **Armoury Crate no boot console:** sobe e morre até três vezes em ~2,5 min, e as teclas só voltavam no fim. Agora voltam a
+  cada subida e queda (3 e 10 s depois).
+- **Modo pelo Guia:** 23:23:48 o chip aceitou "controle"; 23:23:51 o Guia fechou e o serviço da ASUS registrou
+  `update_status`; 23:24:01 o dono trocou no Command Center. Dois consertos: escolher o modo já marcado vai ao chip (antes era
+  ignorado na tela e no controlador), e a escolha é confirmada 1 e 4 s depois de o Guia fechar ou o jogo abrir.
+  **Hipótese, não prova:** que foi o programa da ASUS que desfez o modo. O chip não informa o modo atual.
+
+**Falta conferir no Ally:** a lista "Conferência no Ally" da skill `ally-botoes`.
+**Decisão do dono pendente:** com a escolha em Controle, mandar o modo controle em toda abertura de jogo, mesmo sem escolha
+recente. Hoje não manda, para não brigar com o que foi trocado no Command Center (D7).
+
+**Camadas de teste (dono, 22/12/2026):** matriz, maratona sorteada, caminho com cercas e sabotagem do código, todas no portão. Ao
+nascer, elas acharam mais quatro defeitos, já consertados: erro lançado pelo ajudante matava o boot; erro do Windows ao
+registrar F17/F18 não era tentado de novo; em instalação nova, controle atrasado mais de ~40 s, ou suspensões seguidas,
+viravam "não tem Ally" até reabrir.
+**Chip real (22/12/2026, 23:50, Ally X):** gravar as teclas, regravar só elas, repetir o modo e devolver ao padrão
+responderam ok. Isto prova que o chip aceita o pedido, não que o botão abre o Guia: falta o dedo.

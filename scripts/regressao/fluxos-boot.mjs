@@ -12,7 +12,7 @@ import path from 'node:path';
 const require = createRequire(import.meta.url);
 const { testarTeclasVolume, findCsc, ESPERADO } = require('./teclas-volume.cjs');
 const { apertarAtalho } = require('./apertar-atalho.cjs');
-const M1_TOCA = ['main/fork/system-guide', 'main/fork/index', 'main.js', 'main/homemenu'];
+const M1_TOCA = ['main/fork/ally-guide', 'main/fork/ally-controller', 'main/fork/system-guide', 'main/fork/index', 'main.js', 'main/homemenu'];
 const NOVA = '1.38.0-nightling.21', VELHA = '1.38.0-nightling.16';
 
 function exeComVersao(csc, dir, nome, versao) {
@@ -25,7 +25,7 @@ function exeComVersao(csc, dir, nome, versao) {
 
 // M1/M2 do Ally: o Armoury Crate transforma o botão num atalho de teclado (hoje Ctrl+Shift+G; F13 é a opção do app). O
 // caso grava o atalho pela tela, aperta a tecla no Windows e confere que o Guia abre e que a segunda vez fecha.
-// O que NÃO prova: o botão físico e o Armoury Crate de pé sem o Explorer (falha conhecida, console-boot.test.js).
+// O que NÃO prova: o botão físico e o Armoury Crate de pé sem o Explorer (ver a skill ally-botoes).
 async function m1Guia(page, { app, sleep }) {
   const ate = async quer => {
     for (let i = 0; i < 25; i++) { if ((await page.evaluate('BS_FORK_BRIDGE.isGuideBlocked()')) === quer) return true; await sleep(200); }
@@ -34,23 +34,24 @@ async function m1Guia(page, { app, sleep }) {
   let testados = 0;
   const antes = await page.evaluate('boxshelf.fork.guideGetConfig().then(c => c.guideHotkey)');
   try {
-    for (const atalho of ['Ctrl+Shift+G', 'F13']) {
-      await page.evaluate(`boxshelf.fork.guideSetConfig({ guideHotkey: '${atalho}' })`);
+    // F18 e F17 são o que o M1 e o M2 mandam com o controle gravado pelo Orbitals, com qualquer uma das duas opções salvas
+    for (const [salvo, atalho] of [['Ctrl+Shift+G', 'Ctrl+Shift+G'], ['Ctrl+Shift+G', 'F18'], ['Ctrl+Shift+G', 'F17'], ['F13', 'F13'], ['F13', 'F18']]) {
+      await page.evaluate(`boxshelf.fork.guideSetConfig({ guideHotkey: '${salvo}' })`);
       const estado = await app.evaluate(({ globalShortcut }, a) => {
         if (globalShortcut.isRegistered(a)) return 'nosso';
         const livre = globalShortcut.register(a, () => {});
         if (livre) globalShortcut.unregister(a);
         return livre ? 'livre' : 'ocupado';
       }, atalho.replace('Ctrl', 'CommandOrControl'));
-      if (estado === 'livre') return `o app não registrou ${atalho}`;
+      if (estado === 'livre') return `o app não registrou ${atalho} com ${salvo} salvo`;
       if (estado === 'ocupado') { console.warn(`[regressao] NÃO VERIFICADO, M1/M2 por ${atalho}: outro programa segura o atalho (Orbitals aberto?)`); continue; }
       testados++;
       apertarAtalho(atalho);
       if (!(await ate(true))) return `${atalho} (M1/M2) não abriu o Guia`;
-      await sleep(700);
+      await sleep(1300); // o M1/M2 ignora a repetição de segurar por 1,1 s
       apertarAtalho(atalho);
       if (!(await ate(false))) return `${atalho} (M1/M2) de novo não fechou o Guia`;
-      await sleep(400);
+      await sleep(1300);
     }
   } finally { await page.evaluate(`boxshelf.fork.guideSetConfig({ guideHotkey: ${JSON.stringify(antes)} })`); }
   return testados ? null : 'nenhum atalho do M1/M2 pôde ser testado: feche o Orbitals e rode de novo';

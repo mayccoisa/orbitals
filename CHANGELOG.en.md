@@ -2,6 +2,13 @@
 
 What's new in each official **Orbitals Game** release (`mayccoisa/orbitals`), shown inside the app when a new version is available. Versions before 1.28.0 are only in Portuguese.
 
+## [1.39.0-nightling.4] · 2026-12-23
+
+### Improvements and fixes
+- **M1 and M2 on the ROG Ally with Ctrl+Shift+G:** Orbitals now also writes the buttons to the controller if you use Ctrl+Shift+G in Guide button. Before, it only did so with F13.
+- **M1 and M2 when starting in Console mode:** Orbitals writes the buttons again each time Armoury Crate opens or closes during startup.
+- **Stick mode from the Guide:** picking Controller, Desktop or Automatic always sends the change to the controller, even if that mode already shows as active. Orbitals sends it again right after the Guide closes or a game opens.
+
 ## [1.39.0-nightling.3] · 2026-12-22
 
 ### What's new

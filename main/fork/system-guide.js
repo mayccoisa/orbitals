@@ -14,6 +14,9 @@ const { spawn } = require('child_process');
 
 // F13: M1/M2 do ROG Ally. O Armoury Crate pode mandar F13; com esta opção, o próprio Orbitals grava F18/F17 no controle
 // (main/fork/ally-controller.js) e setAllyKeys registra as duas
+// Com quais teclas do Guia o M1 e o M2 do Ally abrem o Guia. A regra mora SÓ aqui (skill ally-botoes).
+// Ctrl+Shift+G é o atalho que o Armoury Crate manda pelo M1 no Ally do dono: com só F13 aqui, a nightling.3 saiu muda.
+function usaBotoesDoAlly(hotkey) { return ['F13', 'Ctrl+Shift+G'].includes(normalizeGuideHotkey(hotkey)); }
 const GUIDE_HOTKEY_PRESETS = ['Alt+G', 'Ctrl+Shift+G', 'Ctrl+Alt+G', 'F9', 'F13', 'off'];
 const GUIDE_PAD_PRESETS = ['r3', 'l3', 'back', 'start+back', 'lb+rb', 'off'];
 const GUIDE_PAD_MASKS = { r3: 0x0080, l3: 0x0040, back: 0x0020, 'start+back': 0x0030, 'lb+rb': 0x0300, off: 0 };
@@ -1568,7 +1571,8 @@ function createSystemGuideManager(opts = {}) {
   function registerMain() {
     const accel = toElectronAccelerator(config.guideHotkey);
     if (!accel || registeredAccel === accel) return true;
-    const ok = !!globalShortcutRef.register(accel, () => { if (guideTriggerFn) guideTriggerFn(); });
+    let ok = false;
+    try { ok = !!globalShortcutRef.register(accel, () => { if (guideTriggerFn) guideTriggerFn(); }); } catch (e) { log('guide hotkey register error:', e.message); }
     if (ok) { registeredAccel = accel; complained.delete(accel); } else { complain('guide hotkey already taken by another program:', accel); retryHotkeys(); }
     return ok;
   }
@@ -1588,7 +1592,7 @@ function createSystemGuideManager(opts = {}) {
     disposeHotkey();
     retryN = 0;
     // M1/M2 valem ao abrir, sem esperar o controle: ele pode já estar gravado pela versão anterior
-    if (globalShortcutRef && config.guideHotkey === 'F13') setAllyKeys(true);
+    if (globalShortcutRef && usaBotoesDoAlly(config.guideHotkey)) setAllyKeys(true);
     else if (globalShortcutRef && allyWanted) registerAlly();
     const accel = toElectronAccelerator(config.guideHotkey);
     if (!globalShortcutRef || !accel) {
@@ -1617,16 +1621,17 @@ function createSystemGuideManager(opts = {}) {
   }
   function registerAlly() {
     for (const k of ALLY_KEYS.filter(x => !allyKeys.includes(x))) {
+      let ok = false;
       try {
-        const ok = globalShortcutRef.register(k, () => {
+        ok = globalShortcutRef.register(k, () => {
           // a 1ª repetição do Windows pode levar 1 s; as seguintes vêm coladas
           const now = Date.now(), again = now - allyLast < (allyBurst ? 600 : 1100);
           allyLast = now;
           allyBurst = again;
           if (!again && guideTriggerFn) guideTriggerFn();
         });
-        if (ok) { allyKeys.push(k); complained.delete(k); } else { complain('ally key already taken by another program:', k); retryHotkeys(); }
       } catch (e) { log('ally key register error:', k, e.message); }
+      if (ok) { allyKeys.push(k); complained.delete(k); } else { complain('ally key already taken by another program:', k); retryHotkeys(); }
     }
     return allyKeys;
   }
@@ -2072,6 +2077,7 @@ module.exports = {
   guidePadMask,
   MEDIA_ACTIONS,
   normalizeGuideHotkey,
+  usaBotoesDoAlly,
   normalizeMediaState,
   normalizeAudioSessions
 };

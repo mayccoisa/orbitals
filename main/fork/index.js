@@ -33,8 +33,8 @@ const { createLibraryScan, cleanEvery, everyMs } = require('./library-scan');
 const { createRecompLauncher, defaultRoot: recompRoot } = require('./recomp-launcher');
 const { createProfiles } = require('./profiles');
 const { createOnboarding } = require('./onboarding');
-const { createSystemGuideManager } = require('./system-guide');
-const { createAllyController } = require('./ally-controller');
+const { createSystemGuideManager, usaBotoesDoAlly } = require('./system-guide');
+const { ligarAllyAoGuia, ganchosArmoury } = require('./ally-guide');
 const hubSyncMod = () => require('./hub-sync'); // [FORK] fatia 3: carregado no primeiro uso
 const { createDeviceIdentity } = require('./device-identity');
 const { createConsoleBootManager } = require('./console-boot');
@@ -2010,7 +2010,7 @@ function registerIpc() {
       patch = rest;
     }
     const next = guide.setConfig(patch);
-    if (ally && Object.prototype.hasOwnProperty.call(patch, 'guideHotkey')) ally.setGuideKeys(next.guideHotkey === 'F13').catch(e => logf('ally keys failed:', e.message));
+    if (ally && Object.prototype.hasOwnProperty.call(patch, 'guideHotkey')) ally.setGuideKeys(usaBotoesDoAlly(next.guideHotkey)).catch(e => logf('ally keys failed:', e.message));
     if (Object.prototype.hasOwnProperty.call(patch, 'gamepadCursor')) padwatch.setMouseMode(!!next.gamepadCursor);
     if ((Object.prototype.hasOwnProperty.call(patch, 'guidePadHold') || Object.prototype.hasOwnProperty.call(patch, 'holdR3ToOpen')) && padwatch.setR3Home) {
       const { guidePadMask } = require('./system-guide');
@@ -2806,11 +2806,12 @@ function init(d) {
   modsImport = once(() => require('./mods-import').createModsImport({ ...modsShared, dataDir, openDialog: d.openDialog, getWin: d.getWin }));
   store = sobDemanda('store', () => require('./store').createStoreManager({ dataDir, log: d.log, getSteamPath: () => { const c = d.getCfg(); return (c && c.steam && c.steam.path) || ''; } }));
   guide = createSystemGuideManager({ dataDir, log: d.log });
-  ally = createAllyController({
+  ally = ligarAllyAoGuia({ // M1/M2 do Ally: skill ally-botoes antes de mexer
+    guide,
     dataDir,
     log: d.log,
-    guideKeys: () => guide.getConfig().guideHotkey === 'F13',
-    onKeys: on => guide.setAllyKeys(on),
+    // a suíte de regressão rodada no próprio Ally não grava no controle que a pessoa está usando
+    ...(process.env.ORBITALS_DATA_DIR && process.env.ORBITALS_SEM_CHIP ? { platform: 'isolado' } : {}),
     // (fatia 3, D6) aviso discreto a cada troca; o modo controle de todo boot não avisa (não é troca que a pessoa fez)
     onModeChanged: ({ hw, source, why }) => {
       if (source === 'boot' || !notifications) return;
@@ -2906,8 +2907,7 @@ function init(d) {
   }));
   consoleBoot = createConsoleBootManager({
     dataDir,
-    // o Armoury Crate grava o perfil dele no controle ao subir, e sem o Explorer morre em seguida: o M1/M2 do Guia vai de novo
-    onStoreAppSettled: () => { if (ally) ally.reapply('depois do Armoury Crate').catch(e => logf('ally reapply failed:', e.message)); },
+    ...ganchosArmoury(() => ally, logf), // o Armoury Crate mexe no controle ao subir: o M1/M2 do Guia vai de novo
     // test data (ORBITALS_DATA_DIR, dev-*.bat and the scripts' isolated apps) never reads or writes the real Windows
     // sign-in (HKCU Winlogon Shell): an isolated test once turned off the owner's "Iniciar como console" (01/12/2026)
     ...(process.env.ORBITALS_DATA_DIR ? { registryAdapter: memoryShellRegistry() } : {}),
@@ -3298,6 +3298,7 @@ module.exports = {
   onLibraryBuilt,
   guideAchievements: g => (achievements ? achievements.guideList(g) : null),
   onGameStart,
+  onGuideClosed: () => { if (ally) ally.guideClosed(); },
   onGameTrack,
   onGamePid,
   onGamePlaying,

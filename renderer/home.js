@@ -399,7 +399,7 @@
   let allyBusy = false;
   async function chooseAllyMode(mode) {
     if (!guideApi || !guideApi.allySetMode || allyBusy) return;
-    if (sys.ally && sys.ally.mode === mode) return;
+    // (22/12) o modo já marcado também vai ao chip: o Command Center troca por fora e o Orbitals não fica sabendo
     allyBusy = true;
     showToast('Trocando o modo dos analógicos…');
     try {

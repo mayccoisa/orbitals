@@ -24,7 +24,7 @@ for (const [hotkey, accel] of [['Ctrl+Shift+G', 'CommandOrControl+Shift+G'], ['F
     const s = setup(t, { guideHotkey: hotkey });
     let opened = 0;
     assert.equal(s.m.applyHotkey(s.gs, () => { opened++; }).registered, true);
-    assert.deepEqual([...s.reg.keys()], hotkey === 'F13' ? ['F17', 'F18', 'F13'] : [accel]);
+    assert.deepEqual([...s.reg.keys()], ['F17', 'F18', accel]); // F17 e F18: o que o M1/M2 gravado no controle manda
     s.reg.get(accel)();
     assert.equal(opened, 1);
   });

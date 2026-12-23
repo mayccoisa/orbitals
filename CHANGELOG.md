@@ -2,6 +2,13 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.39.0-nightling.4] - 2026-12-23
+
+### Melhorias e Correções
+- **M1 e M2 no ROG Ally com Ctrl+Shift+G:** o Orbitals agora grava os botões no controle também para quem usa Ctrl+Shift+G em Botão do Guia. Antes, só valia para quem escolhia F13.
+- **M1 e M2 no boot em modo Console:** o Orbitals grava os botões de novo cada vez que o Armoury Crate abre ou fecha durante o boot.
+- **Modo dos analógicos pelo Guia:** escolher Controle, Desktop ou Automático sempre envia a troca ao controle, mesmo que o modo já apareça como ativo. O Orbitals envia de novo logo depois que o Guia fecha ou que um jogo abre.
+
 ## [1.39.0-nightling.3] - 2026-12-22
 
 ### Novidades

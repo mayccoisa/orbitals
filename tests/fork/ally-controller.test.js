@@ -66,7 +66,8 @@ test('Desktop escolhido na mão não volta ao religar; Automático fica salvo (D
   assert.deepStrictEqual(chip.calls, [{ action: 'set', mode: 1 }]);
 });
 
-test('setMode desktop manda 0x03, salva e não repete o mesmo modo', async () => {
+// (22/12/2026) este teste exigia que o modo repetido fosse ignorado: era o defeito que o dono viu no Guia
+test('setMode desktop manda 0x03, salva, e escolher o mesmo modo de novo vai ao chip', async () => {
   const dir = tmpDir(); const chip = fakeChip();
   const ally = make(dir, chip);
   await ally.startup();
@@ -75,7 +76,7 @@ test('setMode desktop manda 0x03, salva e não repete o mesmo modo', async () =>
   assert.strictEqual(r.state.applied, 'desktop');
   assert.strictEqual(readCfg(dir).mode, 'desktop');
   await ally.setMode('desktop');
-  assert.deepStrictEqual(chip.calls.map(c => c.mode), [1, 3]);
+  assert.deepStrictEqual(chip.calls.map(c => c.mode), [1, 3, 3]);
 });
 
 test('modo inválido é recusado sem falar com o chip', async () => {
