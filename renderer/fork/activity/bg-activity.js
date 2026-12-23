@@ -308,7 +308,7 @@
     if (active.length > 0) {
       const first = active[0];
       const name = String(first.title || first.name || 'Steam').slice(0, 24);
-      const pct = Number.isFinite(Number(first.pct)) ? Math.round(Number(first.pct)) : null;
+      const pct = Number.isFinite(Number(first.progressPct)) ? Math.round(Number(first.progressPct)) : null;
       setTask('steamDl', pct != null ? t('Baixando {jogo} ({pct}%)', { jogo: name, pct }) : t('Baixando {jogo}…', { jogo: name }));
     } else {
       clearTask('steamDl');

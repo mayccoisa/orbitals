@@ -18,7 +18,14 @@ test('classifyStateFlags interpreta corretamente flags da Steam e progresso', ()
   assert.deepEqual(classifyStateFlags(6, 0, 0, 0, 0), { state: 'update_required', progressPct: 0 });
   assert.deepEqual(classifyStateFlags(1026, 500, 1000, 0, 1000), { state: 'downloading', progressPct: 50 });
   assert.deepEqual(classifyStateFlags(1026, 1000, 1000, 250, 1000), { state: 'staging', progressPct: 25 });
-  assert.deepEqual(classifyStateFlags(258, 300, 1000, 0, 0), { state: 'paused', progressPct: 30 });
+  // números e nomes conferidos no content_log real (23/12/2026): 256 rodando, 512 pausado, 8 na fila, 2048 desinstalando
+  assert.deepEqual(classifyStateFlags(258, 300, 1000, 0, 0), { state: 'downloading', progressPct: 30 });
+  assert.equal(classifyStateFlags(518, 0, 110568096, 0, 0).state, 'paused'); // parado por falta de espaço: aparecia "Baixando"
+  assert.equal(classifyStateFlags(518, 0, 110568096, 0, 0, true).state, 'paused');
+  assert.equal(classifyStateFlags(1538, 300, 1000, 0, 0).state, 'paused');
+  assert.equal(classifyStateFlags(14, 0, 5000, 0, 0).state, 'queued');
+  assert.equal(classifyStateFlags(12, 0, 0, 0, 0).state, 'installed');
+  assert.equal(classifyStateFlags(2052, 0, 0, 0, 0).state, 'uninstalled');
   assert.deepEqual(classifyStateFlags(1, 0, 0, 0, 0), { state: 'uninstalled', progressPct: 0 });
   // update queued/scheduled by the Steam (flags 6, bytes pending, nothing received, no downloading folder): pending, not downloading
   assert.equal(classifyStateFlags(6, 0, 3481352936, 0, 0).state, 'update_required');
@@ -169,10 +176,11 @@ test('botões Atualizar e Retomar da UI não disparam steam://run/ e abrem a fil
   const uiPath = path.join(__dirname, '..', '..', 'renderer', 'fork', 'downloads', 'steam-downloads-ui.js');
   const src = fs.readFileSync(uiPath, 'utf8');
 
-  const resumeBtns = src.match(/<button\b[^>]*data-fx-id="dl-resume-[^>]*>/g) || [];
+  const resumeBtns = src.match(/<button\b[^>]*data-fx-id="\$\{id\}[^>]*>/g) || [];
   const updateBtns = src.match(/<button\b[^>]*data-fx-id="dl-upd-[^>]*>/g) || [];
   const validateBtns = src.match(/<button\b[^>]*data-fx-id="dl-val-[^>]*>/g) || [];
 
+  assert.match(src, /id: 'dl-resume-'/); // a mesma linha serve para a fila e para os pausados
   assert.equal(resumeBtns.length, 1);
   assert.equal(updateBtns.length, 1);
   assert.equal(validateBtns.length, 1);

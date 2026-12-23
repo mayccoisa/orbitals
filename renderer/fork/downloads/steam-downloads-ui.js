@@ -67,13 +67,21 @@
     if (st === 'downloading') return t('Baixando');
     if (st === 'staging') return t('Gravando em disco');
     if (st === 'starting') return t('Iniciando');
+    if (st === 'verifying') return t('Verificando arquivos');
+    if (st === 'queued') return t('Na fila para baixar');
     if (st === 'paused') return t('Pausado');
     if (st === 'update_required') return t('Atualização pendente');
     return 'Instalado';
   }
 
+  // Por que a Steam parou este download (steam-content-log.js)
+  function reasonText(g) {
+    return { disco: t('sem espaço no disco'), rede: t('sem conexão com a Steam'), corrompido: t('arquivos corrompidos'), permissao: t('sem permissão na pasta do jogo'), nao_lancado: t('ainda não lançado') }[g.reason] || '';
+  }
+
   function progressText(g) {
-    const base = `${stateLabel(g.state)} · ${g.progressPct || 0}%`;
+    const why = reasonText(g);
+    const base = `${stateLabel(g.state)}${why ? `: ${why}` : ''} · ${g.progressPct || 0}%`;
     if (g.state === 'staging' && g.bytesToStage > 0) {
       return `${base} · ${fmtBytes(g.bytesStaged)} / ${fmtBytes(g.bytesToStage)}`;
     }
@@ -105,6 +113,7 @@
       det: !!state.steamDetected,
       a: (state.active || []).map(x => x.appid),
       p: (state.paused || []).map(x => x.appid),
+      w: (state.queued || []).map(x => x.appid),
       u: (state.updates || []).map(x => x.appid),
       ni: activeTab === 'notInstalled' ? (state.notInstalled || []).length : 0,
       q: activeTab === 'notInstalled' ? searchQuery : '',
@@ -140,7 +149,7 @@
     }
 
     const byId = new Map();
-    for (const g of [...(state.active || []), ...(state.paused || [])]) {
+    for (const g of [...(state.active || []), ...(state.queued || []), ...(state.paused || [])]) {
       byId.set(g.appid, g);
     }
 
@@ -273,6 +282,7 @@
   function renderQueueTab() {
     const active = state.active || [];
     const paused = state.paused || [];
+    const queued = state.queued || [];
     const updates = state.updates || [];
     const spd = state.speed || { mbps: 0, mbPerSec: 0 };
 
@@ -319,9 +329,14 @@
       }
     }
 
-    if (paused.length) {
-      parts.push(`<div class="fkdl-sec-head"><h2>${t('Pausados · {n}', { n: paused.length })}</h2></div>`);
-      for (const g of paused) {
+    const parados = [
+      { lista: queued, titulo: t('Na fila para baixar · {n}', { n: queued.length }), id: 'dl-queue-', botao: t('Ver na Steam'), primario: '' },
+      { lista: paused, titulo: t('Pausados · {n}', { n: paused.length }), id: 'dl-resume-', botao: t('Retomar na Steam'), primario: ' fkdl-btn-primary' }
+    ];
+    for (const { lista, titulo, id, botao, primario } of parados) {
+      if (!lista.length) continue;
+      parts.push(`<div class="fkdl-sec-head"><h2>${titulo}</h2></div>`);
+      for (const g of lista) {
         const pct = Math.max(0, Math.min(100, Number(g.progressPct) || 0));
         parts.push(`
           <div class="fkdl-row" data-dl-row="${esc(g.appid)}">
@@ -335,7 +350,7 @@
               <div class="fkdl-bar"><i data-dl-fill style="width:${pct}%"></i></div>
             </div>
             <div class="fkdl-acts">
-              <button type="button" class="fkc-btn fkdl-btn-primary" data-dl-act="openDownloads" data-appid="${esc(g.appid)}" data-fx data-fx-group="content" data-fx-id="dl-resume-${esc(g.appid)}"${defAttr()} data-fx-hints="ok:${t('Abrir fila na Steam')}">${t('Retomar na Steam')}</button>
+              <button type="button" class="fkc-btn${primario}" data-dl-act="openDownloads" data-appid="${esc(g.appid)}" data-fx data-fx-group="content" data-fx-id="${id}${esc(g.appid)}"${defAttr()} data-fx-hints="ok:${t('Abrir fila na Steam')}">${botao}</button>
             </div>
           </div>
         `);
@@ -361,7 +376,7 @@
       }
     }
 
-    if (!active.length && !paused.length && !updates.length) {
+    if (!active.length && !queued.length && !paused.length && !updates.length) {
       const libs = state.librariesCount || 1, libsTxt = t({ one: 'Nenhum download ativo ou atualização pendente na {n} biblioteca monitorada.', other: 'Nenhum download ativo ou atualização pendente nas {n} bibliotecas monitoradas.' }, { n: libs });
       const acts = `<div class="fkdl-empty-acts">
             <button type="button" class="fkc-btn fkdl-btn-primary" data-dl-refresh="1" data-fx data-fx-group="content" data-fx-id="dl-check-now" data-fx-default data-fx-hints="ok:${t('Verificar')}">${t('Verificar agora')}</button>
@@ -758,9 +773,10 @@
   function badgeHtml(gameId) {
     const b = getBadge(gameId);
     if (!b) return '';
-    if (b.state === 'downloading' || b.state === 'staging' || b.state === 'starting') {
+    if (b.state === 'downloading' || b.state === 'staging' || b.state === 'starting' || b.state === 'verifying') {
       return `<span class="fkdl-card-badge is-dl">${b.progressPct || 0}%</span>`;
     }
+    if (b.state === 'queued') return `<span class="fkdl-card-badge is-paused">${t('Na fila {n}%', { n: b.progressPct || 0 })}</span>`;
     if (b.state === 'paused') {
       return `<span class="fkdl-card-badge is-paused">${t('Pausado {n}%', { n: b.progressPct || 0 })}</span>`;
     }
