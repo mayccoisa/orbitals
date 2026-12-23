@@ -661,7 +661,6 @@
         install: t('Solicitação de instalação enviada à Steam.'),
         run: t('Iniciando jogo pela Steam.'),
         validate: t('Verificação de integridade solicitada à Steam.'),
-        uninstall: t('Solicitação de desinstalação enviada à Steam.'),
         openDownloads: t('Abrindo fila de downloads na Steam (sem iniciar o jogo).')
       };
       await trigger(action, appid, msgMap[action]);

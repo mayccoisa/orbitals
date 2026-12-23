@@ -28,6 +28,7 @@
       if (g.hasUpdater && has.localClearUpdater) out.push('clear-updater');
       if (has.localSetPlatform) out.push('toggle-fangame');
     }
+    if (has.uninstall) out.push('uninstall');
     return out;
   }
   function statusOf(cfg, id) {
@@ -47,6 +48,7 @@
     heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
     'chevron-right': '<path d="m9 18 6-6-6-6"/>',
     search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+    trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
     'folder-open': '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>'
   };
   const icon = name => {
@@ -107,9 +109,10 @@
   const foot = pairs => `<footer class="fkgm-foot" aria-hidden="true">${pairs.map(([b, lb]) => `<span class="fkgm-h">${glyph(b)}${esc(lb)}</span>`).join('')}</footer>`;
   const msg = () => '<p class="fkgm-msg" data-gm-msg role="status" hidden></p>';
 
-  function has() {
-    const f = app().fork || {};
+  function has(g) {
+    const f = app().fork || {}, u = root.FORK_STEAM_UNINSTALL;
     return {
+      uninstall: !!(u && g && u.can(g)),
       status: !!app().gameStatus, rename: !!app().renameGame, coverSearch: !!(app().pcCoverOptions && app().pcCoverUse), coverOwn: !!app().pcCoverOwn, picker: !!coverPicker,
       openGameFolder: !!f.openGameFolder, localPickUpdater: !!f.localPickUpdater, localClearUpdater: !!f.localClearUpdater, localSetPlatform: !!f.localSetPlatform
     };
@@ -129,7 +132,7 @@
   }
 
   function mainHtml(h) {
-    const acts = actionsFor(h.game, has());
+    const acts = actionsFor(h.game, has(h.game));
     const rows = [];
     if (acts.includes('status') && root.FORK_CONSOLE_STATUS_MENU) {
       rows.push(`<p class="fkgm-sec">${t('Status')}</p>`);
@@ -148,13 +151,14 @@
       const isFan = h.game.platform === 'fangames' || (h.shelf && h.shelf.id === 'fangames');
       rows.push(row('toggle-fangame', isFan ? 'hard-drive' : 'heart', isFan ? t('Mover para Jogos Locais') : t('Mover para Fan Games'), isFan ? t('Voltar este jogo para a plataforma Jogos Locais') : t('Colocar este jogo na plataforma Fan Games')));
     }
+    if (acts.includes('uninstall')) rows.push(row('uninstall', 'trash', t('Desinstalar da Steam'), t('Liberar espaço; o jogo continua na sua conta')));
     if (!rows.length) rows.push(`<p class="fkgm-sec">${t('Este jogo não tem opções aqui.')}</p>`);
     return `${headHtml(h)}<div class="fkgm-scroll">${rows.join('')}${msg()}</div>${foot([['ok', t('Abrir')], ['back', t('Fechar')]])}`;
   }
 
   // Capa: as duas escolhas que antes eram Buscar capa e Trocar capa
   function coverMenuHtml(h) {
-    const acts = actionsFor(h.game, has());
+    const acts = actionsFor(h.game, has(h.game));
     const rows = [`<p class="fkgm-sec">${t('Capa')}</p>`];
     if (acts.includes('cover-search')) rows.push(row('cover-search', 'search', t('Buscar na internet'), t('Ver capas encontradas para este jogo')));
     if (acts.includes('cover-own')) rows.push(row('cover-own', 'folder-open', t('Escolher um arquivo'), t('Usar uma imagem JPG, PNG ou WebP do computador')));
@@ -301,7 +305,7 @@
 
   function onRow(b) {
     const a = b.getAttribute('data-gm-act');
-    const acts = actionsFor(m.h.game, has());
+    const acts = actionsFor(m.h.game, has(m.h.game));
     if (a === 'status') openStatus(b);
     else if (a === 'rename') openRename();
     else if (a === 'cover') {
@@ -313,6 +317,7 @@
     else if (a === 'cover-own') openCoverPicker(m.h.game, 'own');
     else if (a === 'icon-search') openCoverPicker(m.h.game, 'icon');
     else if (a === 'hero-search') openCoverPicker(m.h.game, 'hero');
+    else if (a === 'uninstall') root.FORK_STEAM_UNINSTALL.open(m.h.game);
     else if (a === 'folder') {
       const f = app().fork;
       if (f && f.openGameFolder) {

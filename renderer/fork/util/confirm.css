@@ -3,6 +3,9 @@
 .fk-ico-trash { width: 18px; height: 18px; display: block; }
 .fk-modal.fkcf { --cf-u: 1px; width: min(calc(480 * var(--cf-u)), calc(100vw - 32px)); box-sizing: border-box; padding: calc(24 * var(--cf-u)); gap: calc(12 * var(--cf-u)); color: #f3efe8; font-size: calc(15 * var(--cf-u)); }
 .fk-modal.fkcf.is-console { --fkc-u: calc(100vw / 1920); --fkc-font: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; --cf-u: max(1px, calc(100vw / 1920 * 1.3)); font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; }
+/* Larga: decisão com mais texto, lida do sofá. Quase metade da tela na TV. */
+.fk-modal.fkcf.is-wide { --cf-u: 1.1px; width: min(calc(600 * var(--cf-u)), calc(100vw - 32px)); padding: calc(28 * var(--cf-u)); gap: calc(14 * var(--cf-u)); }
+.fk-modal.fkcf.is-wide.is-console { --cf-u: max(1.1px, calc(100vw / 1920 * 1.5)); }
 .fkcf-head { display: flex; align-items: center; gap: calc(14 * var(--cf-u)); }
 .fkcf-ico { flex: none; width: calc(42 * var(--cf-u)); height: calc(42 * var(--cf-u)); display: grid; place-items: center; border-radius: calc(12 * var(--cf-u)); background: var(--fk-del-bg); color: var(--fk-del); }
 .fkcf-ico .fk-ico-trash { width: 52%; height: 52%; }

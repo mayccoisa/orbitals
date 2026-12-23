@@ -74,7 +74,8 @@ jogo de loja (Steam, Epic, Xbox), que passa pelo launcher da loja.
 | Música | `renderer/fork/music/`, `main/fork/music-hub.js`, `ytmusic-local.js` | sem caso | depende de YouTube Music, aparelho real |
 | Mods, manuais e encartes | `main/fork/mods.js`, `game-manuals.js` | `pad-lateral-jogo-mods`, `pad-lateral-jogo-manual-encartes` | parcial |
 | Recompilações | `renderer/fork/recomp/`, `main/fork/recomp-*.js` | sem caso | precisa de recomp instalada |
-| Downloads Steam e emuladores | `renderer/fork/downloads/`, `main/fork/steam-downloads.js`, `steam-content-log.js`, `emu-download.js` | `fluxo-con-steam-estados`, `fluxo-desk-steam-estados` | estados cobertos com uma pasta falsa da Steam; baixar de verdade e emuladores são aparelho real (Steam e rede) |
+| Desinstalar jogo da Steam | `main/fork/steam-uninstall.js`, `renderer/fork/downloads/steam-uninstall.js` | `fluxo-con-steam-desinstalar`, `fluxo-desk-steam-desinstalar` | coberto com uma Steam falsa; a janela de confirmação da Steam é aparelho real |
+| Downloads Steam e emuladores | `renderer/fork/downloads/`, `main/fork/steam-downloads.js`, `steam-content-log.js`, `steam-live.js`, `emu-download.js` | `fluxo-con-steam-estados`, `fluxo-desk-steam-estados`, `fluxo-con-steam-ao-vivo`, `fluxo-desk-steam-ao-vivo` | estados cobertos com uma pasta falsa da Steam; baixar de verdade e emuladores são aparelho real (Steam e rede) |
 | Overlay em jogo e desempenho | `renderer/fork/overlay/`, `perf-overlay.js` | sem caso | aparelho real (jogo em tela cheia) |
 | Discord, amigos Steam, Wiimote | `discord-hub.js`, `steam-friends.js`, `wiimote-gate.js` | sem caso | aparelho real (serviço ou hardware) |
 | Boot e Console boot | `console-boot.js`, `boot-coordinator.js`, `renderer/splash*.js` | todos os casos sobem o app (boot no Console e no Padrão) | coberto de tabela |

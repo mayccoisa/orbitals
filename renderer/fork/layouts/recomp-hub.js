@@ -2236,6 +2236,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     render,
     setTab,
     openGame,
+    closeGame,
     renderModuleInto,
     stopModules,
     openNewsModal,

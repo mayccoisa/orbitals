@@ -27,8 +27,10 @@
     }
     if (g.kind === 'rom' && shelf && shelf.hasEmulator && has.launchEmulator) out.push({ id: 'emu', label: shelf.emulatorName ? t('Abrir {emulador}', { emulador: shelf.emulatorName }) : t('Abrir emulador') });
     if (g.kind === 'rom' && g.file && has.artStudio) out.push({ id: 'studio', label: 'Art Studio' });
+    if (has.uninstall) out.push({ id: 'uninstall', label: t('Desinstalar da Steam') });
     return out;
   }
+  const unst = () => root.FORK_STEAM_UNINSTALL || null;
 
   function open(h, anchor) {
     const { st, esc } = h;
@@ -37,7 +39,8 @@
     const acts = actionsFor(st.game, st.shelf, {
       openGameFolder: !!fork.openGameFolder, localOpenFolder: !!fork.localOpenFolder,
       localPickUpdater: !!fork.localPickUpdater, localClearUpdater: !!fork.localClearUpdater, localSetPlatform: !!fork.localSetPlatform,
-      launchEmulator: !!app().launchEmulator, artStudio: !!app().artStudio
+      launchEmulator: !!app().launchEmulator, artStudio: !!app().artStudio,
+      uninstall: !!(unst() && unst().can(st.game))
     });
     const r = anchor ? anchor.getBoundingClientRect() : { right: innerWidth - 32, bottom: 120 };
     const back = root.FORK_MODAL.open({
@@ -101,6 +104,7 @@
     const fork = h.forkApi() || {};
     if (act === 'rename') return openRename(h);
     if (act === 'cover') return openCoverSearch(h);
+    if (act === 'uninstall') return unst() && unst().open(st.game);
     if (act === 'folder') {
       const req = fork.openGameFolder ? fork.openGameFolder({ id: st.game.id, systemId: st.shelf && st.shelf.id, file: st.game.file }) : fork.localOpenFolder && fork.localOpenFolder(st.game.id);
       return Promise.resolve(req).catch(e => ({ ok: false, error: e && e.message })).then(res => {
