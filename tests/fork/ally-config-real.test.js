@@ -25,7 +25,8 @@ function tmp(t) {
 // relógio de mentira: o teste anda o tempo e vê o que o app faria
 function relogio() {
   let agora = 1000, seq = 0; const fila = new Map();
-  const volta = () => new Promise(r => setTimeout(r, 15));
+  // O app grava em disco de verdade: com o PC ocupado a gravação passa de 15 ms, então o relógio só anda quando ela acaba.
+  const volta = async () => { do await new Promise(r => setTimeout(r, 15)); while (process.getActiveResourcesInfo().some(x => x.startsWith('FSReq'))); };
   return {
     now: () => agora,
     setTimer: (fn, ms) => { fila.set(++seq, { at: agora + ms, fn }); return seq; },

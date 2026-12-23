@@ -39,15 +39,6 @@ window.FORK_UPDATER = (() => {
     return `${(n / 1048576).toFixed(1).replace('.', ',')} MB`;
   }
 
-  function countChanges(st) {
-    const secs = Array.isArray(st.sections) ? st.sections : [];
-    if (secs.length) {
-      return secs.reduce((acc, s) => acc + (Array.isArray(s.items) ? s.items.length : 0), 0);
-    }
-    const hl = Array.isArray(st.highlights) ? st.highlights : [];
-    return hl.length;
-  }
-
   function brandMarkHtml() {
     if (window.FORK_MARK && typeof window.FORK_MARK.markSVG === 'function') {
       return window.FORK_MARK.markSVG({ idPrefix: 'fkupd', attrs: 'class="fk-upd-brand-svg" aria-hidden="true"' });
@@ -166,7 +157,6 @@ window.FORK_UPDATER = (() => {
     const inProgress = isDownloading || isUnpacking || isBackingUp || isRestarting;
     const curVer = st.currentVersion || '1.0.0';
     const nextVer = st.latestVersion || '';
-    const changes = countChanges(st);
     const barPct = isDownloading ? Math.max(2, Math.min(100, Number(st.pct) || 0)) : 100;
 
     if (st.state === 'checking') {

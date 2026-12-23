@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 
 const R = p => fs.readFileSync(path.join(__dirname, '..', '..', 'renderer', 'fork', p), 'utf8');
-const consoleSrc = R('theme/console-settings.js') + R('theme/console-settings-rows.js') + R('theme/console-settings-native.js') + R('library/library-scan.js');
+const consoleSrc = R('theme/console-settings.js') + R('theme/console-settings-rows.js') + R('theme/console-settings-native.js') + R('theme/console-settings-paginas.js') + R('library/library-scan.js');
 const desktopSrc = R('desktop/desktop-settings.js') + R('desktop/desktop-settings-lang.js') + R('desktop/desktop-settings-native.js');
 
 const ALIAS = {
