@@ -13,18 +13,24 @@
   };
   const NEW_DAYS = 14;
   const DAY_MS = 86400000;
+  const ORDER = ['steam', 'epic', 'gog', 'ubisoft', 'ea', 'xboxpc', 'battlenet'];
+  const ACCOUNT_STORES = ['epic', 'gog'];
+  const STORE_NAMES = { steam: 'Steam', epic: 'Epic Games', gog: 'GOG Galaxy', xboxpc: 'Xbox / Game Pass' };
 
   // Ausência do campo = instalado; só a mesclagem abaixo cria jogo com installed:false.
   function isInstalled(g) { return !g || g.installed !== false; }
 
   // Possuídos e não instalados (notInstalled do steam-downloads) viram jogos da estante da Steam. Devolve lista nova;
   // jogo que já está na estante (instalado) não duplica. Quando aparece instalado no scan seguinte, a entrada some daqui.
-  function mergeNotInstalled(platforms, steamNotInstalled) {
-    const list = Array.isArray(steamNotInstalled) ? steamNotInstalled : [];
+  function mergeNotInstalled(platforms, steamNotInstalled) { return mergeStore(platforms, 'steam', steamNotInstalled); }
+  // Contas da Epic, GOG e Xbox: { [loja]: tudo o que a conta tem }. Quem já está instalado não duplica.
+  function mergeOwned(platforms, owned) { return ACCOUNT_STORES.reduce((out, id) => mergeStore(out, id, owned && owned[id]), platforms); }
+  function mergeStore(platforms, store, items) {
+    const list = Array.isArray(items) ? items : [];
     if (!list.length) return platforms;
     const out = platforms.slice();
-    let idx = out.findIndex(p => p && p.id === 'steam');
-    const base = idx >= 0 ? out[idx] : { id: 'steam', kind: 'steam', name: 'Steam', games: [] };
+    let idx = out.findIndex(p => p && p.id === store);
+    const base = idx >= 0 ? out[idx] : { id: store, kind: 'steam', name: STORE_NAMES[store], games: [] };
     const have = new Set((base.games || []).map(g => g && g.id));
     const extra = [];
     for (const n of list) {
@@ -32,15 +38,17 @@
       if (!id || have.has(id)) continue;
       have.add(id);
       extra.push({
-        kind: 'steam', source: 'steam', id, appid: String(n.appid || id.slice(6)), title: String(n.title || ''),
-        installed: false, minutes: Number(n.playtimeMinutes) || 0, lastPlayed: Number(n.lastPlayed) || 0,
-        coverUrl: n.coverUrl || '', art: n.coverUrl ? { cover: n.coverUrl } : null
+        kind: 'steam', source: store === 'xboxpc' ? 'xbox' : store, id, ...(store === 'steam' ? { appid: String(n.appid || id.slice(6)) } : {}), title: String(n.title || ''),
+        installed: false, minutes: Number(n.playtimeMinutes || n.minutes) || 0, lastPlayed: Number(n.lastPlayed) || 0,
+        coverUrl: n.coverUrl || '', art: n.coverUrl ? { front: n.coverUrl } : null
       });
     }
     if (!extra.length) return platforms;
     extra.sort((a, b) => a.title.localeCompare(b.title));
     const merged = Object.assign({}, base, { games: (base.games || []).concat(extra) });
-    if (idx >= 0) out[idx] = merged; else out.unshift(merged);
+    // loja sem nada instalado ainda não tem estante: entra depois das lojas que vêm antes dela
+    if (idx >= 0) out[idx] = merged;
+    else { const pos = ORDER.indexOf(store); out.splice(out.reduce((at, p, i) => (p && ORDER.includes(p.id) && ORDER.indexOf(p.id) < pos ? i + 1 : at), 0), 0, merged); }
     return out;
   }
 
@@ -67,15 +75,17 @@
 
   // Linhas da seção "Jogos não instalados" da Configuração: lojas de PC com conta ligada e a Toda a Biblioteca.
   // Consoles de ROM ficam de fora (decisão do dono, linha sempre apagada).
-  const STORE_NAMES = { steam: 'Steam', epic: 'Epic Games', gog: 'GOG Galaxy', xboxpc: 'Xbox / Game Pass' };
   function settingsLibraries(platforms, accountStores) {
     const acc = new Set(accountStores || []);
     const rows = (platforms || []).filter(p => p && acc.has(p.id)).map(p => ({ id: p.id, name: STORE_NAMES[p.id] || p.name || p.id }));
     if (!rows.length) return [];
     return [{ id: 'all', name: t('Toda a Biblioteca') }].concat(rows);
   }
-  // Lojas com conta ligada. Na fatia 1 só a Steam: SteamID e chave salvos permitem listar os possuídos.
-  function accountStores(steamCfg) { return steamCfg && steamCfg.steamId && (steamCfg.hasApiKey || steamCfg.apiKey) ? ['steam'] : []; }
+  // Lojas com conta ligada: a Steam com SteamID e chave salvos; as outras, com login feito (lojasState).
+  function accountStores(steamCfg, contas) {
+    const st = (contas && contas.stores) || {};
+    return (steamCfg && steamCfg.steamId && (steamCfg.hasApiKey || steamCfg.apiKey) ? ['steam'] : []).concat(ACCOUNT_STORES.filter(id => st[id] && st[id].connected));
+  }
   // Linhas prontas da Configuração nos dois modos: mesmo valor do controle de dentro da biblioteca (ctx).
   function settingsRows(ctx, stores) {
     if (!ctx || !ctx.getStorePlatformsFull) return [];
@@ -134,6 +144,12 @@
     return touched ? out : platforms;
   }
 
+  // Loja do jogo, pela origem dele: a estante pode ser "Toda a Biblioteca", e todo jogo de loja tem kind 'steam'.
+  function storeName(g, shelf) {
+    const src = g && (g.source === 'xbox' ? 'xboxpc' : g.source || (/^steam-/.test(String(g.id)) ? 'steam' : ''));
+    return STORE_NAMES[src] || (shelf && (shelf.name || shelf.title)) || t('loja');
+  }
+
   // Linha "Lojas" da ficha do jogo (D9), nos dois modos: só quando ele existe em mais de uma. null = não há o que mostrar.
   function storesFact(ctx, game) {
     const list = ctx && ctx.getGameStores ? ctx.getGameStores(game) : null;
@@ -141,8 +157,9 @@
     return [t('Lojas'), list.map(x => (x.installed ? t('{loja} (instalado)', { loja: x.name }) : x.name)).join(', ')];
   }
 
-  // Nunca lança jogo não instalado: pede à Steam a instalação (steam://install, allowlist do steam-downloads).
+  // Nunca lança jogo não instalado: pede a instalação à loja dele. O endereço é montado no processo principal.
   function installGame(fork, game) {
+    if (game && ACCOUNT_STORES.includes(game.source === 'xbox' ? 'xboxpc' : game.source)) return fork && fork.lojasInstall ? fork.lojasInstall(String(game.id)) : Promise.resolve({ ok: false });
     const appid = game && (game.appid || String(game.id || '').replace(/^steam-/, ''));
     if (!fork || !fork.steamDownloadsAction || !/^\d{1,10}$/.test(String(appid || ''))) return Promise.resolve({ ok: false });
     return fork.steamDownloadsAction({ action: 'install', appid: String(appid) });
@@ -189,9 +206,9 @@
   }
 
   const api = {
-    NEW_DAYS, isInstalled, mergeNotInstalled, showNotInstalled, setShowNotInstalled, visibleGames,
+    NEW_DAYS, isInstalled, mergeNotInstalled, mergeOwned, STORE_NAMES, showNotInstalled, setShowNotInstalled, visibleGames,
     countLibrary, countLabel, hiddenLabel, newLabel, settingsLibraries, accountStores, settingsRows, recordSeen, isNew, markOpened, countNew,
-    installedView, storesFact, installGame, createStore
+    installedView, storeName, storesFact, installGame, createStore
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FORK_LOJAS_RULES = api;

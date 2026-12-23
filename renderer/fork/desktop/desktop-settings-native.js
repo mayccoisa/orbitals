@@ -33,7 +33,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     const f = api();
     const safe = p => Promise.resolve(p).catch(() => null);
     if (!f) { snap = { loaded: true }; return; }
-    const [ach, guide, prof, recomp, caps, raEmu, info, emuVal, ally, scan] = await Promise.all([
+    const [ach, guide, prof, recomp, caps, raEmu, info, emuVal, ally, scan, contas] = await Promise.all([
       f.achievementsList ? safe(f.achievementsList({ page: 0 })) : null,
       f.guideGetConfig ? safe(f.guideGetConfig()) : null,
       f.profilesList ? safe(f.profilesList()) : null,
@@ -44,10 +44,11 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
       f.emuValidate ? safe(f.emuValidate()) : null,
       f.allyGetState ? safe(f.allyGetState()) : null,
       f.libraryScanState ? safe(f.libraryScanState()) : null,
+      f.lojasState ? safe(f.lojasState()) : null,
       window.FORK_HUB && window.FORK_HUB.loadLibraryScan ? safe(window.FORK_HUB.loadLibraryScan()) : null
     ]);
     const consoles = new Map(((info && Array.isArray(info.consoles)) ? info.consoles : []).filter(c => c && c.id).map(c => [c.id, c]));
-    snap = { loaded: true, achSettings: (ach && ach.settings) || {}, guide: guide || {}, profiles: prof, recomp, caps: caps || {}, raEmu: Array.isArray(raEmu) ? raEmu : null, consoles, emuVal: emuVal || {}, ally, scan };
+    snap = { loaded: true, achSettings: (ach && ach.settings) || {}, guide: guide || {}, profiles: prof, recomp, caps: caps || {}, raEmu: Array.isArray(raEmu) ? raEmu : null, consoles, emuVal: emuVal || {}, ally, scan, contas };
   }
 
   function saveCfg() {
@@ -88,11 +89,22 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
   function niSection(env) {
     const LR = window.FORK_LOJAS_RULES;
     const sd = (env.steamDl && env.steamDl.config) || {};
-    const libs = LR ? LR.settingsRows(env.lojas, LR.accountStores(sd)) : [];
+    const libs = LR ? LR.settingsRows(env.lojas, LR.accountStores(sd, snap.contas)) : [];
     const swNi = (l, label) => sw('ni:' + l.id, l.on, label).replace('<button ', '<button data-cfg="lojas.notInstalled" ');
     return sec(t('Jogos não instalados'), t('Jogos que você tem na loja e não instalou neste PC.'), card(libs.length
       ? libs.map(l => row(esc(l.name), esc(l.sub), `<span class="fkds-row-sub">${t('Mostrar não instalados')}</span>${swNi(l, t('Mostrar não instalados em {loja}', { loja: l.name }))}`)).join('')
-      : row(t('Nenhuma loja com conta ainda'), t('Aparece aqui quando você liga a conta da Steam em Conquistas.'), '')));
+      : row(t('Nenhuma loja com conta ainda'), t('Aparece aqui quando você entra na conta de uma loja.'), '')));
+  }
+
+  // Contas das lojas (D7): Entrar, a conta conectada, Atualizar e Desconectar; textos em util/lojas-contas.js
+  function contasSection() {
+    const C = window.FORK_LOJAS_CONTAS;
+    if (!C || !snap.contas) return '';
+    return sec(t('Contas das lojas'), t('O login é na página da própria loja. O Orbitals não vê a sua senha.'), card(C.STORES.map(([id]) => {
+      const v = C.view(snap.contas, id), on = busy['lc:' + id];
+      const b = (act, label, cfg) => btn('lc:' + act + ':' + id, label).replace('<button ', `<button ${cfg} aria-label="${esc(label + ' · ' + v.name)}"${v.busy || on ? ' disabled' : ''} `);
+      return row(esc(v.name), v.warn ? `<span class="fkds-warn">${esc(v.sub)}</span>` : esc(v.sub), b(v.act, on === 'entrar' ? t('Entrando…') : on === 'atualizar' ? t('Atualizando…') : v.btn, 'data-cfg="lojas.conta"') + (v.sair ? b('sair', t('Desconectar'), 'data-cfg="lojas.sair"') : ''));
+    }).join('')));
   }
 
   // Varredura (VARREDURA-BIBLIOTECA D1, D4): frequência da conta ativa, varrer agora e o histórico
@@ -151,6 +163,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
         row('Steam', steam.path ? esc(steam.path) : t('Pasta encontrada automaticamente'), `${btn('steamPath', t('Alterar pasta'))}${sw('steam.enabled', steam.enabled !== false, 'Steam')}`)
         + row(t('Esconder ferramentas da Steam'), t('Some com Proton, redistribuíveis e servidores dedicados.'), sw('steam.hideTools', steam.hideTools !== false, t('Esconder ferramentas da Steam')))
         + PC_STORES.map(([k, n]) => row(esc(n), '', sw('pc.' + k, pc[k] !== false, n))).join('')))
+      + contasSection()
       + niSection(env)
       + sec(t('Jogos locais'), t('Pastas de jogos de PC fora das lojas. Jogo novo copiado nelas aparece sozinho.'), card(
         (pastas.length ? pastas.map(p => row(esc(p), t('Monitorada'), `<button type="button" class="fkds-btn danger" data-dn-rmlocal="${esc(p)}">${t('Remover')}</button>`)).join('')
@@ -377,6 +390,11 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     const f = api() || {};
     const cfg = getCfg();
     const step = async (k, fn) => { busy[k] = true; rerender(); try { return await fn(); } finally { busy[k] = false; } };
+    if (act.startsWith('lc:')) {
+      const [, what, id] = act.split(':');
+      busy['lc:' + id] = what; rerender();
+      try { return await window.FORK_LOJAS_CONTAS.run(f, what, id); } finally { delete busy['lc:' + id]; snap.contas = await f.lojasState(); }
+    }
     switch (act) {
       case 'steamPath': { const p = await pickPath('folder', t('Escolha a pasta da Steam')); if (!p) return ''; cfg.steam = cfg.steam || {}; cfg.steam.path = p; await saveCfg(); rescan(); return t('Pasta da Steam salva.'); }
       case 'addLocal': { if (!f.localAddFolder) return ''; const r = await f.localAddFolder(); if (r && r.state) env.set('local', r.state); return r && r.canceled ? '' : t('Pasta adicionada.'); }

@@ -53,8 +53,8 @@
     return `<button type="button" class="dkl-tg${on ? ' on' : ''}" data-dkl-show="${on ? 0 : 1}" aria-pressed="${on}"><span class="dkl-sw" aria-hidden="true"></span>${t('Mostrar não instalados')}<span class="dkl-n">${n}</span></button>`;
   }
 
-  function badgeHtml() {
-    return `<button type="button" class="dkl-badge" data-dkl-install="1" title="${t('Instalar pela Steam')}">${ICO_DL}<span class="dkl-d">${t('Não instalado')}</span><span class="dkl-h">${t('Instalar')}</span></button>`;
+  function badgeHtml(loja) {
+    return `<button type="button" class="dkl-badge" data-dkl-install="1" title="${esc(loja ? t('Instalar pela {loja}', { loja }) : t('Instalar'))}">${ICO_DL}<span class="dkl-d">${t('Não instalado')}</span><span class="dkl-h">${t('Instalar')}</span></button>`;
   }
 
   const show = (ctx, id) => !!(ctx && ctx.getShowNotInstalled && ctx.getShowNotInstalled(id));
@@ -86,9 +86,9 @@
       }
       if (isInst(g)) continue;
       card.classList.add('is-ni');
-      if (art) art.insertAdjacentHTML('beforeend', badgeHtml());
+      if (art) art.insertAdjacentHTML('beforeend', badgeHtml(LR().storeName(g)));
       const s = card.querySelector('.rc-card-sub');
-      if (s) s.innerHTML = `<span>${esc(card.dataset.sid === 'steam' || g.kind === 'steam' ? t('Na sua conta Steam') : t('Na sua conta da loja'))}</span>`;
+      if (s) s.innerHTML = `<span>${esc(g.source === 'steam' ? t('Na sua conta Steam') : t('Na sua conta da loja'))}</span>`;
       const b = card.querySelector('[data-dkl-install]');
       if (b) b.addEventListener('click', e => { e.stopPropagation(); if (ctx.installGame) ctx.installGame(g); });
     }
@@ -115,7 +115,7 @@
         chips.insertAdjacentHTML('beforeend', `<span class="dkl-sep" aria-hidden="true"></span>${toggleHtml(on, c.hidden)}`);
       } else {
         const head = mainEl.querySelector('.rcd-lib-head');
-        if (head) head.insertAdjacentHTML('afterend', `<div class="dkl-row">${toggleHtml(on, c.hidden)}${on ? `<span class="dkl-hint">${t('Instalar abre a Steam no jogo escolhido.')}</span>` : ''}</div>`);
+        if (head) head.insertAdjacentHTML('afterend', `<div class="dkl-row">${toggleHtml(on, c.hidden)}${on ? `<span class="dkl-hint">${libId === 'steam' ? t('Instalar abre a Steam no jogo escolhido.') : t('Instalar abre a loja no jogo escolhido.')}</span>` : ''}</div>`);
       }
       const tg = mainEl.querySelector('[data-dkl-show]');
       if (tg) tg.addEventListener('click', () => ctx.setShowNotInstalled(libId, tg.dataset.dklShow === '1'));

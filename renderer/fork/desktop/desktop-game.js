@@ -334,7 +334,7 @@
     const inf = game.info || {};
     const meta = [inf.dev, String(inf.release || inf.year || '').slice(0, 4)].filter(x => x && x !== '').join(' · ');
     const tags = rules.stateTags({ status: st.status, fav: st.fav, vault: !!st.vault, manual: hasManual(), modsActive: st.modsActive });
-    const ni = game.installed === false, store = (shelf && shelf.name) || 'Steam';
+    const ni = game.installed === false, store = window.FORK_LOJAS_RULES ? window.FORK_LOJAS_RULES.storeName(game, shelf) : (shelf && shelf.name) || '';
     const rcUpd = !ni && game.recomp && game.recomp.update ? game.recomp : null;
     const steamBadge = !ni && !rcUpd && (game.kind === 'steam' || /^steam-\d+$/.test(String(game.id || ''))) && root.FORK_STEAM_DOWNLOADS && typeof root.FORK_STEAM_DOWNLOADS.getBadge === 'function' ? root.FORK_STEAM_DOWNLOADS.getBadge(game.id) : null;
     const steamUpd = steamBadge && steamBadge.state === 'update_required';

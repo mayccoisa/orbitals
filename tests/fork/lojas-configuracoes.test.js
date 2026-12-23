@@ -80,3 +80,68 @@ test('Console: linhas certas, contagem e ação alterna o mesmo valor', async ()
   const vazio = nat.rows('stores').filter(r => r.cfg === 'lojas.notInstalled');
   assert.deepStrictEqual(vazio.map(r => [r.type, r.title]), [['note', 'Nenhuma loja com conta ainda']]);
 });
+
+// ---- Contas das lojas (fatias 3 e 4) ----
+const CONTAS = {
+  stores: { epic: { connected: true, user: 'Jogadora <b>', count: 3, fetchedAt: Date.now() }, gog: { connected: false } },
+  owned: { epic: [{ gameId: 'd', title: 'Já instalado' }, { gameId: 'epic-novo', title: 'Novo', coverUrl: 'https://cdn1.epicgames.com/n.jpg', minutes: 30 }], gog: [{ gameId: 'gog-1', title: 'Bruxo' }] }
+};
+
+test('mesclagem: conta da Epic entra na estante dela sem duplicar o instalado, e a GOG sem nada instalado ganha estante no lugar certo', () => {
+  const antes = fakeCtx().getStorePlatformsFull();
+  const out = LR.mergeOwned(antes, CONTAS.owned);
+  assert.deepStrictEqual(out.map(p => p.id), ['steam', 'epic', 'gog', 'snes']);
+  assert.deepStrictEqual(out[1].games.map(x => [x.id, x.installed !== false]), [['d', true], ['epic-novo', false]]);
+  assert.deepStrictEqual([out[1].games[1].source, out[1].games[1].minutes, out[1].games[1].art.front], ['epic', 30, 'https://cdn1.epicgames.com/n.jpg']);
+  assert.strictEqual(antes[1].games.length, 1, 'a estante original não muda');
+  assert.strictEqual(LR.mergeOwned(antes, null), antes);
+});
+
+test('nome da loja vem da origem do jogo, não da estante nem do kind (todo jogo de loja tem kind steam)', () => {
+  const todos = { id: 'all', name: 'Toda a Biblioteca' };
+  assert.deepStrictEqual([['epic', 'epic-x'], ['gog', 'gog-1'], ['xbox', 'xbox-y'], ['steam', 'steam-10'], [undefined, 'steam-10']].map(([source, id]) => LR.storeName({ kind: 'steam', source, id }, todos)),
+    ['Epic Games', 'GOG Galaxy', 'Xbox / Game Pass', 'Steam', 'Steam']);
+  assert.strictEqual(LR.storeName({ source: 'ubisoft', id: 'u' }, { name: 'Ubisoft Connect' }), 'Ubisoft Connect');
+});
+
+test('instalar jogo da Epic ou da GOG pede ao processo principal pelo id, nunca pela Steam', async () => {
+  const pedidos = [];
+  const f = { lojasInstall: async id => { pedidos.push(['loja', id]); return { ok: true }; }, steamDownloadsAction: async o => { pedidos.push(['steam', o.appid]); return { ok: true }; } };
+  await LR.installGame(f, { id: 'gog-1207658924', source: 'gog', installed: false });
+  await LR.installGame(f, { id: 'steam-10', source: 'steam', appid: '10', installed: false });
+  assert.deepStrictEqual(pedidos, [['loja', 'gog-1207658924'], ['steam', '10']]);
+});
+
+test('Contas das lojas: Desktop e Console têm Entrar, Atualizar e Desconectar, e o interruptor da Epic aparece com conta', async () => {
+  require('../../renderer/fork/util/lojas-contas.js');
+  const ctx = fakeCtx(), pedidos = [];
+  globalThis.FORK_CONSOLE = { getCtx: () => ctx };
+  globalThis.boxshelf = { fork: { steamDownloadsState: async () => ({ config: {} }), lojasState: async () => CONTAS, lojasLogin: async id => { pedidos.push('login ' + id); return { ok: false, code: 'cancelado' }; }, lojasRefresh: async id => { pedidos.push('lista ' + id); return { ok: true, count: 3 }; }, lojasLogout: async id => { pedidos.push('sair ' + id); return { ok: true }; } } };
+  const desk = globalThis.FORK_DESKTOP_SETTINGS_NATIVE;
+  await desk.load();
+  const html = desk.render('library', { lojas: ctx, steamDl: { config: {} } });
+  for (const a of ['lc:atualizar:epic', 'lc:sair:epic', 'lc:entrar:gog']) assert.ok(html.includes(`data-dn-act="${a}"`), a);
+  assert.ok(!html.includes('lc:sair:gog'));
+  assert.ok(html.includes('Jogadora &lt;b&gt;') && !html.includes('Jogadora <b>'), 'o nome da conta vem de fora e sai escapado');
+  assert.match(html, /data-dn-sw="ni:epic"/);
+
+  const nat = require('../../renderer/fork/theme/console-settings-native.js');
+  await nat.load();
+  const ids = nat.rows('stores').filter(r => /^lojas\.(conta|sair)$/.test(r.cfg || '')).map(r => [r.id, r.btn]);
+  assert.deepStrictEqual(ids, [['lc:atualizar:epic', 'Atualizar'], ['lc:sair:epic', 'Desconectar'], ['lc:entrar:gog', 'Entrar']]);
+  assert.strictEqual(await nat.act('stores', 'lc:atualizar:epic', () => {}), 'Epic Games: 3 jogos na conta.');
+  assert.strictEqual(await nat.act('stores', 'lc:entrar:gog', () => {}), '', 'fechar a janela não é erro');
+  globalThis.FORK_CONFIRM = { ask: async () => false };
+  await nat.act('stores', 'lc:sair:epic', () => {});
+  globalThis.FORK_CONFIRM = { ask: async () => true };
+  assert.strictEqual(await nat.act('stores', 'lc:sair:epic', () => {}), 'Epic Games desconectada.');
+  assert.deepStrictEqual(pedidos, ['lista epic', 'login gog', 'sair epic'], 'só desconecta depois do sim');
+});
+
+test('linha da loja: sessão vencida oferece Entrar de novo e mantém o Desconectar', () => {
+  const C = globalThis.FORK_LOJAS_CONTAS;
+  const v = C.view({ stores: { epic: { connected: true, expired: true, count: 9 } } }, 'epic');
+  assert.deepStrictEqual([v.act, v.btn, v.warn, v.sair], ['entrar', 'Entrar de novo', true, true]);
+  assert.match(C.falha('sem-app', 'GOG Galaxy'), /GOG Galaxy/);
+  assert.match(C.falha('qualquer', 'GOG'), /Não deu para falar com a GOG/);
+});

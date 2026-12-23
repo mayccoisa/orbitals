@@ -14,6 +14,16 @@ Module._load = function (req, parent, isMain) {
     };
     m.__e2e = true;
   }
+  // Contas da Epic e da GOG: com global.__e2eLojas ligado, as lojas e a janela de login são as falsas do caso
+  if (m && !m.__e2e && typeof m.createLojasContas === 'function') {
+    const orig = m.createLojasContas;
+    global.__e2eLojasGancho = true;
+    m.createLojasContas = opts => {
+      const falsa = id => () => { if (!global.__e2eLojas) throw new Error('loja fechada na suíte'); return global.__e2eLojas.lojas[id](); };
+      return orig({ ...opts, lojas: { epic: falsa('epic'), gog: falsa('gog') }, abrirLogin: async () => 'codigo-e2e', temProtocolo: () => true });
+    };
+    m.__e2e = true;
+  }
   return m;
 };
 global.__e2eCache = Module._cache;

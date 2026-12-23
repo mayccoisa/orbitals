@@ -558,7 +558,7 @@ window.FORK_HUB = (() => {
   }
   function invalidateSplitPlatforms() { splitMemo = null; }
   // [FORK] IMPORTAR-LOJAS-PLAN D1: não instalados da Steam; regras em util/lojas-rules.js
-  let lojasNI = null, lojasKey = null, lojasSt = null;
+  let lojasNI = null, lojasKey = null, lojasSt = null, lojasOwn = null, lojasOwnKey = null;
   const LR = () => window.FORK_LOJAS_RULES;
   function lojasChanged() { invalidateSplitPlatforms(); renderActive(); }
   function setLojasNI(st) {
@@ -567,15 +567,30 @@ window.FORK_HUB = (() => {
     lojasNI = n; lojasKey = k;
     if (LR()) lojasChanged();
   }
+  // Epic e GOG (main/fork/lojas-contas.js): tudo o que a conta tem; a mesclagem tira o que já está instalado
+  function setLojasContas(st) {
+    const o = st && st.owned, k = o ? Object.keys(o).map(s => s + ':' + o[s].map(g => g.gameId).join()).join('|') : null;
+    if (k === null || k === lojasOwnKey) return;
+    lojasOwn = o; lojasOwnKey = k;
+    if (LR()) lojasChanged();
+  }
   function lojas() {
     if (!lojasSt && LR()) {
       lojasSt = LR().createStore(forkApi(), lojasChanged);
       if (lojasKey === null && forkApi().steamDownloadsState) forkApi().steamDownloadsState().then(setLojasNI, () => {});
+      if (lojasOwnKey === null && forkApi().lojasState) forkApi().lojasState().then(setLojasContas, e => console.warn('[fork:lojas] contas não lidas:', e.message));
     }
     return lojasSt;
   }
   const lojasDo = (m, a, b) => { const st = lojas(); return st ? st[m](a, b) : null; };
-  const installGame = g => pickStore(g, c => LR() && LR().installGame(forkApi(), c ? c.game : g));
+  const installGame = g => pickStore(g, async c => {
+    const r = LR() ? await LR().installGame(forkApi(), c ? c.game : g) : null;
+    if (r && r.code) { // a loja não abriu: diz por quê
+      if (!window.FORK_LOJAS_CONTAS) await loadScriptOnce('fork/util/lojas-contas.js', lcRef);
+      if (bridge() && bridge().toast) bridge().toast(window.FORK_LOJAS_CONTAS.falha(r.code, LR().STORE_NAMES[r.store] || ''));
+    }
+    return r;
+  });
   // [FORK] D9: mesmo jogo em duas lojas (util/mesmo-jogo.js)
   const MJ = () => window.FORK_MESMO_JOGO;
   const storeGroups = () => { buildSplitPlatforms(); return splitMemo.groups; };
@@ -639,6 +654,7 @@ window.FORK_HUB = (() => {
     }
 
     if (lojasNI && LR()) out = LR().mergeNotInstalled(out, lojasNI);
+    if (lojasOwn && LR()) out = LR().mergeOwned(out, lojasOwn);
     const gs = cache.gameStats || {};
     const groups = MJ() ? MJ().groupStores(out, id => (gs[id] || {}).lastMs) : new Map();
     let allGames = [];
@@ -1511,6 +1527,7 @@ window.FORK_HUB = (() => {
       api.onActivityChanged(() => refreshData());
     }
     if (api && api.onSteamDownloadsChanged) api.onSteamDownloadsChanged(setLojasNI);
+    if (api && api.onLojasChanged) api.onLojasChanged(setLojasContas);
     if (window.FORK_NOTIFICATIONS) window.FORK_NOTIFICATIONS.mount();
     refreshData();
     coverReady = true;
@@ -1619,6 +1636,7 @@ window.FORK_HUB = (() => {
     'fork/theme/console-store.js',
     'fork/theme/console-launch.js',
     'fork/recomp/recomp-setrows.js',
+    'fork/util/lojas-contas.js',
     'fork/theme/console-settings-paginas.js',
     'fork/theme/console-settings-native.js',
     'fork/theme/console-settings-ps5.js',
@@ -2204,12 +2222,13 @@ window.FORK_HUB = (() => {
     });
     return ref.p;
   }
-  const chkRef = { p: null }, tipRef = { p: null }, gbRef = { p: null };
+  const lcRef = { p: null }, chkRef = { p: null }, tipRef = { p: null }, gbRef = { p: null };
   async function startOnboarding() {
     const f = forkApi(), st = f && f.onboardingStatus ? await f.onboardingStatus() : null;
     if (!st || !st.show) return false;
     onbLoad = onbLoad || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'fork/onboarding/onboarding-ui.js'; s.onload = ok; s.onerror = () => { onbLoad = null; no(new Error('onboarding-ui.js não carregou')); }; document.head.appendChild(s); });
     await onbLoad;
+    if (!window.FORK_LOJAS_CONTAS) await loadScriptOnce('fork/util/lojas-contas.js', lcRef).catch(e => console.warn('[fork:lojas]', e.message)); // sem ele o passo fica sem o Entrar
     return window.FORK_ONBOARDING.open(st);
   }
   async function mountOnboardingChecklist(host, opts) {

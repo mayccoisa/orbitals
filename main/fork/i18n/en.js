@@ -328,6 +328,7 @@ module.exports = {
   "Selecionar arquivo de atualização do jogo": "Select game update file",
   "Atualizadores": "Updaters",
   "Não foi possível abrir o atualizador": "Could not open updater",
+  "Entrar na {loja}": "Sign in to {loja}",
   "Jogo inválido.": "Invalid game.",
   "Nenhum arquivo de atualização configurado para este jogo.": "No update file configured for this game.",
   "Arquivo de atualização não encontrado.": "Update file not found."
