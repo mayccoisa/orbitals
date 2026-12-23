@@ -2,6 +2,7 @@
 // sessões vêm de scripts/dev-seed-assets.js) e confere que o painel mostra conteúdo, não um estado vazio. Cobre também
 // as ações do topo: Jogar (presença; o lançamento de verdade é do core 2, fluxos-jogar.mjs), Favoritar (marca e
 // desmarca) e o menu de Opções (abre numa camada e B fecha).
+import path from 'node:path';
 import { ate, inicio, clicar } from './fluxos.mjs';
 import { bibConsole } from './fluxos-biblioteca.mjs';
 
@@ -48,24 +49,76 @@ async function acoes(page, { fav, menu, play, camada }) {
 }
 
 const D_ABAS = ['Visão geral', 'Conquistas', 'Capturas', 'Memory Card', 'Mods', 'Manual & encartes']; // 'Dados salvos' virou Memory Card na nightling.14
-// Palco (docs/PERFIL-CONSOLE-PALCO-PLAN.md), formato A: painéis (Conquistas, Atividade, Capturas, só com dado) e
-// atalhos (Saves, Mods, Sobre o jogo, Manual); cada item abre a sua seção
+// Console: Palco no alto e abas embaixo, as mesmas em todo jogo (docs/PERFIL-CONSOLE-PALCO-PLAN.md, D11)
 const C_ABAS = [['achievements', 'Conquistas'], ['activity', 'Atividade'], ['captures', 'Capturas'], ['saves', 'Saves'], ['mods', 'Mods'], ['about', 'Sobre o jogo'], ['manual', 'Manual']];
-// abre cada painel ou atalho visível, confere a seção e volta com B: o foco volta ao item de onde veio (D6).
-// Painel sem dado some; precisa sobrar ao menos um painel no jogo da semente (que tem conquistas)
-async function cartoes(page, lista) {
+const VISTA = `document.querySelector('.fkg')?.dataset.view`;
+// clica em cada aba e confere o conteúdo; B volta à Visão geral. Pelo cartão, B volta com o foco no cartão.
+async function abasCon(page, lista) {
   for (const [id, nome] of lista) {
-    const card = `.fkg [data-gcard="${id}"]`;
-    // o painel aparece quando o dado assíncrono chega: espera um pouco antes de dar como escondido
-    if (!(await ate(page, `!!document.querySelector('${card}')?.getClientRects().length`, id === 'achievements' ? 6000 : 1500))) { if (id === 'achievements') return 'painel Conquistas escondido num jogo com conquistas'; continue; }
-    const m = await clicar(page, card); if (m) return m;
+    const m = await clicar(page, `.fkg [data-gtab="${id}"]`); if (m) return m;
     await ate(page, `(r => !!r && r.itens > 0 && !r.vazio.length && (r.txt > 30 || r.imgs > 0))(${painel('.fkg .fkg-panel')})`, 4000);
     const r = await page.evaluate(painel('.fkg .fkg-panel'));
     if (!cheio(r)) return `seção ${nome} sem conteúdo: ${JSON.stringify(r)}`;
+    if (!(await page.evaluate(`document.querySelector('.fkg-tab.sel')?.dataset.gtab === '${id}'`))) return `a aba ${nome} não ficou marcada`;
     await page.keyboard.press('Escape');
-    if (!(await ate(page, `document.querySelector('.fkg')?.dataset.view === 'stage' && !!document.querySelector('${card}.fx-focus')`, 3000))) return `B na seção ${nome} não voltou ao cartão`;
+    if (!(await ate(page, `${VISTA} === 'stage'`, 3000))) return `B na aba ${nome} não voltou à Visão geral`;
   }
-  return null;
+  const c = await clicar(page, '.fkg [data-gcard="achievements"]'); if (c) return c;
+  if (!(await ate(page, `!!document.querySelector('.fkg-panel .fx-focus')`, 5000))) return 'o cartão Conquistas não levou o foco para dentro da aba';
+  await page.keyboard.press('Escape');
+  return (await ate(page, `${VISTA} === 'stage' && !!document.querySelector('[data-gcard="achievements"].fx-focus')`, 3000)) ? null : 'B não devolveu o foco ao cartão';
+}
+// Mede a página como está na tela: abas embaixo das ações, todas à vista, e a Visão geral (ou o aviso de vazio) sem ficar
+// atrás do rodapé nem precisar rolar.
+const MEDIDA = `(() => { const r = s => { const e = document.querySelector(s); return e && e.getClientRects().length ? e.getBoundingClientRect() : null; };
+  const abas = [...document.querySelectorAll('.fkg-tab')].map(b => b.getBoundingClientRect()), acoes = r('.fkg-actions'), pe = r('.fkc-foot'), corpo = r('.fkg-pns') || r('.fkg-panel');
+  if (abas.length !== 8) return abas.length + ' abas';
+  if (abas.some(b => b.left < 0 || b.right > innerWidth)) return 'aba fora da tela';
+  if (abas[0].top < acoes.bottom) return 'abas por cima das ações';
+  if (!corpo || corpo.top < abas[0].bottom) return 'conteúdo por cima das abas';
+  if (corpo.bottom > (pe ? pe.top : innerHeight) + 1) return 'conteúdo atrás do rodapé: ' + Math.round(corpo.bottom) + ' de ' + Math.round(pe ? pe.top : innerHeight);
+  return null; })()`;
+const TELAS = [[1280, 720], [1366, 768], [1920, 1080]];
+async function semDados(page, h) {
+  const foto = async n => { if (h && h.telas) { await page.waitForTimeout(500); await page.screenshot({ path: path.join(h.telas, `pagina-${n}.png`) }); } };
+  const antes = page.viewportSize() || await page.evaluate('({ width: innerWidth, height: innerHeight })');
+  try {
+    let m = await paginaCon(page); if (m) return m;
+    if (!(await ate(page, `/\\d+\\/\\d+/.test(document.querySelector('[data-gtab="achievements"] small').textContent)`, 6000))) return 'a aba Conquistas ficou sem o número';
+    for (const [width, height] of TELAS) {
+      await page.setViewportSize({ width, height }); await page.waitForTimeout(400);
+      const e = await page.evaluate(MEDIDA); if (e) return `com dados, ${width}×${height}: ${e}`;
+      await foto(`com-dados-${width}`);
+    }
+    m = await clicar(page, '.fkg [data-gcard="achievements"]'); if (m) return m;
+    if (!(await ate(page, `!!document.querySelector('.fkg-panel .fkg-ach')`, 5000))) return 'a lista de conquistas não abriu';
+    const lados = await page.evaluate(`['.fkg-ach-wrap', '.fkg-actions'].map(s => Math.round(document.querySelector(s).getBoundingClientRect().left)).join()`);
+    if (lados.split(',')[0] !== lados.split(',')[1]) return 'a lista não alinha com o resto da página: ' + lados;
+    await foto('conquistas-dentro');
+    // um jogo sem nada: as mesmas abas, marcadas
+    for (let i = 0; i < 3 && (await page.evaluate(`!!document.querySelector('.fkg')`)); i++) { await page.keyboard.press('Escape'); await page.waitForTimeout(500); }
+    m = await bibConsole(page, /^(Todos os jogos|All games)/); if (m) return m;
+    const gid = await page.evaluate(`(() => { const s = BS_FORK_BRIDGE.getShelves().find(x => x.id === 'local'), g = s.games[0]; FORK_CONSOLE.openGame(g, s); return g.id; })()`);
+    if (!(await ate(page, `FORK_CONSOLE_GAME.currentGameId() === '${gid}'`, 5000))) return 'o jogo local não abriu';
+    const vazias = `[...document.querySelectorAll('.fkg-tab.is-empty')].map(b => b.dataset.gtab).join()`;
+    if (!(await ate(page, `['achievements', 'captures', 'mods', 'manual'].every(id => (${vazias}).split(',').includes(id))`, 6000))) return `abas marcadas como vazias: ${await page.evaluate(vazias)}`;
+    if (!(await page.evaluate(`document.querySelectorAll('.fkg-pn').length === 3 && !!document.querySelector('[data-gcard="captures"].is-empty .fkg-pn-v').textContent.trim()`))) return 'cartão sem dado sumiu da Visão geral';
+    for (const [width, height] of TELAS) {
+      await page.setViewportSize({ width, height }); await page.waitForTimeout(400);
+      const e = await page.evaluate(MEDIDA); if (e) return `sem dados, ${width}×${height}: ${e}`;
+      await foto(`sem-dados-${width}`);
+    }
+    for (const id of ['achievements', 'captures', 'manual']) {
+      m = await clicar(page, `.fkg [data-gtab="${id}"]`); if (m) return m;
+      if (!(await ate(page, `!!document.querySelector('.fkg-panel .fkc-empty')`, 5000))) return `a aba vazia ${id} não diz que está vazia`;
+      for (const [width, height] of TELAS) {
+        await page.setViewportSize({ width, height }); await page.waitForTimeout(300);
+        const e = await page.evaluate(MEDIDA); if (e) return `aba vazia ${id}, ${width}×${height}: ${e}`;
+      }
+      await foto(`vazia-${id}`);
+    }
+    return null;
+  } finally { await page.setViewportSize(antes); await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); }
 }
 
 // um jogo da semente, nunca um dos Jogos Locais E2E (que sobem para o topo depois do core 2 e não têm conquistas)
@@ -158,8 +211,13 @@ export const FLUXOS_PAGINA = [
   },
   {
     id: 'fluxo-console-jogo-abas', tema: 'console', toca: TOCA_C,
-    descricao: 'Console: cada painel e atalho do Palco (Conquistas, Atividade, Capturas, Saves, Mods, Sobre o jogo, Manual) abre a seção com conteúdo e B volta a ele',
-    rodar: async page => (await paginaCon(page)) || cartoes(page, C_ABAS)
+    descricao: 'Console: cada aba da página do jogo (Conquistas, Atividade, Capturas, Saves, Mods, Sobre o jogo, Manual) mostra conteúdo e B volta à Visão geral',
+    rodar: async page => (await paginaCon(page)) || abasCon(page, C_ABAS)
+  },
+  {
+    id: 'fluxo-console-jogo-vazio', tema: 'console', toca: TOCA_C,
+    descricao: 'Console: jogo sem dados mantém as mesmas oito abas marcadas como vazias; abas, cartões e avisos cabem em 1280×720, 1366×768 e 1920×1080',
+    rodar: semDados
   },
   {
     id: 'fluxo-console-jogo-captura-setas', tema: 'console', toca: TOCA_C,

@@ -8,7 +8,7 @@
   const appApi = () => root.boxshelf || {};
   const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : k; // [FORK] idioma: util/i18n.js
   // Dicas do rodapé: aba do perfil (OK + trocar de aba + fechar) e leitor.
-  const fxH = (ok) => `ok:${ok};lbrb:${t('Trocar de seção')};back:${t('Voltar')}`;
+  const fxH = (ok) => `ok:${ok};lbrb:${t('Trocar de aba')};back:${t('Voltar')}`;
   const rdH = (ok) => `${ok ? 'ok:' + ok + ';' : ''}lbrb:${t('Virar página')};x:${t('Página dupla')};y:${t('Zoom')};back:${t('Fechar')}`;
 
   // ---- Partes puras (testadas em tests/fork/game-manuals.test.js) ----

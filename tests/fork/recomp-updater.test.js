@@ -305,3 +305,25 @@ test('.bat de compilação roda em pasta com espaço, parêntese e &', { skip: p
     }
   } finally { c.end(); }
 });
+
+// ---- 23/12/2026: "tinha atualização, cliquei e disse que já estava atualizado" (Mario Kart e Donkey Kong) ----
+test('jogo que o RecompLauncher já atualizou: relê a biblioteca e responde a versão, sem erro nem download', async () => {
+  let leu = 0, baixou = 0;
+  const g = { id: 'recomp-jogo', key: 'jogo', title: 'Jogo', version: '1', latest: 'v2', update: true };
+  const u = createRecompUpdater({
+    recomp: { info: () => g, entries: () => [g], refresh: async () => { leu++; Object.assign(g, { update: false, version: '2' }); } },
+    fetchFn: async () => { baixou++; }, extract: async () => {}, isLauncherRunning: async () => false
+  });
+  const r = await u.updateOne('recomp-jogo', {});
+  assert.deepEqual([r.ok, r.alreadyLatest, r.version, leu, baixou], [true, true, '2', 1, 0]);
+});
+
+test('jogo de instalador próprio abre o RecompLauncher e não entra no Atualizar tudo', async () => {
+  let abriu = 0;
+  const g = { id: 'recomp-dk', key: 'dk', title: 'DK', mode: 'own', latest: 'v2', update: true };
+  const mk = ok => createRecompUpdater({ recomp: { info: () => g, entries: () => [g], refresh: async () => {}, openLauncher: async () => { abriu++; return { ok }; } } });
+  assert.equal((await mk(true).updateOne('recomp-dk', {})).launcher, true);
+  await assert.rejects(mk(false).updateOne('recomp-dk', {}), /RecompLauncher/);
+  assert.equal(abriu, 2);
+  assert.deepEqual((await mk(true).updateAll({})).results, []);
+});

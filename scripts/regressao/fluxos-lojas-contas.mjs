@@ -74,7 +74,7 @@ async function contas(page, h, tema) {
     if (!(await ate(page, con ? `FORK_CONSOLE_GAME.currentGameId() === 'epic-fortuna-falsa'` : `!!window.FORK_DESKTOP_GAME && FORK_DESKTOP_GAME.currentGameId() === 'epic-fortuna-falsa'`, 8000))) return 'a página do jogo não instalado não abriu';
     await page.waitForTimeout(900);
     await foto('4-jogo');
-    if (con) await page.evaluate(`document.querySelector('.fkg [data-gcard="about"]')?.click()`);
+    if (con) await page.evaluate(`document.querySelector('.fkg [data-gtab="about"]')?.click()`);
     if (!(await ate(page, `/Instalar abre a Epic Games/.test(document.body.innerText)`, 5000))) return 'a página não diz que abre a Epic Games';
     if (con) await foto('4-sobre');
     await page.evaluate(`${ctx}.installGame(${ctx}.getStorePlatformsFull().find(p => p.id === 'epic').games.find(g => g.title === 'Fortuna Falsa'))`);

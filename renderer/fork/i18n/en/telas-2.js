@@ -56,5 +56,10 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Buscar músicas ou playlists no Spotify…": "Search songs or playlists on Spotify…",
   "Ex.: 1234567890123456789 (17 a 22 dígitos)": "E.g. 1234567890123456789 (17 to 22 digits)",
   "Cole o Client ID do seu app no Spotify Developer": "Paste the Client ID of your Spotify Developer app",
-  "Serviços de música": "Music services"
+  "Serviços de música": "Music services",
+  "Já está na versão {v}": "Already on version {v}",
+  "Atualizado": "Updated",
+  "Iniciando…": "Starting…",
+  "Jogo com mods: atualize pela Steam": "Modded game: update it in Steam",
+  "A Steam não começou: abrir a fila": "Steam didn't start: open the queue"
 });

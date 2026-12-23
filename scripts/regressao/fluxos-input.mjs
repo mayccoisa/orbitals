@@ -72,7 +72,7 @@ async function homeCon(page) {
   for (const k of ['Escape', 'Escape', 'e', 'q']) await aperta(page, k, 380);
   return (await ate(page, `${SECAO} === 'home' && !!document.querySelector('.fkc-host .fx-focus')`, 3000)) ? null : `não voltei ao Início (${await ler(page, `[${SECAO}, ${FOCO_C}]`)})`;
 }
-// Palco: a seção aberta (data-game-tab) e o painel ou atalho do No jogo em foco
+// página do jogo: a aba aberta (data-game-tab) e o cartão da Visão geral em foco
 const TABS_C = `[(document.querySelector('.fkg') || { dataset: {} }).dataset.gameTab, ...[...document.querySelectorAll('.fkg [data-gcard].fx-focus')].map(b => b.dataset.gcard)]`;
 const PAINEL_C = `[${TABS_C}, !!document.querySelector('.fkg'), ${SECAO}]`;
 const COL = '.fkcol-layer:not([hidden])';
@@ -234,30 +234,30 @@ export const FLUXOS_INPUT = [
     descricao: 'Console: no Palco da página do jogo RB pula para o painel ou atalho seguinte e LB volta, sem sair da página',
     rodar: async page => {
       const m = await paginaCon(page); if (m) return m;
-      await aperta(page, 'e', 600); // do Jogar ao primeiro cartão
+      await aperta(page, 'e', 600); // da Visão geral à primeira aba
       const a0 = await ler(page, TABS_C);
       await aperta(page, 'e', 600);
       const a1 = await ler(page, TABS_C);
-      if (a1 === a0) return `RB não pulou de cartão (${a0})`;
+      if (a1 === a0) return `RB não trocou de aba (${a0})`;
       await aperta(page, 'q', 600);
       const a2 = await ler(page, TABS_C);
-      if (a2 !== a0) return `LB não voltou ao cartão de antes: ${a0} -> ${a1} -> ${a2}`;
+      if (a2 !== a0) return `LB não voltou à aba de antes: ${a0} -> ${a1} -> ${a2}`;
       return (await page.evaluate(`!!document.querySelector('.fkg') && ${SECAO} === 'library'`)) ? null : 'LB/RB saíram da página do jogo';
     }
   },
   {
     id: 'fluxo-console-nav-jogo-setas', tema: 'console', toca: [...TOCA_C, 'renderer/fork/theme/console-game', 'renderer/fork/theme/focus-engine'],
-    descricao: 'Console: no Palco o D-pad desce das ações aos painéis e aos atalhos, sobe de volta, e ← → percorrem cada fileira parando na ponta (D7)',
+    descricao: 'Console: na página do jogo o D-pad desce das ações aos cartões e sobe de volta sem parar nas abas, ← → percorrem os cartões, e numa aba com lista o conteúdo sobe para a tela',
     rodar: async page => {
       const m = await paginaCon(page); if (m) return m;
       const G = "(document.querySelector('.fkg .fx-focus') || { dataset: {} }).dataset.fxGroup";
-      if (!(await ate(page, "!!document.querySelector('.fkg .fkg-pn:not([hidden])')", 6000))) return 'nenhum painel apareceu no jogo da semente';
+      if (!(await ate(page, "!!document.querySelector('.fkg .fkg-pn-s')", 6000))) return 'os cartões ficaram sem dado no jogo da semente';
       if ((await page.evaluate(G)) !== 'game-actions') return `o foco inicial não está nas ações: ${await page.evaluate(G)}`;
-      const passos = [['ArrowDown', 'game-panels'], ['ArrowDown', 'game-shortcuts'], ['ArrowUp', 'game-panels'], ['ArrowUp', 'game-actions']];
+      const passos = [['ArrowDown', 'game-panels'], ['ArrowDown', 'game-panels'], ['ArrowUp', 'game-actions']];
       for (const [k, g] of passos) { await aperta(page, k, 450); const at = await page.evaluate(G); if (at !== g) return `${k} foi a ${at}, esperado ${g}`; }
       // ← → percorrem cada fileira na ordem e param na ponta (D7)
       const ID = "(document.querySelector('.fkg .fx-focus') || { dataset: {} }).dataset.gcard";
-      for (const [desce, sel] of [[1, '.fkg-pns .fkg-pn:not([hidden])'], [2, '.fkg-scs .fkg-sc']]) {
+      for (const [desce, sel] of [[1, '.fkg-pns .fkg-pn']]) {
         const ordem = await page.evaluate(`[...document.querySelectorAll('.fkg ${sel}')].map(b => b.dataset.gcard)`);
         for (let i = 0; i < desce; i++) await aperta(page, 'ArrowDown', 450);
         while ((await page.evaluate(ID)) !== ordem[0]) { const antes = await page.evaluate(ID); await aperta(page, 'ArrowLeft', 350); if ((await page.evaluate(ID)) === antes) return `← não chegou ao começo da fileira ${sel}: parou em ${antes}`; }
@@ -266,7 +266,22 @@ export const FLUXOS_INPUT = [
         }
         for (let i = 0; i < desce; i++) await aperta(page, 'ArrowUp', 450);
       }
-      return (await page.evaluate(G)) === 'game-actions' ? null : `depois das fileiras o foco não voltou às ações: ${await page.evaluate(G)}`;
+      if ((await page.evaluate(G)) !== 'game-actions') return `depois dos cartões o foco não voltou às ações: ${await page.evaluate(G)}`;
+      // Conquistas pelo RB: o foco fica no Jogar; ↓ entra na lista e as abas vão para o topo; ↑ volta e a página desce de novo
+      await aperta(page, 'e', 700);
+      if ((await page.evaluate(G)) !== 'game-actions') return 'RB tirou o foco das ações';
+      if (!(await ate(page, "!!document.querySelector('.fkg-panel .fkg-ach')", 5000))) return 'Conquistas não carregou';
+      await aperta(page, 'ArrowDown', 500);
+      const T = "Math.round(document.querySelector('.fkg-tabs').getBoundingClientRect().top - document.querySelector('.fkg').getBoundingClientRect().top)";
+      if ((await page.evaluate(G)) !== 'game-panel' || (await page.evaluate(T)) > 1) return `↓ não levou o conteúdo ao topo: ${await page.evaluate(G)}, abas a ${await page.evaluate(T)} px`;
+      for (let i = 0; i < 6; i++) await aperta(page, 'ArrowDown', 120);
+      const coberto = await page.evaluate("(() => { const f = document.querySelector('.fkg .fx-focus').getBoundingClientRect(), a = document.querySelector('.fkg-tabs').getBoundingClientRect(); return f.top < a.bottom - 1; })()");
+      if (coberto) return 'o item em foco ficou atrás das abas';
+      for (let i = 0; i < 12 && (await page.evaluate(G)) !== 'game-actions'; i++) await aperta(page, 'ArrowUp', 160);
+      await espera(200);
+      if ((await page.evaluate(G)) !== 'game-actions' || (await page.evaluate("document.querySelector('.fkg-scroll').scrollTop")) > 0) return '↑ não voltou ao alto da página';
+      await aperta(page, 'q', 400);
+      return null;
     }
   },
   // ----- isolamento: FORK_MODAL -----

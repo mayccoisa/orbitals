@@ -29,10 +29,14 @@ function trimReleases(list) {
 
 // installed tag + releases -> { latest, update }. Pre-releases count only when the game is on one already or the
 // project publishes nothing else (many recomps only ship pre-releases).
-function compare(installedTag, installedAtMs, releases) {
+// O RecompLauncher às vezes grava a versão nova e deixa a tag antiga: vale a mais nova das duas.
+const bare = v => String(v || '').trim().replace(/^v/i, '').toLowerCase();
+function compare(tag, installedAtMs, releases, version) {
   const list = Array.isArray(releases) ? releases : [];
-  if (!list.length || !installedTag) return { latest: '', update: false };
-  const idx = list.findIndex(r => r.tag === installedTag);
+  if (!list.length || !tag) return { latest: '', update: false };
+  const byTag = list.findIndex(r => r.tag === tag), byVer = bare(version) ? list.findIndex(r => bare(r.tag) === bare(version)) : -1;
+  const idx = byTag < 0 || byVer < 0 ? Math.max(byTag, byVer) : Math.min(byTag, byVer);
+  const installedTag = idx >= 0 ? list[idx].tag : tag;
   const onPre = idx >= 0 && list[idx].pre;
   const stable = list.filter(r => !r.pre);
   const pool = onPre || !stable.length ? list : stable;

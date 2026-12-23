@@ -21,21 +21,23 @@
 
 /* [FORK] Perfil do jogo · Palco (docs/PERFIL-CONSOLE-PALCO-PLAN.md D1 a D7). Medidas do mock em u de 1920×1080,
    aqui em --gu com piso em px para o HD (1366×768). Estado por fundo e cor; foco é o anel branco do Console. */
-.fkc > .fkg[data-view="stage"] .fkg-bg { inset: 0; opacity: 1; filter: none; }
-body.perf-low .fkc > .fkg[data-view="stage"] .fkg-bg { opacity: 1; }
-.fkc > .fkg[data-view="stage"] .fkg-bg::after {
+.fkc > .fkg .fkg-bg { inset: 0; opacity: 1; filter: none; transition: opacity .2s; }
+body.perf-low .fkc > .fkg .fkg-bg { opacity: 1; transition: none; }
+.fkc > .fkg.is-deep .fkg-bg, body.perf-low .fkc > .fkg.is-deep .fkg-bg { opacity: .08; }
+.fkc > .fkg .fkg-bg::after {
   background:
     linear-gradient(90deg, rgba(13,14,17,.95) 0%, rgba(13,14,17,.88) 44%, rgba(13,14,17,.5) 60%, rgba(13,14,17,0) 82%),
     linear-gradient(0deg, rgba(13,14,17,.97) 0%, rgba(13,14,17,.8) 24%, rgba(13,14,17,0) 46%);
 }
-/* no alto como no mock: 150 u em cima, trilho a 118 u do pé */
-.fkg[data-view="stage"] .fkg-scroll { display: flex; flex-direction: column; padding-top: calc(150 * var(--gu)); padding-bottom: calc(118 * var(--gu)); }
-.fkg-stage[hidden], .fkg-section[hidden] { display: none; }
+.fkc .fkg-scroll { padding-top: 0; padding-bottom: calc(118 * var(--gu)); scroll-padding-top: max(64px, calc(96 * var(--gu))); }
+.fkg-section[hidden] { display: none; }
+.fkc .fkg-section.fx-focus { outline: none; }
 .fkg-stage {
-  flex: 1 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr auto;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; box-sizing: border-box; padding: calc(116 * var(--gu)) 0 max(16px, calc(34 * var(--gu)));
+  min-height: calc(max(214px, 405 * var(--gu)) + 116 * var(--gu) + max(16px, 34 * var(--gu))); /* a altura do trailer, para ele chegar sem empurrar as abas */
   column-gap: max(32px, calc(64 * var(--gu)));
 }
-.fkg-stage-body { grid-column: 1; grid-row: 1; margin-top: calc(20 * var(--gu)); min-width: 0; max-width: max(560px, calc(980 * var(--gu))); }
+.fkg-stage-body { grid-column: 1; grid-row: 1; min-width: 0; max-width: max(560px, calc(980 * var(--gu))); }
 .fkg-kicker { display: flex; flex-wrap: wrap; gap: 0 max(6px, calc(8 * var(--gu))); margin: 0 0 var(--u12); font-size: max(15px, calc(22 * var(--gu))); font-weight: 500; color: var(--fkc-ink-2); }
 .fkg-stage .fkg-title { margin: 0; font-size: max(48px, calc(84 * var(--gu))); line-height: 1.04; font-weight: 600; letter-spacing: -.01em; }
 .fkg-stage-desc {
@@ -72,22 +74,32 @@ body.perf-low .fkc > .fkg[data-view="stage"] .fkg-bg { opacity: 1; }
 .fkg.is-trailer-full .fkg-trailer-media { width: 100%; max-height: 100%; }
 .fkg.is-trailer-full .fkg-trailer-media video { object-fit: contain; }
 
-/* No jogo, formato A (D5, D7): painéis com dado e atalhos */
-.fkg-rail { grid-column: 1 / -1; grid-row: 3; display: grid; gap: var(--u14); }
-.fkg-rail-title { margin: 0; font-size: max(17px, calc(26 * var(--gu))); font-weight: 600; }
+/* Abas embaixo do Palco (23/12/2026): presas no topo quando o conteúdo rola */
+.fkc .fkg-tabs { position: sticky; top: 0; z-index: 2; flex: none; gap: max(18px, calc(34 * var(--gu))); margin: 0 calc(var(--fkc-gutter) * -1) max(14px, calc(24 * var(--gu))); padding: max(6px, calc(10 * var(--gu))) var(--fkc-gutter) 2px; overflow-x: auto; scrollbar-width: none; }
+.fkg.is-deep .fkg-tabs { background: var(--fkc-bg); }
+.fkc .fkg-tab { flex: none; white-space: nowrap; font-size: max(16px, calc(24 * var(--gu))); }
+.fkg-tab small { font-size: max(14px, calc(19 * var(--gu))); font-weight: 400; color: var(--fkc-ink-2); font-variant-numeric: tabular-nums; }
+.fkg-tab small:empty { display: none; }
+.fkg-tab.is-empty:not(.sel) { opacity: .62; }
+
+/* Visão geral: três cartões, sempre; o que não tem dado diz que está vazio */
 .fkg-pns { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: max(14px, calc(20 * var(--gu))); }
-.fkg-pns[hidden], .fkg-pn[hidden] { display: none; }
-.fkg-pn, .fkg-sc { min-width: 0; border: 1px solid rgba(243,239,232,.1); border-radius: var(--u16b); background: rgba(23,25,30,.86); color: var(--fkc-ink); font: inherit; text-align: left; cursor: pointer; }
-.fkg-pn:hover, .fkg-pn.fx-focus, .fkg-sc:hover, .fkg-sc.fx-focus { background: rgba(52,55,63,.94); }
-.fkg-pn { display: flex; flex-direction: column; justify-content: space-between; gap: max(12px, calc(18 * var(--gu))); height: max(120px, calc(176 * var(--gu))); padding: max(14px, calc(22 * var(--gu))); box-sizing: border-box; overflow: hidden; }
+.fkg-pns[hidden] { display: none; }
+.fkg-pn { min-width: 0; border: 1px solid rgba(243,239,232,.1); border-radius: var(--u16b); background: rgba(23,25,30,.86); color: var(--fkc-ink); font: inherit; text-align: left; cursor: pointer; }
+.fkg-pn:hover, .fkg-pn.fx-focus { background: rgba(52,55,63,.94); }
+.fkg-pn { display: flex; flex-direction: column; justify-content: space-between; gap: max(12px, calc(18 * var(--gu))); height: max(132px, calc(212 * var(--gu))); padding: max(14px, calc(22 * var(--gu))); box-sizing: border-box; overflow: hidden; }
 .fkg-pn:has(.fkg-pn-col) { flex-direction: row; }
+.fkg-pn.is-empty { background: rgba(23,25,30,.6); }
+.fkg-pn.is-empty.fx-focus { background: rgba(52,55,63,.94); }
+.fkg-pn.is-empty .fkg-pn-v { font-size: max(17px, calc(26 * var(--gu))); font-weight: 500; color: var(--fkc-ink-2); }
+.fkg-pn.is-empty .fkg-pn-s { white-space: normal; margin-top: 4px; }
 .fkg-pn-col { display: flex; flex-direction: column; justify-content: space-between; min-width: 0; }
 .fkg-pn-t { display: flex; align-items: center; gap: var(--u10); font-size: max(15px, calc(21 * var(--gu))); font-weight: 500; color: var(--fkc-ink-2); }
-.fkg-pn-t svg, .fkg-sc svg { width: var(--u22); height: var(--u22); flex: none; }
+.fkg-pn-t svg { width: var(--u22); height: var(--u22); flex: none; }
 .fkg-pn-v { display: block; font-size: max(21px, calc(32 * var(--gu))); font-weight: 600; line-height: 1.1; }
 .fkg-pn-v small { margin-left: 8px; font-size: max(14px, calc(20 * var(--gu))); font-weight: 400; color: var(--fkc-ink-2); }
 .fkg-pn-s { display: block; font-size: var(--u18); color: var(--fkc-ink-2); }
-.fkg-pn-t, .fkg-pn-v, .fkg-pn-s, .fkg-sc span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fkg-pn-t, .fkg-pn-v, .fkg-pn-s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fkg-card-bar { display: block; margin: var(--u12) 0; height: max(5px, calc(7 * var(--gu))); border-radius: 9px; background: rgba(243,239,232,.14); overflow: hidden; }
 .fkg-card-bar > span { display: block; height: 100%; background: #fff; }
 .fkg-week { flex: 1; display: grid; grid-template-columns: repeat(7, 1fr); gap: max(4px, calc(8 * var(--gu))); min-width: 0; }
@@ -96,11 +108,9 @@ body.perf-low .fkc > .fkg[data-view="stage"] .fkg-bg { opacity: 1; }
 .fkg-week i { font-style: normal; font-size: var(--u15); color: var(--fkc-ink-2); }
 .fkg-week .is-today i { color: var(--fkc-ink); }
 .fkg-pn > img { flex: 1; min-width: 0; object-fit: cover; border-radius: var(--u10); }
-.fkg-scs { display: flex; flex-wrap: wrap; gap: var(--u14); }
-.fkg-sc { display: inline-flex; align-items: center; gap: var(--u12); height: max(44px, calc(60 * var(--gu))); padding: 0 max(16px, calc(24 * var(--gu))); font-size: max(15px, calc(21 * var(--gu))); font-weight: 500; }
-.fkg-sc small { font-size: max(14px, calc(19 * var(--gu))); color: var(--fkc-ink-2); }
-.fkg-sc small:empty { display: none; }
 
-/* Seção (D6) e Sobre o jogo */
-.fkg-section-title { margin: 0 0 max(16px, calc(28 * var(--gu))); font-size: var(--fkc-h2); font-weight: 600; }
+/* Conteúdo da aba: o aviso de vazio cabe embaixo do Palco, sem rolar */
+.fkg-panel .fkc-empty { min-height: 0; padding: max(8px, calc(14 * var(--gu))) 0; gap: 4px; }
+.fkg-panel .fkc-empty-art { width: max(96px, calc(150 * var(--gu))); margin-bottom: 6px; }
+.fkg-panel .fkc-empty-badge { width: max(26px, calc(38 * var(--gu))); height: max(26px, calc(38 * var(--gu))); right: 4px; }
 .fkg-about-wrap { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: max(24px, calc(48 * var(--gu))); align-items: start; }

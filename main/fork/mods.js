@@ -755,7 +755,8 @@ function createModsManager({
     addMod,
     toggleMod,
     reorderMod,
-    removeMod
+    removeMod,
+    replacesFiles: async gameId => Object.keys((await readGameState(gameId, await gamePaths(gameId))).backups).length > 0 // mod no lugar de arquivo original
   };
 }
 

@@ -398,6 +398,7 @@ contextBridge.exposeInMainWorld('boxshelf', {
     recompRemoveDir: dir => call('fork:recomp:removeDir', { dir: String(dir || '') }),
     recompApplyManual: id => call('fork:recomp:applyManual', { id: String(id || '') }),
     recompUndoManual: index => call('fork:recomp:undoManual', { index: Number(index) }),
+    recompCheck: id => call('fork:recomp:check', { id: String(id || '') }),
     recompUpdateOne: (id, opts) => call('fork:recomp:updateOne', { id: String(id || ''), ...(opts && typeof opts.compile === 'boolean' ? { compile: opts.compile } : {}) }),
     recompUpdateAll: opts => call('fork:recomp:updateAll', opts && typeof opts.compile === 'boolean' ? { compile: opts.compile } : {}),
     recompUpdateStatus: () => call('fork:recomp:updateStatus'),

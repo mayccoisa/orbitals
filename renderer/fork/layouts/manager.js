@@ -1613,6 +1613,7 @@ window.FORK_HUB = (() => {
     'fork/theme/console-library.js',
     'fork/theme/game-status.js',
     'fork/theme/console-game.js',
+    'fork/theme/console-game-trailer.js',
     'fork/theme/console-game-overview.js',
     'fork/theme/console-status-menu.js',
     'fork/theme/game-title-clean.js',

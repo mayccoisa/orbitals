@@ -4,7 +4,7 @@
 (function (root) {
   const t = (k, p) => { if (root.FORK_I18N) return root.FORK_I18N.t(k, p); if (k && typeof k === 'object') k = p && +p.n === 1 ? k.one : k.other; return p ? String(k).replace(/\{(\w+)\}/g, (m, x) => p[x] != null ? p[x] : m) : k; }; // [FORK] idioma: util/i18n.js
   // Dica do rodapé: ação do OK + trocar de aba + fechar.
-  const fxH = (ok) => `ok:${ok};lbrb:${t('Trocar de seção')};back:${t('Voltar')}`;
+  const fxH = (ok) => `ok:${ok};lbrb:${t('Trocar de aba')};back:${t('Voltar')}`;
   const forkApi = () => (root.boxshelf && root.boxshelf.fork) || null;
 
   function conflictSummary(mod) {

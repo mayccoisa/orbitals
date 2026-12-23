@@ -28,7 +28,7 @@ window.FORK_RECOMP = (() => {
     if (!r || !r.update) return '';
     const hint = 'ok:' + (r.manual ? t('Extrair e trocar') : t('Atualizar'));
     const v = esc(r.latest), label = r.manual ? t('Extrair e trocar para {v}', { v }) : t('Atualizar para {v}', { v });
-    return `<button type="button" class="fkc-btn fkg-recomp-update" data-recomp-update="${r.manual ? 'manual' : 'launcher'}" data-recomp-id="${esc(g.id)}" data-fx data-fx-group="game-actions" data-fx-id="game-recomp-update" data-fx-hints="${hint};lbrb:${t('Trocar de seção')};back:${t('Voltar')}">${ICON}<span>${label}</span></button>`;
+    return `<button type="button" class="fkc-btn fkg-recomp-update" data-recomp-update="${r.manual ? 'manual' : 'launcher'}" data-recomp-id="${esc(g.id)}" data-fx data-fx-group="game-actions" data-fx-id="game-recomp-update" data-fx-hints="${hint};lbrb:${t('Trocar de aba')};back:${t('Voltar')}">${ICON}<span>${label}</span></button>`;
   }
 
   // devolve o texto do botão
@@ -70,7 +70,9 @@ window.FORK_RECOMP = (() => {
       }
       try {
         const r = await a.recompUpdateOne(id);
+        if (r && r.launcher) return t('RecompLauncher aberto: atualize por lá');
         manualOk = true;
+        if (r && r.alreadyLatest) return t('Já está na versão {v}', { v: r.version || '' });
         if (r && r.skippedCompile) return t('Atualizado para {v}, sem compilar: {motivo}', { v: r.version || '', motivo: r.skippedCompile });
         return r && r.compiled
           ? t('Atualizado e compilado ({v})', { v: r.version || '' })
@@ -85,11 +87,26 @@ window.FORK_RECOMP = (() => {
     return openLauncher();
   }
 
-  function wire(el) {
+  // o RecompLauncher pode ter atualizado o jogo depois do último escaneamento: o botão que perdeu a razão sai da tela
+  async function recheck(btn, g) {
+    const a = api();
+    if (!a || !a.recompCheck || btn.dataset.recompUpdate === 'manual') return;
+    try {
+      const r = await a.recompCheck(btn.dataset.recompId);
+      if (!r || r.update || btn.getAttribute('aria-busy') === 'true') return;
+      if (info(g)) Object.assign(g.recomp, { update: false, version: r.version, latest: r.latest });
+      if (document.activeElement !== btn) { btn.remove(); return; }
+      btn.dataset.done = '1'; // com o foco nele, fica até a página fechar
+      btn.querySelector('span').textContent = t('Já está na versão {v}', { v: r.version });
+    } catch (e) { console.warn('[fork:recomp] conferir a versão falhou:', e.message); }
+  }
+
+  function wire(el, g) {
     if (!el || !el.querySelectorAll) return;
     el.querySelectorAll('[data-recomp-update]').forEach(btn => {
       if (btn.dataset.wired) return;
       btn.dataset.wired = '1';
+      recheck(btn, g);
       btn.addEventListener('click', async () => {
         if (btn.getAttribute('aria-busy') === 'true' || btn.dataset.done) return;
         const manual = btn.dataset.recompUpdate === 'manual';

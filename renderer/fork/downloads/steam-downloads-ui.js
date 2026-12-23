@@ -243,6 +243,34 @@
     }
   }
 
+  // Botão Atualizar da página do jogo: a Steam baixa por trás e o andamento aparece no próprio botão
+  const START_MS = 25000;
+  async function startUpdate(appid, btn) {
+    const a = api(), label = btn && btn.querySelector('span');
+    if (!a || !a.steamDownloadsAction || !label || btn.getAttribute('aria-busy') === 'true' || btn.dataset.done) return;
+    if (btn.dataset.steamQueue) { trigger('openDownloads', appid); return; }
+    const say = x => { label.textContent = x; };
+    let off = () => {}, late = 0, began = false;
+    const stop = (txt, k) => { off(); clearTimeout(late); btn.removeAttribute('aria-busy'); if (k) btn.dataset[k] = '1'; say(txt); };
+    btn.setAttribute('aria-busy', 'true');
+    say(t('Iniciando…'));
+    try {
+      const r = await a.steamDownloadsAction({ action: 'update', appid });
+      if (r && r.mods) { stop(t('Jogo com mods: atualize pela Steam'), 'steamQueue'); return; }
+      const has = (list, s) => (s[list] || []).find(x => String(x.appid) === String(appid));
+      const look = s => {
+        if (!btn.isConnected) { off(); clearTimeout(late); return; }
+        const g = has('active', s) || has('queued', s) || has('paused', s);
+        if (g) { began = true; clearTimeout(late); say(`${stateLabel(g.state)} ${g.progressPct || 0}%`); } else if (!has('updates', s)) stop(t('Atualizado'), 'done');
+      };
+      off = onChange(look);
+      late = setTimeout(() => { if (!began) stop(t('A Steam não começou: abrir a fila'), 'steamQueue'); }, START_MS);
+      setTimeout(() => refresh(true), 1500);
+    } catch (e) {
+      stop(t('Falha ao acionar a Steam: {e}', { e: e.message || e }));
+    }
+  }
+
   async function syncOwned(force = true) {
     const a = api();
     if (!a || !a.steamDownloadsRefreshOwned) return;
@@ -410,7 +438,7 @@
               <div class="fkdl-meta">${esc(updateText(g))}</div>
             </div>
             <div class="fkdl-acts">
-              <button type="button" class="fkc-btn fkdl-btn-primary" data-dl-act="openDownloads" data-appid="${esc(g.appid)}" data-fx data-fx-group="content" data-fx-id="dl-upd-${esc(g.appid)}"${defAttr()} data-fx-hints="ok:${t('Abrir fila na Steam')}">${t('Atualizar na Steam')}</button>
+              <button type="button" class="fkc-btn fkdl-btn-primary" data-dl-act="update" data-appid="${esc(g.appid)}" data-fx data-fx-group="content" data-fx-id="dl-upd-${esc(g.appid)}"${defAttr()} data-fx-hints="ok:${t('Atualizar')}">${t('Atualizar')}</button>
               <button type="button" class="fkc-btn" data-dl-act="validate" data-appid="${esc(g.appid)}" data-fx data-fx-group="content" data-fx-id="dl-val-${esc(g.appid)}" data-fx-hints="ok:${t('Validar')}">${t('Validar')}</button>
             </div>
           </div>
@@ -873,6 +901,7 @@
     isLibraryRefreshing: () => libraryRefreshBusy,
     syncOwned,
     trigger,
+    startUpdate,
     getState: () => state,
     getBadge,
     badgeHtml,
