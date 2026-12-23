@@ -763,7 +763,7 @@
 
   // [FORK] CONSOLE-AJUSTES 4: arte nova troca com o perfil aberto (default-covers.js)
   const refreshArt = () => !!(D() && D().refreshProfileArt(st, heroOf));
-  const api = { open, close, onAction, refreshArt, cycleTab, tabsOf, installAction, findVaultEntry, gameInfo, filterAndSortAchievements, buildSessionChart, buildDayChart, aboutHtml, TABS, sectionsOf, palcoNav, isOpen: () => !!st, isLightboxOpen: () => !!lb, getTab: () => (st ? st.tab : null), getView: () => (st ? st.view : null) };
+  const api = { open, close, currentGameId: () => (st && st.game ? st.game.id : null), onAction, refreshArt, cycleTab, tabsOf, installAction, findVaultEntry, gameInfo, filterAndSortAchievements, buildSessionChart, buildDayChart, aboutHtml, TABS, sectionsOf, palcoNav, isOpen: () => !!st, isLightboxOpen: () => !!lb, getTab: () => (st ? st.tab : null), getView: () => (st ? st.view : null) };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FORK_CONSOLE_GAME = api;
 })(typeof window !== 'undefined' ? window : globalThis);

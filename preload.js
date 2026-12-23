@@ -479,6 +479,8 @@ contextBridge.exposeInMainWorld('boxshelf', {
     steamDownloadsState: o => call('fork:steamDownloads:state', o || {}),
     steamDownloadsRefreshOwned: o => call('fork:steamDownloads:refreshOwned', o || {}),
     steamDownloadsSetConfig: patch => call('fork:steamDownloads:setConfig', patch || {}),
+    steamUninstall: appid => call('fork:steam:uninstall', String(appid || '')),
+    onSteamUninstalled: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:steamUninstalled', h); return () => ipcRenderer.removeListener('fork:steamUninstalled', h); },
     steamDownloadsAction: o => call('fork:steamDownloads:action', o || {}),
     onSteamDownloadsChanged: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:steamDownloadsChanged', h); return () => ipcRenderer.removeListener('fork:steamDownloadsChanged', h); },
     musicState: () => call('fork:music:state'),

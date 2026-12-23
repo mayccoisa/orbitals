@@ -181,6 +181,7 @@ let achievementToast = null;
 let notifications = null;
 let steamDownloads = null;
 let steamAwakeId = null; // powerSaveBlocker dos downloads
+let steamUninstall = null;
 let steamFriends = null;
 let musicHub = null;
 let companionInstaller = null;
@@ -2162,6 +2163,8 @@ function registerIpc() {
     return steamDownloads.triggerAction({ action: str(p.action, 24), appid: str(p.appid, 16) });
   });
 
+  handle('fork:steam:uninstall', id => steamUninstall.uninstall(str(id, 16))); // só pede à Steam; quem apaga é ela
+
   // Music Hub (YouTube Music WebContentsView + Spotify PKCE/Web API)
   handle('fork:music:state', () => musicHub.getState());
   handle('fork:music:ytShow', o => musicHub.ytShow(obj(o)));
@@ -2978,6 +2981,12 @@ function init(d) {
     },
     log: d.log
   }));
+  steamUninstall = sobDemanda('steam-uninstall', () => require('./steam-uninstall').createSteamUninstall({
+    getSteamPath: () => { const c = d.getCfg ? d.getCfg() : {}; return (c && c.steam && (c.steam.path || c.steam.dir)) || (c && c.steamPath) || ''; },
+    openExternal: url => d.shell.openExternal(url),
+    onDone: p => send('fork:steamUninstalled', p),
+    log: d.log
+  }));
   companionInstaller = sobDemanda('companion-apps', () => require('./companion-apps').createCompanionInstaller({
     onProgress: p => send('fork:companionProgress', p),
     log: d.log
@@ -3255,6 +3264,7 @@ function dispose() {
   quitStep('dispose.volumeOsd', () => { if (volumeOsd) volumeOsd.dispose(); });
   quitStep('dispose.videoRecorder', () => { if (vivo(videoRecorder)) videoRecorder.dispose(); });
   quitStep('dispose.discordHub', () => { if (vivo(discordHub)) discordHub.dispose(); });
+  quitStep('dispose.steamUninstall', () => { if (vivo(steamUninstall)) steamUninstall.dispose(); });
   quitStep('dispose.steamDownloads', () => { if (vivo(steamDownloads)) steamDownloads.dispose(); });
   quitStep('dispose.musicHub', () => { if (vivo(musicHub)) musicHub.dispose(); });
   quitStep('dispose.guideHotkey', () => { if (guide) guide.disposeHotkey(); });

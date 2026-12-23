@@ -23,6 +23,7 @@
     if (pc && has.coverOwn) out.push('cover-own');
     if (pc && has.picker) out.push('icon-search', 'hero-search'); // ícone e fundo só com o picker de busca de imagens
     if (g.installed !== false && has.openGameFolder) out.push('folder');
+    if (has.uninstall) out.push('uninstall');
     return out;
   }
   function statusOf(cfg, id) {
@@ -39,6 +40,7 @@
     'hard-drive': '<line x1="22" x2="2" y1="12" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" x2="6.01" y1="16" y2="16"/><line x1="10" x2="10.01" y1="16" y2="16"/>',
     'chevron-right': '<path d="m9 18 6-6-6-6"/>',
     search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+    trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
     'folder-open': '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>'
   };
   const icon = name => {
@@ -63,6 +65,7 @@
     + ".fkgm-name { margin: 0; font-size: max(21px, calc(30 * var(--fku))); font-weight: 600; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: normal; word-break: normal; }"
     + ".fkgm-plat { display: flex; align-items: center; gap: 10px; margin: max(6px, calc(8 * var(--fku))) 0 0; font-size: max(15px, calc(19 * var(--fku))); font-weight: 500; color: var(--fkc-ink-2); }"
     + ".fkgm-scroll { flex: 1; min-height: 0; overflow: visible; padding: max(14px, calc(22 * var(--fku))) max(14px, calc(24 * var(--fku))); display: flex; flex-direction: column; gap: max(6px, calc(8 * var(--fku))); }"
+    + ".fkgm-scroll:not(:has(.fksm)) { overflow: hidden auto; scrollbar-width: none; scroll-padding: 12px; }" // lista maior que a tela rola; com o dropdown aberto ele não pode ser cortado
     + ".fkgm-sec { margin: 0; padding: max(12px, calc(18 * var(--fku))) max(10px, calc(14 * var(--fku))) max(6px, calc(8 * var(--fku))); font-size: max(15px, calc(19 * var(--fku))); font-weight: 500; color: var(--fkc-ink-2); }"
     + ".fkgm-anchor { position: relative; display: block; }.fkgm-anchor .fksm { top: 0; }" // o dropdown abre sobre a linha e cabe na altura até 1280x800
     + ".fkgm-oi { appearance: none; border: 0; background: transparent; color: var(--fkc-ink); font: inherit; width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: max(14px, calc(18 * var(--fku))); min-height: max(62px, calc(88 * var(--fku))); padding: max(8px, calc(12 * var(--fku))) max(14px, calc(18 * var(--fku))); border-radius: var(--fkgm-r); text-align: start; cursor: pointer; }"
@@ -98,8 +101,9 @@
   const foot = pairs => `<footer class="fkgm-foot" aria-hidden="true">${pairs.map(([b, lb]) => `<span class="fkgm-h">${glyph(b)}${esc(lb)}</span>`).join('')}</footer>`;
   const msg = () => '<p class="fkgm-msg" data-gm-msg role="status" hidden></p>';
 
-  function has() {
-    return { status: !!app().gameStatus, rename: !!app().renameGame, coverSearch: !!(app().pcCoverOptions && app().pcCoverUse), coverOwn: !!app().pcCoverOwn, picker: !!coverPicker, openGameFolder: !!(app().fork && app().fork.openGameFolder) };
+  function has(g) {
+    const u = root.FORK_STEAM_UNINSTALL;
+    return { uninstall: !!(u && g && u.can(g)), status: !!app().gameStatus, rename: !!app().renameGame, coverSearch: !!(app().pcCoverOptions && app().pcCoverUse), coverOwn: !!app().pcCoverOwn, picker: !!coverPicker, openGameFolder: !!(app().fork && app().fork.openGameFolder) };
   }
   function statusEnd(h) {
     const S = root.FORK_GAME_STATUS;
@@ -116,7 +120,7 @@
   }
 
   function mainHtml(h) {
-    const acts = actionsFor(h.game, has());
+    const acts = actionsFor(h.game, has(h.game));
     const rows = [];
     if (acts.includes('status') && root.FORK_CONSOLE_STATUS_MENU) {
       rows.push(`<p class="fkgm-sec">${t('Status')}</p>`);
@@ -129,6 +133,7 @@
     if (acts.includes('icon-search')) rows.push(row('icon-search', 'app-window', t('Ícone'), t('Imagem pequena usada nas listas')));
     if (acts.includes('hero-search')) rows.push(row('hero-search', 'wallpaper', t('Imagem de fundo'), t('A arte que fica atrás desta tela')));
     if (acts.includes('folder')) rows.push(row('folder', 'folder-open', t('Abrir pasta do jogo'), t('Mostrar os arquivos locais deste jogo no Explorer')));
+    if (acts.includes('uninstall')) rows.push(row('uninstall', 'trash', t('Desinstalar da Steam'), t('Liberar espaço; o jogo continua na sua conta')));
     if (!rows.length) rows.push(`<p class="fkgm-sec">${t('Este jogo não tem opções aqui.')}</p>`);
     return `${headHtml(h)}<div class="fkgm-scroll">${rows.join('')}${msg()}</div>${foot([['ok', t('Abrir')], ['back', t('Fechar')]])}`;
   }
@@ -294,6 +299,7 @@
     else if (a === 'cover-own') openCoverPicker(m.h.game, 'own');
     else if (a === 'icon-search') openCoverPicker(m.h.game, 'icon');
     else if (a === 'hero-search') openCoverPicker(m.h.game, 'hero');
+    else if (a === 'uninstall') root.FORK_STEAM_UNINSTALL.open(m.h.game);
     else if (a === 'folder') {
       const f = app().fork;
       if (f && f.openGameFolder) {

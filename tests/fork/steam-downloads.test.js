@@ -37,7 +37,7 @@ test('classifyStateFlags interpreta corretamente flags da Steam e progresso', ()
 test('buildSteamUri aplica allowlist estrita de ações e AppID numérico', () => {
   assert.equal(buildSteamUri('install', '1245620'), 'steam://install/1245620');
   assert.equal(buildSteamUri('validate', '1245620'), 'steam://validate/1245620');
-  assert.equal(buildSteamUri('uninstall', '1245620'), 'steam://uninstall/1245620');
+  assert.throws(() => buildSteamUri('uninstall', '1245620'), /./); // só pelo steam-uninstall.js, que confere o jogo antes
   assert.equal(buildSteamUri('run', '1245620'), 'steam://run/1245620');
   assert.equal(buildSteamUri('openDownloads'), 'steam://open/downloads');
 

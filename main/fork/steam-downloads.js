@@ -17,7 +17,7 @@ const OWNED_CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutos (para jogos recém-comp
 const ATIVOS = new Set(['downloading', 'staging', 'starting', 'verifying']);
 const DISCO_MS = 10000, TERMINADOS_MAX = 8;
 const APPID_RE = /^\d{1,10}$/;
-const ALLOWED_ACTIONS = new Set(['install', 'uninstall', 'validate', 'run', 'openDownloads']);
+const ALLOWED_ACTIONS = new Set(['install', 'validate', 'run', 'openDownloads']);
 
 const DEFAULT_STEAM_PATHS = process.platform === 'win32'
   ? ['C:\\Program Files (x86)\\Steam', 'C:\\Program Files\\Steam']

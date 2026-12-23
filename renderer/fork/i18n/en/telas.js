@@ -2,6 +2,16 @@
 // [FORK] English, telas do fork que entraram no idioma depois (Downloads da Steam, Modo Console, Memory Card). Chave = texto pt do t().
 Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window.FORK_I18N_DICT.en || {}), {
   // Downloads da Steam
+  "Desinstalar {jogo}?": "Uninstall {jogo}?",
+  "A Steam apaga os arquivos do jogo deste PC e libera {b}. Ele continua na sua conta e pode ser instalado de novo.": "Steam deletes the game files from this PC and frees {b}. It stays in your account and can be installed again.",
+  "A Steam apaga os arquivos do jogo deste PC. Ele continua na sua conta e pode ser instalado de novo.": "Steam deletes the game files from this PC. It stays in your account and can be installed again.",
+  "Saves que ficam dentro da pasta do jogo podem ser apagados junto. A Steam pede a confirmação final.": "Saves kept inside the game folder may be deleted too. Steam asks for the final confirmation.",
+  "Desinstalar": "Uninstall",
+  "Desinstalar da Steam": "Uninstall from Steam",
+  "Liberar espaço; o jogo continua na sua conta": "Free up space; the game stays in your account",
+  "Confirme na janela da Steam.": "Confirm in the Steam window.",
+  "A Steam não tem este jogo instalado neste PC.": "Steam does not have this game installed on this PC.",
+  "Não foi possível abrir a Steam. Tente de novo.": "Could not open Steam. Try again.",
   "Fila e atualizações": "Queue and updates",
   "Baixando": "Downloading",
   "Gravando em disco": "Writing to disk",
@@ -28,7 +38,6 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Solicitação de instalação enviada à Steam.": "Install request sent to Steam.",
   "Iniciando jogo pela Steam.": "Starting the game through Steam.",
   "Verificação de integridade solicitada à Steam.": "Integrity check requested from Steam.",
-  "Solicitação de desinstalação enviada à Steam.": "Uninstall request sent to Steam.",
   "Abrindo fila de downloads na Steam (sem iniciar o jogo).": "Opening the Steam download queue (without starting the game).",
   "Biblioteca Steam atualizada": "Steam library updated",
   "Remover chave": "Remove key",

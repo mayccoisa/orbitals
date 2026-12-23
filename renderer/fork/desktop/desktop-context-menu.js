@@ -30,6 +30,7 @@
     star: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
     edit: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>',
     folder: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
     hide: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M1 1l22 22"/></svg>'
   };
 
@@ -96,6 +97,7 @@
     if (g.installed !== false) items.push({ id: 'folder', label: t('Abrir pasta local do jogo'), icon: 'folder' });
     items.push({ sep: true });
     items.push({ id: 'hide', label: t('Esconder da biblioteca'), icon: 'hide', danger: true });
+    if (opts.canUninstall) items.push({ id: 'uninstall', label: t('Desinstalar da Steam'), icon: 'trash', danger: true });
     return items;
   }
 
@@ -267,7 +269,7 @@
     if (!root.FORK_MODAL || !game) return null;
     ensureCss();
     const isFav = isFavOf(game, ctx);
-    const items = buildItems(game, shelf, { isFav });
+    const items = buildItems(game, shelf, { isFav, canUninstall: !!(root.FORK_STEAM_UNINSTALL && root.FORK_STEAM_UNINSTALL.can(game)) });
     const html = `<div class="fk-modal fkd-ctx-menu" role="menu" aria-label="${esc(game.title || t('Opções do jogo'))}" style="left:${Math.round(x)}px;top:${Math.round(y)}px">
       <div class="fkd-ctx-title">${esc(game.title || '')}</div>
       ${items.map(it => it.sep
@@ -313,6 +315,8 @@
         } else if (act === 'folder') {
           const res = await openFolderFor(game, shelf).catch(err => ({ ok: false, error: err && err.message }));
           if (!res || !res.ok) folderFailed(game, res && res.error);
+        } else if (act === 'uninstall') {
+          root.FORK_STEAM_UNINSTALL.open(game);
         } else if (act === 'hide') {
           if (bridge() && bridge().setHidden) bridge().setHidden(game.id, true);
           if (onChanged) onChanged();
