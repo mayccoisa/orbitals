@@ -26,7 +26,7 @@ window.FORK_RECOMP = (() => {
   function actionHtml(g) {
     const r = info(g);
     if (!r || !r.update) return '';
-    const hint = 'ok:' + (r.manual ? t('Extrair e trocar') : t('Abrir o RecompLauncher'));
+    const hint = 'ok:' + (r.manual ? t('Extrair e trocar') : t('Atualizar'));
     const v = esc(r.latest), label = r.manual ? t('Extrair e trocar para {v}', { v }) : t('Atualizar para {v}', { v });
     return `<button type="button" class="fkc-btn fkg-recomp-update" data-recomp-update="${r.manual ? 'manual' : 'launcher'}" data-recomp-id="${esc(g.id)}" data-fx data-fx-group="game-actions" data-fx-id="game-recomp-update" data-fx-hints="${hint};lbrb:${t('Trocar de seção')};back:${t('Voltar')}">${ICON}<span>${label}</span></button>`;
   }
@@ -56,21 +56,52 @@ window.FORK_RECOMP = (() => {
     }
   }
 
+  async function updateGame(id, labelEl) {
+    const a = api();
+    if (a && a.recompUpdateOne) {
+      let unsub = null;
+      if (a.onRecompUpdateProgress && labelEl) {
+        unsub = a.onRecompUpdateProgress(st => {
+          if (!st || !st.current || st.current.id !== id) return;
+          if (st.phase === 'downloading') labelEl.textContent = t('Baixando {pct}%…', { pct: st.pct || 0 });
+          else if (st.phase === 'extracting') labelEl.textContent = t('Extraindo atualização…');
+          else if (st.phase === 'compiling') labelEl.textContent = t('Compilando {pct}%…', { pct: st.pct || 0 });
+        });
+      }
+      try {
+        const r = await a.recompUpdateOne(id);
+        manualOk = true;
+        if (r && r.skippedCompile) return t('Atualizado para {v}, sem compilar: {motivo}', { v: r.version || '', motivo: r.skippedCompile });
+        return r && r.compiled
+          ? t('Atualizado e compilado ({v})', { v: r.version || '' })
+          : t('Atualizado para {v}', { v: (r && r.version) || '' });
+      } catch (e) {
+        console.warn('[fork:recomp] atualização pelo Orbitals falhou:', e.message);
+        return e.message || t('Não deu para atualizar');
+      } finally {
+        if (typeof unsub === 'function') unsub();
+      }
+    }
+    return openLauncher();
+  }
+
   function wire(el) {
-    const btn = el && el.querySelector('[data-recomp-update]');
-    if (!btn || btn.dataset.wired) return;
-    btn.dataset.wired = '1';
-    btn.addEventListener('click', async () => {
-      if (btn.getAttribute('aria-busy') === 'true' || btn.dataset.done) return;
-      const manual = btn.dataset.recompUpdate === 'manual';
-      const label = btn.querySelector('span');
-      btn.setAttribute('aria-busy', 'true');
-      if (label) label.textContent = manual ? t('Extraindo a versão nova…') : t('Abrindo o RecompLauncher…');
-      manualOk = false;
-      const msg = manual ? await applyManual(btn.dataset.recompId) : await openLauncher();
-      btn.removeAttribute('aria-busy');
-      if (manual && manualOk) btn.dataset.done = '1'; // 2º toque não acharia zip novo
-      if (label) label.textContent = msg;
+    if (!el || !el.querySelectorAll) return;
+    el.querySelectorAll('[data-recomp-update]').forEach(btn => {
+      if (btn.dataset.wired) return;
+      btn.dataset.wired = '1';
+      btn.addEventListener('click', async () => {
+        if (btn.getAttribute('aria-busy') === 'true' || btn.dataset.done) return;
+        const manual = btn.dataset.recompUpdate === 'manual';
+        const label = btn.querySelector('span');
+        btn.setAttribute('aria-busy', 'true');
+        if (label) label.textContent = manual ? t('Extraindo a versão nova…') : t('Atualizando…');
+        manualOk = false;
+        const msg = manual ? await applyManual(btn.dataset.recompId) : await updateGame(btn.dataset.recompId, label);
+        btn.removeAttribute('aria-busy');
+        if (manualOk) btn.dataset.done = '1';
+        if (label) label.textContent = msg;
+      });
     });
   }
 

@@ -17,6 +17,14 @@
     if (g.installed !== false && (has.openGameFolder || (String(g.source || '') === 'local' && has.localOpenFolder))) {
       out.push({ id: 'folder', label: t('Abrir pasta do jogo') });
     }
+    if (String(g.source || '') === 'local') {
+      if (has.localPickUpdater) out.push({ id: 'pick-updater', label: g.hasUpdater ? t('Trocar arquivo de atualização') : t('Selecionar arquivo de atualização') });
+      if (g.hasUpdater && has.localClearUpdater) out.push({ id: 'clear-updater', label: t('Remover arquivo de atualização') });
+      if (has.localSetPlatform) {
+        const isFan = g.platform === 'fangames' || (shelf && shelf.id === 'fangames');
+        out.push({ id: 'toggle-fangame', label: isFan ? t('Mover para Jogos Locais') : t('Mover para Fan Games') });
+      }
+    }
     if (g.kind === 'rom' && shelf && shelf.hasEmulator && has.launchEmulator) out.push({ id: 'emu', label: shelf.emulatorName ? t('Abrir {emulador}', { emulador: shelf.emulatorName }) : t('Abrir emulador') });
     if (g.kind === 'rom' && g.file && has.artStudio) out.push({ id: 'studio', label: 'Art Studio' });
     return out;
@@ -26,7 +34,11 @@
     const { st, esc } = h;
     if (!root.FORK_MODAL || !st) return;
     const fork = h.forkApi() || {};
-    const acts = actionsFor(st.game, st.shelf, { openGameFolder: !!fork.openGameFolder, localOpenFolder: !!fork.localOpenFolder, launchEmulator: !!app().launchEmulator, artStudio: !!app().artStudio });
+    const acts = actionsFor(st.game, st.shelf, {
+      openGameFolder: !!fork.openGameFolder, localOpenFolder: !!fork.localOpenFolder,
+      localPickUpdater: !!fork.localPickUpdater, localClearUpdater: !!fork.localClearUpdater, localSetPlatform: !!fork.localSetPlatform,
+      launchEmulator: !!app().launchEmulator, artStudio: !!app().artStudio
+    });
     const r = anchor ? anchor.getBoundingClientRect() : { right: innerWidth - 32, bottom: 120 };
     const back = root.FORK_MODAL.open({
       className: 'fkd-menu-back',
@@ -97,6 +109,23 @@
         if (root.FORK_BG_ACTIVITY && root.FORK_BG_ACTIVITY.toast) root.FORK_BG_ACTIVITY.toast(msg, st.game.title || '', { kind: 'err', dedupeMs: 1500 });
         else console.warn('[fork:desktop-menu] abrir pasta:', msg);
       });
+    }
+    if (act === 'pick-updater' && fork.localPickUpdater) {
+      return fork.localPickUpdater(st.game.id).then(r => {
+        if (r && r.ok) { st.game.hasUpdater = true; st.game.updaterName = String(r.updaterPath || '').split(/[\\/]/).pop() || ''; h.scheduleDraw(); }
+      }).catch(e => console.warn('[fork:desktop-menu] pick-updater:', e && e.message));
+    }
+    if (act === 'clear-updater' && fork.localClearUpdater) {
+      return fork.localClearUpdater(st.game.id).then(r => {
+        if (r && r.ok) { st.game.hasUpdater = false; st.game.updaterName = ''; h.scheduleDraw(); }
+      }).catch(e => console.warn('[fork:desktop-menu] clear-updater:', e && e.message));
+    }
+    if (act === 'toggle-fangame' && fork.localSetPlatform) {
+      const isFan = st.game.platform === 'fangames' || (st.shelf && st.shelf.id === 'fangames');
+      const nextPlat = isFan ? 'local' : 'fangames';
+      return fork.localSetPlatform(st.game.id, nextPlat).then(r => {
+        if (r && r.ok) { st.game.platform = nextPlat; h.scheduleDraw(); }
+      }).catch(e => console.warn('[fork:desktop-menu] toggle-fangame:', e && e.message));
     }
     if (act === 'emu' && app().launchEmulator) return app().launchEmulator(st.shelf.id).catch(e => console.warn('[fork:desktop-menu] emulador:', e && e.message));
     if (act === 'studio' && st.ctx && st.ctx.openSettings) {

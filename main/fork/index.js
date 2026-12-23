@@ -73,6 +73,7 @@ let libScan = null; // [FORK] varredura da biblioteca
 let gameInstallDir = async () => ''; // pasta de instalação de um jogo de PC (mods e Abrir pasta local)
 let recomp = null; // RecompLauncher's games on the Recompilações shelf (docs/RECOMP-LAUNCHER-PLAN.md)
 let recompManual = null; // recomps kept by hand in folders the owner chose (slice 3)
+let recompUpdater = null; // [FORK] atualização + compilação em segundo plano das recompilações
 let recompManualTimer = null;
 let onboarding = null; // Onboarding (docs/ONBOARDING-PLAN.md): the step where the first setup stopped
 let emuDownload = null; // Onboarding slice 3: emulators from their official sources (loaded on first use)
@@ -93,28 +94,26 @@ function askWhoPlays(why) {
   if (profiles && profiles.autoLoginId && profiles.autoLoginId()) return;
   send('fork:profiles:ask', { why });
 }
-// "new version" notices for both kinds of recomp: one per version, several at once become one
+// "new version" notices for both kinds of recomp: always grouped into a single summary notification
 function recompNotify(ev) {
-  if (!notifications) return;
-  if (ev.kind === 'one') {
-    const g = ev.game;
-    notifications.push({
-      category: 'system', icon: 'system', showToast: true,
-      title: ev.manual ? t('Versão nova encontrada') : t('Atualização de recompilação'),
-      body: ev.manual ? t('{jogo}: a versão {v} está na pasta (instalada {atual})', { jogo: g.title, v: g.latest, atual: g.version || '?' }) : t('{jogo}: versão {v} disponível (instalada {atual})', { jogo: g.title, v: g.latest, atual: g.version || g.tag }),
-      gameId: g.id, thumb: coverLookup(g.id),
-      dedupeKey: `recomp:${g.id}:${g.latest}`, dedupeWindowMs: 30 * 86400000,
-      action: { type: 'open-game', gameId: g.id }
-    });
-    return;
-  }
-  const n = ev.games.length;
+  if (!notifications || !ev) return;
+  const list = ev.kind === 'many' ? (Array.isArray(ev.games) ? ev.games : []) : (ev.game ? [ev.game] : []);
+  const n = list.length;
+  if (!n) return;
+  const title = ev.manual
+    ? t({ one: '1 jogo tem atualização de recompilação na pasta', other: '{n} jogos têm atualização de recompilação na pasta' }, { n })
+    : t({ one: '1 jogo tem atualização de recompilação', other: '{n} jogos têm atualização de recompilação' }, { n });
+  const body = list.slice(0, 4).map(g => g.title).join(', ') + (n > 4 ? ' ' + t('e mais {n}', { n: n - 4 }) : '');
+  const quiet = sessionActive || !!(deps && deps.isGameRunning && deps.isGameRunning());
   notifications.push({
-    category: 'system', icon: 'system', showToast: true,
-    title: t({ one: '1 recompilação com atualização', other: '{n} recompilações com atualização' }, { n }),
-    body: ev.games.slice(0, 4).map(g => g.title).join(', ') + (n > 4 ? ' ' + t('e mais {n}', { n: n - 4 }) : ''),
-    dedupeKey: `recomp:many:${ev.games.map(g => g.id + g.latest).join('|').slice(0, 150)}`, dedupeWindowMs: 86400000,
-    action: { type: 'open-section', section: 'library' }
+    category: 'system', icon: 'system', showToast: !quiet,
+    title,
+    body,
+    gameId: n === 1 ? list[0].id : '',
+    thumb: n === 1 ? coverLookup(list[0].id) : '',
+    dedupeKey: `recomp:many:${ev.manual ? 'm:' : ''}${list.map(g => `${g.id}@${g.latest || ''}`).sort().join('|').slice(0, 150)}`,
+    dedupeWindowMs: 86400000,
+    action: n === 1 ? { type: 'open-game', gameId: list[0].id } : { type: 'open-section', section: 'library' }
   });
 }
 let store = null;
@@ -1483,7 +1482,7 @@ function registerIpc() {
   });
   handle('fork:local:pickAndAddExe', async () => {
     const w = deps.getWin();
-    const pick = await deps.dialog.showOpenDialog(w && !w.isDestroyed() ? w : undefined, {
+    const pick = await deps.openDialog(w && !w.isDestroyed() ? w : undefined, {
       title: t('Selecionar executável do jogo (.exe)'),
       properties: ['openFile'],
       filters: [{ name: t('Executáveis do Windows'), extensions: ['exe'] }]
@@ -1597,7 +1596,25 @@ function registerIpc() {
     if (recompManual) await recompManual.scan();
     const launcher = recomp ? { found: !!(await recomp.findLauncher()), libraryDir: recomp.libraryDir(), games: recomp.entries().length, updates: recomp.entries().filter(g => g.update).length, pending: recomp.pending().map(g => g.title) } : null;
     const manual = recompManual ? recompManual.entries() : [];
-    return { launcher, dirs: recompManual ? recompManual.dirs() : [], manual: manual.map(g => ({ id: g.id, title: g.title, version: g.version, latest: g.latest, update: g.update, root: g.root })), swaps: recompManual ? recompManual.swaps() : [] };
+    const updater = recompUpdater ? { status: recompUpdater.getStatus(), config: await recompUpdater.getConfig() } : null;
+    return { launcher, dirs: recompManual ? recompManual.dirs() : [], manual: manual.map(g => ({ id: g.id, title: g.title, version: g.version, latest: g.latest, update: g.update, root: g.root })), swaps: recompManual ? recompManual.swaps() : [], updater };
+  });
+  handle('fork:recomp:updateOne', o => {
+    if (!recompUpdater) throw new Error('Indisponível nesta versão.');
+    const p = obj(o);
+    return recompUpdater.updateOne(str(p.id, 200), typeof p.compile === 'boolean' ? { compile: p.compile } : {});
+  });
+  handle('fork:recomp:updateAll', o => {
+    if (!recompUpdater) throw new Error('Indisponível nesta versão.');
+    const p = obj(o);
+    return recompUpdater.updateAll(typeof p.compile === 'boolean' ? { compile: p.compile } : {});
+  });
+  handle('fork:recomp:updateStatus', () => (recompUpdater ? recompUpdater.getStatus() : { running: false, phase: 'idle' }));
+  handle('fork:recomp:updateCancel', () => (recompUpdater ? recompUpdater.cancel() : { ok: false }));
+  handle('fork:recomp:updateConfig', o => {
+    if (!recompUpdater) throw new Error('Indisponível nesta versão.');
+    const p = obj(o);
+    return Object.keys(p).length ? recompUpdater.setConfig({ autoCompileAfterUpdate: p.autoCompileAfterUpdate }) : recompUpdater.getConfig();
   });
   handle('fork:recomp:addDir', async () => {
     const dir = await pickFolder(t('Escolha uma pasta onde você guarda recompilações (cada jogo numa pasta ou .zip)'));
@@ -1658,13 +1675,60 @@ function registerIpc() {
   // D5 e D3 (JOGOS-LOCAIS-SAUDE-PLAN): marcar como desinstalado e conferir o .exe antes de jogar
   handle('fork:local:markUninstalled', o => localLib.markUninstalled(Array.isArray(obj(o).ids) ? o.ids.slice(0, 2000).map(x => str(x, 64)) : []));
   handle('fork:local:checkGame', o => localLib.checkGame(str(obj(o).id, 64)));
+  handle('fork:local:addFanFolder', async () => {
+    const dir = await pickFolder(t('Adicionar pasta monitorada de Fan Games'));
+    if (!dir) return { ok: false, canceled: true };
+    const r = await localLib.addFanGameFolder(dir);
+    if (r.ok && localWatch) localWatch.refresh();
+    return r;
+  });
+  handle('fork:local:removeFanFolder', async o => {
+    const r = await localLib.removeFanGameFolder(str(obj(o).folderPath, 1000));
+    if (localWatch) localWatch.refresh();
+    return r;
+  });
+  handle('fork:local:setPlatform', o => {
+    const p = obj(o);
+    return localLib.setGamePlatform(str(p.id, 64), str(p.platform, 24));
+  });
+  handle('fork:local:pickUpdater', async o => {
+    const id = str(obj(o).id, 64);
+    if (!id) return { ok: false };
+    const w = deps.getWin();
+    const startDir = await localLib.pickStartDir(id);
+    const pick = await deps.openDialog(w && !w.isDestroyed() ? w : undefined, {
+      title: t('Selecionar arquivo de atualização do jogo'),
+      defaultPath: startDir || undefined,
+      properties: ['openFile'],
+      filters: [{ name: t('Atualizadores'), extensions: ['exe', 'bat', 'cmd', 'lnk'] }]
+    });
+    if (pick.canceled || !pick.filePaths || !pick.filePaths[0]) return { ok: false, canceled: true };
+    return localLib.setGameUpdater(id, pick.filePaths[0]);
+  });
+  handle('fork:local:clearUpdater', o => localLib.setGameUpdater(str(obj(o).id, 64), ''));
+  handle('fork:local:runUpdater', async o => {
+    const id = str(obj(o).id, 64);
+    if (!id) return { ok: false, error: t('Jogo inválido.') };
+    const info = localLib.getGameUpdater(id);
+    if (!info || !info.updaterPath) return { ok: false, error: t('Nenhum arquivo de atualização configurado para este jogo.') };
+    const target = path.resolve(info.updaterPath);
+    if (!/\.(exe|bat|cmd|lnk)$/i.test(target) || !(await fsx.isFile(target))) {
+      return { ok: false, error: t('Arquivo de atualização não encontrado.') };
+    }
+    // como um duplo clique: o Windows pede administrador quando o atualizador precisa e o .bat ganha a própria janela.
+    // O caminho veio do seletor de arquivos e está gravado aqui; a tela só manda o id do jogo.
+    const err = await deps.shell.openPath(target);
+    if (err) { logf('local:runUpdater falhou:', err); return { ok: false, error: t('Não foi possível abrir o atualizador') }; }
+    const mk = await localLib.markUpdaterRun(id);
+    return { ok: true, lastUpdatedAt: mk.lastUpdatedAt || Date.now() };
+  });
   // "Apontar o .exe" de um jogo que mudou de lugar: o caminho vem do diálogo, a página só manda o id (D4)
   handle('fork:local:pickExeForGame', async o => {
     const id = str(obj(o).id, 64);
     if (!id) return { ok: false };
     const w = deps.getWin();
     const startDir = await localLib.pickStartDir(id);
-    const pick = await deps.dialog.showOpenDialog(w && !w.isDestroyed() ? w : undefined, {
+    const pick = await deps.openDialog(w && !w.isDestroyed() ? w : undefined, {
       title: t('Onde está o executável deste jogo agora? (.exe)'),
       defaultPath: startDir || undefined,
       properties: ['openFile'],
@@ -2738,6 +2802,32 @@ function init(d) {
     onChanged: () => { d.onLocalLibraryChanged(); send('library:changed', { localLib: 1, recomp: 1 }); },
     notify: recompNotify
   }));
+  recompUpdater = require('./recomp-updater').createRecompUpdater({
+    recomp,
+    recompManual,
+    dataDir,
+    fetchFn: typeof fetch === 'function' ? fetch : null,
+    extract: require('./auto-updater').extractZipSafe,
+    isGameRunning: () => sessionActive || !!(d.isGameRunning && d.isGameRunning()),
+    onProgress: st => send('fork:recomp:updateProgress', st),
+    onDone: summary => {
+      if (!notifications || !summary || (!summary.updated && !summary.failed)) return;
+      const quiet = sessionActive || !!(d.isGameRunning && d.isGameRunning());
+      const parts = [];
+      if (summary.updated) parts.push(t({ one: '1 recompilação atualizada', other: '{n} recompilações atualizadas' }, { n: summary.updated }));
+      if (summary.compiled) parts.push(t({ one: '1 compilada', other: '{n} compiladas' }, { n: summary.compiled }));
+      if (summary.failed) parts.push(t({ one: '1 com erro', other: '{n} com erro' }, { n: summary.failed }));
+      notifications.push({
+        category: 'system', icon: 'system', showToast: !quiet,
+        title: t('Atualização de recompilações concluída'),
+        body: parts.join(' · '),
+        dedupeKey: `recomp:done:${Date.now()}`,
+        dedupeWindowMs: 60000,
+        action: { type: 'open-section', section: 'library' }
+      });
+    },
+    log: d.log
+  });
   const resolveGameInstallDir = async gameId => {
     const id = String(gameId || '').trim();
     const rawId = id.replace(/^pc:/i, '');
@@ -2967,6 +3057,23 @@ function init(d) {
           dedupeKey: `steam-dl-done:${item.appid}:${Math.floor(Date.now() / 60000)}`
         });
       }
+    },
+    onUpdates: updates => {
+      if (!notifications || !Array.isArray(updates) || !updates.length) return;
+      const n = updates.length;
+      const quiet = sessionActive || !!(d && d.isGameRunning && d.isGameRunning());
+      notifications.push({
+        category: 'system',
+        icon: 'system',
+        showToast: !quiet,
+        title: t({ one: '1 jogo da Steam tem atualização disponível', other: '{n} jogos da Steam têm atualização disponível' }, { n }),
+        body: updates.slice(0, 4).map(u => u.title).join(', ') + (n > 4 ? ' ' + t('e mais {n}', { n: n - 4 }) : ''),
+        gameId: n === 1 ? updates[0].gameId : '',
+        thumb: n === 1 ? (updates[0].coverUrl || '') : '',
+        dedupeKey: `steam-updates:${updates.map(u => u.appid).sort().join('|').slice(0, 150)}`,
+        dedupeWindowMs: 86400000,
+        action: n === 1 ? { type: 'open-game', gameId: updates[0].gameId } : { type: 'open-tool', tool: 'steam-downloads' }
+      });
     },
     log: d.log
   }));
@@ -3232,7 +3339,7 @@ function stop() {
   quitStep('stop.volumeOsd', () => { if (volumeOsd) volumeOsd.dispose(); });
   quitStep('stop.discordHub', () => { if (vivo(discordHub)) discordHub.dispose(); });
   quitStep('stop.guide', () => { if (guide) guide.stop(); });
-  quitStep('stop.recomp', () => { if (recomp) recomp.stop(); if (recompManualTimer) { clearInterval(recompManualTimer); recompManualTimer = null; } });
+  quitStep('stop.recomp', () => { if (recompUpdater) recompUpdater.cancel(); if (recomp) recomp.stop(); if (recompManualTimer) { clearInterval(recompManualTimer); recompManualTimer = null; } });
   quitStep('stop.saveVault', () => {
     if (saveVaultTimer) { clearInterval(saveVaultTimer); saveVaultTimer = null; }
     if (saveVaultInitTimer) { clearTimeout(saveVaultInitTimer); saveVaultInitTimer = null; }

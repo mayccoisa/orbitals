@@ -2,6 +2,19 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.39.0-nightling.6] - 2026-12-23
+
+### Novidades
+- **Atualizar recompilações pelo Orbitals:** quando sai versão nova, a página do jogo mostra o botão Atualizar. O download roda em segundo plano, seus saves e configurações ficam, e a versão antiga volta se algo der errado.
+- **Atualizar todas de uma vez:** em Configurações, Biblioteca, Recompilações, nos dois modos. Lá também dá para ligar ou desligar Compilar depois de atualizar.
+- **Fan Games:** nova prateleira para jogos feitos por fãs. No menu de opções de um jogo local, escolha Mover para Fan Games.
+- **Atualizador por jogo:** em jogos locais e Fan Games, escolha o arquivo que atualiza o jogo. O botão Atualizar aparece na página dele, com a data da última vez.
+- **Avisos de atualização juntos:** vários jogos com versão nova viram um aviso só.
+
+### Melhorias e Correções
+- **Menu de opções do jogo no modo Console:** o menu rola com o controle, e todas as opções aparecem na tela do ROG Ally.
+- **Escolher arquivo em Jogos Locais:** Adicionar .exe e apontar o novo executável de um jogo voltaram a abrir a janela de escolha.
+
 ## [1.39.0-nightling.5] - 2026-12-23
 
 ### Novidades
