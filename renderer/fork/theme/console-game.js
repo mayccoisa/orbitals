@@ -349,12 +349,12 @@
     const longDate = (r, y) => (ov() && ov().longDate ? ov().longDate(r, y) : String(r || y || ''));
     const g = owner.game, info = gameInfo(g, owner.shelf), g0 = g.info || {};
     const rc = root.FORK_RECOMP ? root.FORK_RECOMP.facts(g) : null;
-    const sheet = [[t('Plataforma'), platName(owner.shelf)], [t('Desenvolvedora'), g0.dev], [t('Distribuidora'), g0.pub], [t('Lançamento'), longDate(g0.release, g0.year)], [t('Gêneros'), info.genres.join(', ')]]
+    const sheet = [root.FORK_LOJAS_RULES && root.FORK_LOJAS_RULES.storesFact ? root.FORK_LOJAS_RULES.storesFact(owner.ctx, g) || [t('Plataforma'), platName(owner.shelf)] : [t('Plataforma'), platName(owner.shelf)], [t('Desenvolvedora'), g0.dev], [t('Distribuidora'), g0.pub], [t('Lançamento'), longDate(g0.release, g0.year)], [t('Gêneros'), info.genres.join(', ')]]
       .concat(rc ? rc.facts : [])
       .concat(Number(g.lastUpdatedAt) > 0 ? [[t('Última atualização'), new Date(Number(g.lastUpdatedAt)).toLocaleString(LOC(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })]] : [])
       .filter(x => x[1]);
     const ni = g.installed === false;
-    const store = (g.kind === 'steam' || /^steam-/.test(String(g.id))) ? 'Steam' : ((owner.shelf && (owner.shelf.name || owner.shelf.title)) || t('loja'));
+    const store = root.FORK_LOJAS_RULES && root.FORK_LOJAS_RULES.storeName ? root.FORK_LOJAS_RULES.storeName(g, owner.shelf) : platName(owner.shelf);
     const note = ni ? `<p class="fkg-install-note">${t('Você tem este jogo na {loja}.', { loja: esc(store) })}<br>${t('Instalar abre a {loja}.', { loja: esc(store) })}</p>` : '';
     const extra = `${root.FORK_RECOMP ? root.FORK_RECOMP.actionHtml(g) : ''}${root.FORK_ACCOUNTS ? root.FORK_ACCOUNTS.hideHtml(g) : ''}`;
     return `<div class="fkg-about-wrap">
@@ -661,10 +661,11 @@
 
   function play() {
     if (!st) return;
-    const { game, shelf, ctx } = st;
+    const owner = st, { game, shelf, ctx } = st;
     if (isNi(game)) { installAction(ctx, game); return; }
-    close();
-    if (ctx.launchGame) ctx.launchGame(game, shelf);
+    // instalado em duas lojas: a pergunta abre por cima da página, e desistir volta para ela
+    const go = c => { if (st !== owner) return; close(); if (ctx.launchGame) ctx.launchGame(c ? c.game : game, c ? c.shelf : shelf, !!c); };
+    if (ctx.pickStore) ctx.pickStore(game, go); else go(null);
   }
 
   // Navegação do Palco (D5, D6, P3), parte pura e testada: o que LB/RB e B fazem em cada estado da página.

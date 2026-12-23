@@ -53,19 +53,21 @@
     return `<button type="button" class="dkl-tg${on ? ' on' : ''}" data-dkl-show="${on ? 0 : 1}" aria-pressed="${on}"><span class="dkl-sw" aria-hidden="true"></span>${t('Mostrar não instalados')}<span class="dkl-n">${n}</span></button>`;
   }
 
-  function badgeHtml() {
-    return `<button type="button" class="dkl-badge" data-dkl-install="1" title="${t('Instalar pela Steam')}">${ICO_DL}<span class="dkl-d">${t('Não instalado')}</span><span class="dkl-h">${t('Instalar')}</span></button>`;
+  function badgeHtml(loja) {
+    return `<button type="button" class="dkl-badge" data-dkl-install="1" title="${esc(loja ? t('Instalar pela {loja}', { loja }) : t('Instalar'))}">${ICO_DL}<span class="dkl-d">${t('Não instalado')}</span><span class="dkl-h">${t('Instalar')}</span></button>`;
   }
 
   const show = (ctx, id) => !!(ctx && ctx.getShowNotInstalled && ctx.getShowNotInstalled(id));
   const fullFlat = ctx => flatten(ctx && ctx.getStorePlatformsFull ? ctx.getStorePlatformsFull() : [], ctx && ctx.getPlatformMeta ? ctx.getPlatformMeta() : null);
-  const inLib = (items, id) => (id === 'all' ? items : items.filter(x => x.platId === id));
+  // Toda a Biblioteca conta o jogo repetido em duas lojas uma vez só (D9); a loja conta os dela
+  const inLib = (items, id, ctx) => (id !== 'all' ? items.filter(x => x.platId === id) : ctx && ctx.oneCard ? ctx.oneCard(items, x => x.g) : items);
 
   // Lista que a grade da biblioteca usa: completa, com os não instalados só se a preferência da biblioteca estiver ligada.
   function libAll(ctx, libId, fallback) {
     if (!ctx || !ctx.getStorePlatformsFull) return fallback;
     const on = show(ctx, libId || 'all');
-    return fullFlat(ctx).filter(x => on || isInst(x.g));
+    const items = fullFlat(ctx).filter(x => on || isInst(x.g));
+    return !libId || libId === 'all' ? inLib(items, 'all', ctx) : items;
   }
 
   function decorateCardNodes(cards, byId, ctx, isNew) {
@@ -84,16 +86,16 @@
       }
       if (isInst(g)) continue;
       card.classList.add('is-ni');
-      if (art) art.insertAdjacentHTML('beforeend', badgeHtml());
+      if (art) art.insertAdjacentHTML('beforeend', badgeHtml(LR().storeName(g)));
       const s = card.querySelector('.rc-card-sub');
-      if (s) s.innerHTML = `<span>${esc(card.dataset.sid === 'steam' || g.kind === 'steam' ? t('Na sua conta Steam') : t('Na sua conta da loja'))}</span>`;
+      if (s) s.innerHTML = `<span>${esc(g.source === 'steam' ? t('Na sua conta Steam') : t('Na sua conta da loja'))}</span>`;
       const b = card.querySelector('[data-dkl-install]');
       if (b) b.addEventListener('click', e => { e.stopPropagation(); if (ctx.installGame) ctx.installGame(g); });
     }
   }
 
   function decorateLibrary(mainEl, ctx, libId, searching) {
-    const items = inLib(fullFlat(ctx), libId);
+    const items = inLib(fullFlat(ctx), libId, ctx);
     if (!items.length) return;
     const isNew = ctx.isNewGame ? g => ctx.isNewGame(g) : null;
     const c = counts(items, isNew), on = show(ctx, libId);
@@ -113,7 +115,7 @@
         chips.insertAdjacentHTML('beforeend', `<span class="dkl-sep" aria-hidden="true"></span>${toggleHtml(on, c.hidden)}`);
       } else {
         const head = mainEl.querySelector('.rcd-lib-head');
-        if (head) head.insertAdjacentHTML('afterend', `<div class="dkl-row">${toggleHtml(on, c.hidden)}${on ? `<span class="dkl-hint">${t('Instalar abre a Steam no jogo escolhido.')}</span>` : ''}</div>`);
+        if (head) head.insertAdjacentHTML('afterend', `<div class="dkl-row">${toggleHtml(on, c.hidden)}${on ? `<span class="dkl-hint">${libId === 'steam' ? t('Instalar abre a Steam no jogo escolhido.') : t('Instalar abre a loja no jogo escolhido.')}</span>` : ''}</div>`);
       }
       const tg = mainEl.querySelector('[data-dkl-show]');
       if (tg) tg.addEventListener('click', () => ctx.setShowNotInstalled(libId, tg.dataset.dklShow === '1'));
@@ -134,10 +136,10 @@
   function decoratePlatforms(mainEl, ctx) {
     const all = fullFlat(ctx);
     const isNew = ctx.isNewGame ? g => ctx.isNewGame(g) : null;
-    const tot = counts(all, isNew);
+    const tot = counts(inLib(all, 'all', ctx), isNew);
     mainEl.querySelectorAll('[data-rcplat]').forEach(card => {
       const n = card.querySelector('.rcd-plat-count');
-      const items = inLib(all, card.dataset.rcplat || 'all');
+      const items = inLib(all, card.dataset.rcplat || 'all', ctx);
       if (n && items.length) n.innerHTML = platCountHtml(counts(items, isNew));
     });
     const sub = mainEl.querySelector('.rcd-head .rcd-sub');
@@ -155,12 +157,13 @@
   let ready = null;
   function ensure(ctx) {
     if (!ready) {
-      ready = LR() ? Promise.resolve() : new Promise(resolve => {
+      const add = src => new Promise(resolve => {
         const n = document.createElement('script');
-        n.src = 'fork/util/lojas-rules.js';
+        n.src = src;
         n.onload = n.onerror = () => resolve();
         document.head.appendChild(n);
       });
+      ready = (root.FORK_MESMO_JOGO ? Promise.resolve() : add('fork/util/mesmo-jogo.js')).then(() => (LR() ? null : add('fork/util/lojas-rules.js')));
     }
     return ready.then(() => { if (ctx && ctx.getShowNotInstalled) ctx.getShowNotInstalled('all'); });
   }

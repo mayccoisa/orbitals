@@ -179,6 +179,7 @@ let achievements = null;
 let achievementToast = null;
 let notifications = null;
 let steamDownloads = null;
+let lojasContas = null;
 let steamAwakeId = null; // powerSaveBlocker dos downloads
 let steamUninstall = null;
 let steamFriends = null;
@@ -2227,6 +2228,13 @@ function registerIpc() {
     return steamDownloads.triggerAction({ action: str(p.action, 24), appid: str(p.appid, 16) });
   });
 
+  // Contas da Epic e da GOG: a loja vale só se existir em lojas-contas, e o jogo só se for da conta
+  handle('fork:lojas:state', () => lojasContas.estado());
+  handle('fork:lojas:login', id => lojasContas.login(str(id, 12)));
+  handle('fork:lojas:refresh', id => lojasContas.atualizar(str(id, 12)));
+  handle('fork:lojas:logout', id => lojasContas.desconectar(str(id, 12)));
+  handle('fork:lojas:install', id => lojasContas.instalar(str(id, 120)));
+
   handle('fork:steam:uninstall', id => steamUninstall.uninstall(str(id, 16))); // só pede à Steam; quem apaga é ela
 
   // Music Hub (YouTube Music WebContentsView + Spotify PKCE/Web API)
@@ -2777,6 +2785,7 @@ function init(d) {
     onChanged: v => {
       send('fork:profiles:changed', v);
       send('fork:activityChanged', { profile: v.active });
+      if (lojasContas) lojasContas.conferir().catch(e => logf('lojasContas', 'troca de perfil:', e.message)); // a conta da loja é por perfil (D11)
       if (localCheck) localCheck.reschedule(); // a frequência da varredura é por conta
       if (repackAccessStateRef) repackAccessStateRef().then(st => send('fork:repackAccessChanged', st)).catch(e => logf('repackAccess onChanged:', e.message));
     }
@@ -3040,6 +3049,17 @@ function init(d) {
   });
   let safeStorage = null;
   try { safeStorage = require('electron').safeStorage || null; } catch { /* fora do Electron (testes) */ }
+  lojasContas = sobDemanda('lojas-contas', () => require('./lojas-contas').createLojasContas({
+    dataDir,
+    safeStorage,
+    log: d.log,
+    profileId: () => profiles.activeId(),
+    enabled: id => { const pc = (d.getCfg && d.getCfg() && d.getCfg().pc) || {}; return pc[id] !== false; },
+    abrirLogin: loja => require('./lojas/janela').abrirLogin({ BrowserWindow: require('electron').BrowserWindow, loja, parent: d.getWin && d.getWin(), titulo: t('Entrar na {loja}', { loja: loja.nome }), log: d.log }),
+    openExternal: url => d.shell.openExternal(url),
+    temProtocolo: p => !!require('electron').app.getApplicationNameForProtocol(p + '://'),
+    onChanged: st => send('fork:lojasChanged', st)
+  }));
   steamDownloads = sobDemanda('steam-downloads', () => require('./steam-downloads').createSteamDownloadsManager({
     dataDir,
     safeStorage,
@@ -3229,6 +3249,7 @@ function startup(globalShortcut) {
       }
     });
   }
+  if (lojasContas) runStage3('lojas-contas', () => lojasContas.conferir().catch(e => logf('lojasContas', 'lista do dia falhou:', e.message)));
   if (steamDownloads) {
     if (steamFriends) runStage3('steam-friends', () => steamFriends.start());
     runStage3('steam-downloads', () => steamDownloads.startWatching().catch(e => logf('steamDownloads watch failed:', e.message)));

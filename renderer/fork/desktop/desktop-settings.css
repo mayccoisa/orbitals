@@ -507,6 +507,7 @@
 .fkds-wrap .fkdn-warn:hover { background: rgba(245, 180, 60, 0.2); }
 .fkds-wrap .fkdn-empty { grid-template-columns: 1fr; color: var(--fkds-ink2); font-size: 13px; }
 .fkds-wrap .fkdn-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.fkds-wrap .fkds-warn { color: #f5c46b; }
 .fkds-wrap .fkds-pill.warn { color: #f5c46b; background: rgba(245, 180, 60, 0.12); border-color: transparent; }
 .fkds-wrap .fkds-input, .fkds-wrap .fkds-select {
   font: inherit; font-size: 13px; color: var(--fkds-ink);

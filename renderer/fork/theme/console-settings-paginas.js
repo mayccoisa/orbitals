@@ -14,11 +14,18 @@
       out.push({ id: 'sw:steam.hideTools', cfg: 'steam.hideTools', type: 'toggle', title: t('Esconder ferramentas da Steam'), sub: t('Tira Proton, redistribuíveis e servidores da biblioteca'), on: st.hideTools !== false });
       const pc = cfg.pc || {};
       PC_STORES.forEach(([k, n]) => out.push({ id: `sw:pc.${k}`, cfg: `pc.${k}`, type: 'toggle', title: n, sub: t('Mostra os jogos instalados por esta loja'), on: pc[k] !== false }));
+      // Contas das lojas (IMPORTAR-LOJAS-PLAN D7): textos e ações em util/lojas-contas.js
+      const C = root.FORK_LOJAS_CONTAS;
+      if (C && snap.contas) C.STORES.forEach(([id], i) => {
+        const v = C.view(snap.contas, id), on = busy['lc:' + id];
+        out.push({ section: i ? '' : t('Contas das lojas'), id: `lc:${v.act}:${id}`, cfg: 'lojas.conta', type: 'action', title: v.name, sub: (v.warn ? '▲ ' : '') + v.sub, btn: on === 'entrar' ? t('Entrando…') : on === 'atualizar' ? t('Atualizando…') : v.btn });
+        if (v.sair) out.push({ id: `lc:sair:${id}`, cfg: 'lojas.sair', type: 'action', title: t('Desconectar a {loja}', { loja: v.name }), sub: t('Tira da Biblioteca os não instalados desta loja'), btn: t('Desconectar') });
+      });
       // Jogos não instalados (IMPORTAR-LOJAS-PLAN D15): mesmo valor do controle de dentro da biblioteca (ctx do Console).
       const LR = root.FORK_LOJAS_RULES;
-      const libs = LR ? LR.settingsRows(lojasCtx(), LR.accountStores((snap.steamDl && snap.steamDl.config) || {})) : [];
+      const libs = LR ? LR.settingsRows(lojasCtx(), LR.accountStores((snap.steamDl && snap.steamDl.config) || {}, snap.contas)) : [];
       if (libs.length) libs.forEach((l, i) => out.push({ section: i === 0 ? t('Jogos não instalados') : '', id: `ni:${l.id}`, cfg: 'lojas.notInstalled', type: 'toggle', title: l.name, sub: t('Mostrar não instalados · {loja}', { loja: l.sub }), on: l.on }));
-      else out.push({ section: t('Jogos não instalados'), id: 'niVazio', cfg: 'lojas.notInstalled', type: 'note', title: t('Nenhuma loja com conta ainda'), sub: t('Aparece aqui quando você liga a conta da Steam em Contas de conquistas') });
+      else out.push({ section: t('Jogos não instalados'), id: 'niVazio', cfg: 'lojas.notInstalled', type: 'note', title: t('Nenhuma loja com conta ainda'), sub: t('Aparece aqui quando você entra na conta de uma loja.') });
       return out;
     }
     if (page === 'local') {

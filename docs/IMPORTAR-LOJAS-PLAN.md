@@ -46,7 +46,9 @@ Decisões com o dono em 06/12/2026, depois da 1.26.0 (grelha de 3 rodadas).
 
 Cada fatia fecha sozinha, com teste, verificação no app nos dois modos e print no "Como funciona".
 
-**Situação em 06/12/2026:** a fatia 1 saiu na 1.27.0. As fatias 2 a 5 estão no backlog, seguradas pelo dono até depois da próxima grande atualização.
+**Situação em 23/12/2026:** a fatia 1 saiu na 1.27.0. As fatias 2 (card único), 3 (Epic) e 4 (GOG) estão prontas na branch `feat/lojas-pc`, com teste e conferência no app nos dois modos usando lojas falsas. Falta o dono entrar com a conta de verdade nas duas lojas: o login real, a lista real e o Instalar abrindo o programa da loja ainda não foram provados.
+
+**Fatia 5 (Xbox) parada:** a Microsoft exige um app registrado e aprovado para ler a conta Xbox (`XboxLive.signin`), e registros novos de pessoa física têm recebido 403 "Invalid app registration" (https://aka.ms/AppRegInfo). Também não achei confirmação pública do endereço que lista só os jogos comprados (D10). **Próximo passo:** o dono registrar o app e pedir a aprovação; sem isso não se escreve código.
 
 1. **Base de não instalados com a Steam.** Campo `installed` no item de jogo, selo e capa apagada, "Mostrar não instalados" em cada biblioteca, lembrado por biblioteca (D1, D2), Início sem não instalados, e os possuídos da Steam entrando na Biblioteca (D5). Instalar da Steam pelo `steam://install`. Prova a base sem login novo.
 2. **Card único por jogo.** Junta o mesmo jogo de lojas diferentes (D9), com a regra de casar títulos num arquivo puro com teste.

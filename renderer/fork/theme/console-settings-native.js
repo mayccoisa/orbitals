@@ -23,16 +23,17 @@
   async function load() {
     const f = api() || {};
     const safe = p => Promise.resolve(p).catch(() => null);
-    const [recomp, raEmu, info, local, steamDl, emuVal] = await Promise.all([
+    const [recomp, raEmu, info, local, steamDl, emuVal, contas] = await Promise.all([
       f.recompState ? safe(f.recompState()) : null,
       snap.raEmu !== undefined ? snap.raEmu : (bs() && bs().raEmulators ? safe(bs().raEmulators()) : null),
       bs() && bs().getConfig ? safe(bs().getConfig()) : null,
       f.localState ? safe(f.localState()) : null,
       f.steamDownloadsState ? safe(f.steamDownloadsState({ force: true })) : null,
-      f.emuValidate ? safe(f.emuValidate()) : null
+      f.emuValidate ? safe(f.emuValidate()) : null,
+      f.lojasState ? safe(f.lojasState()) : null
     ]);
     const consoles = new Map(((info && Array.isArray(info.consoles)) ? info.consoles : []).filter(c => c && c.id).map(c => [c.id, c]));
-    snap = { recomp, raEmu: Array.isArray(raEmu) ? raEmu : null, consoles, local, steamDl, emuVal: emuVal || {} };
+    snap = { recomp, raEmu: Array.isArray(raEmu) ? raEmu : null, consoles, local, steamDl, emuVal: emuVal || {}, contas };
   }
 
   function saveCfg() {
@@ -207,6 +208,12 @@
       const key = id.slice(4), tx = TEXT[key];
       const v = await askText({ title: tx.title, sub: tx.sub, value: tx.value() });
       return v === null ? '' : saveText(key, v);
+    }
+    if (id.startsWith('lc:')) {
+      const [, what, loja] = id.split(':');
+      if (busy['lc:' + loja]) return '';
+      busy['lc:' + loja] = what; paint();
+      try { return await root.FORK_LOJAS_CONTAS.run(f, what, loja); } finally { delete busy['lc:' + loja]; snap.contas = await f.lojasState(); }
     }
     if (id.startsWith('ni:')) {
       const c = lojasCtx(), lib = id.slice(3);

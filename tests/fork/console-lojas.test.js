@@ -131,6 +131,6 @@ test('página do jogo não instalado: botão Instalar sem glifo (D18), nota da l
   assert.match(fs.readFileSync(path.join(DIR, 'console-game.js'), 'utf8'), /t\('Você tem este jogo na \{loja\}\.', \{ loja: esc\(store\) \}\)\}<br>\$\{t\('Instalar abre a \{loja\}\.', \{ loja: esc\(store\) \}\)/, 'nota da loja em Sobre o jogo');
   assert.match(ov, /\[l\(t\('Nunca jogado'\)\), since \? `\$\{l\(t\('Na conta desde'\)\)\}/, 'linha de tempo do não instalado');
   const gs = fs.readFileSync(path.join(DIR, 'console-game.js'), 'utf8');
-  assert.match(gs, /if \(isNi\(game\)\) \{ installAction\(ctx, game\); return; \}\s*close\(\);\s*if \(ctx\.launchGame\)/, 'Instalar não lança');
+  assert.match(gs, /if \(isNi\(game\)\) \{ installAction\(ctx, game\); return; \}[\s\S]{0,260}close\(\); if \(ctx\.launchGame\)/, 'Instalar não lança');
   assert.match(gs, /ctx\.markGameOpened\(game\);[\s\S]{0,200}querySelector\('\.fkl-new'\)[\s\S]{0,40}nv\.remove\(\)/, 'abrir a página tira o Novo, também do cartaz de origem');
 });

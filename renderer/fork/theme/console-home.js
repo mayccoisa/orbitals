@@ -420,7 +420,7 @@
   function mount(host, ctx, shell) {
     unmount();
     const cfg = ctx.getConfig && ctx.getConfig();
-    const entries = flattenShelves(ctx.getShelves());
+    const flat = flattenShelves(ctx.getShelves()), entries = ctx.oneCard ? ctx.oneCard(flat, e => e.game) : flat;
     st = {
       host, ctx, shell, entries, token: Symbol('home'), rails: null,
       row: buildRow(entries, ctx.getGameStats() || {}, (cfg && cfg.ui && cfg.ui.favorites) || [], ROW_LIMIT),

@@ -66,7 +66,7 @@ window.FORK_DESKTOP_SETTINGS = (() => {
 
   let nativeLoad = null;
   function loadNative() {
-    if (window.FORK_DESKTOP_SETTINGS_NATIVE && window.FORK_DESKTOP_SETTINGS_LANG && window.FORK_RECOMP_SETROWS) return Promise.resolve();
+    if (window.FORK_DESKTOP_SETTINGS_NATIVE && window.FORK_DESKTOP_SETTINGS_LANG && window.FORK_RECOMP_SETROWS && window.FORK_LOJAS_CONTAS) return Promise.resolve();
     if (!nativeLoad) {
       const p1 = window.FORK_DESKTOP_SETTINGS_NATIVE ? Promise.resolve() : new Promise((ok, no) => {
         const js = document.createElement('script');
@@ -89,7 +89,14 @@ window.FORK_DESKTOP_SETTINGS = (() => {
         j3.onerror = () => no(new Error('recomp-setrows.js'));
         document.head.appendChild(j3);
       });
-      nativeLoad = Promise.all([p1, p2, p3]).catch(e => { nativeLoad = null; throw e; });
+      const p4 = window.FORK_LOJAS_CONTAS ? Promise.resolve() : new Promise((ok, no) => {
+        const j4 = document.createElement('script');
+        j4.src = 'fork/util/lojas-contas.js';
+        j4.onload = ok;
+        j4.onerror = () => no(new Error('lojas-contas.js'));
+        document.head.appendChild(j4);
+      });
+      nativeLoad = Promise.all([p1, p2, p3, p4]).catch(e => { nativeLoad = null; throw e; });
     }
     return nativeLoad;
   }

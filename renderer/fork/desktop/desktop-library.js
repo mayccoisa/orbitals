@@ -479,18 +479,20 @@
     const favArr = (cfg.ui && cfg.ui.favorites) || [];
     const favSet = new Set(favArr);
 
+    // mesmo jogo em duas lojas = um card, contado depois dos filtros (D9)
+    const one = l => (st.ctx && st.ctx.oneCard ? st.ctx.oneCard(l, x => x.g) : l);
     if (!f) {
-      const list = filterAndSortEntries(entries, search, uiState.filters.sort || defaultSort || 'az', stats);
+      const list = one(filterAndSortEntries(entries, search, uiState.filters.sort || defaultSort || 'az', stats));
       return { list, facets: {}, stats, favSet, gameCfgMap, filterCount: 0 };
     }
     const facets = f.buildFacets(entries, { meta, gameCfgMap, achFor });
-    const list = f.applyFiltersAndSort(entries, uiState.filters, {
+    const list = one(f.applyFiltersAndSort(entries, uiState.filters, {
       query: search,
       stats,
       gameCfgMap,
       achFor,
       defaultShowNotInstalled
-    });
+    }));
     const filterCount = f.countActiveFilters(uiState.filters);
     return { list, facets, stats, favSet, gameCfgMap, filterCount, showPlatforms, showInstall, defaultSort: defaultSort || 'az' };
   }
