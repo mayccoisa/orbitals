@@ -206,3 +206,25 @@ test('D-pad no Palco 1366×768: Jogar ↓ painel, painel ↓ atalho, atalho ↑ 
   assert.deepEqual(walk('manual', 'left', 4), ['about', 'mods', 'saves', 'saves']);
   assert.equal(go('saves', 'down'), null);
 });
+
+test('Palco mostra o botão Atualizar nas ações principais para Recomp e Steam com atualização pendente', () => {
+  globalThis.FORK_RECOMP = {
+    facts: () => null,
+    actionHtml: g => (g && g.recomp && g.recomp.update ? `<button type="button" data-recomp-update="launcher" data-recomp-id="${g.id}" data-fx-group="game-actions">Atualizar para ${g.recomp.latest}</button>` : '')
+  };
+  globalThis.FORK_STEAM_DOWNLOADS = {
+    getBadge: id => (id === 'steam-1091500' ? { state: 'update_required', progressPct: 0 } : null)
+  };
+  try {
+    const hRecomp = html(mkGame({ id: 'rl-mkw', recomp: { update: true, latest: 'v0.2.0' } }));
+    assert.match(hRecomp, /data-recomp-update="launcher"/);
+    assert.ok(hRecomp.indexOf('data-play') < hRecomp.indexOf('data-recomp-update'));
+
+    const hSteam = html(mkGame({ id: 'steam-1091500', kind: 'steam' }));
+    assert.match(hSteam, /data-steam-update="1091500"/);
+    assert.ok(hSteam.indexOf('data-play') < hSteam.indexOf('data-steam-update'));
+  } finally {
+    delete globalThis.FORK_RECOMP;
+    delete globalThis.FORK_STEAM_DOWNLOADS;
+  }
+});

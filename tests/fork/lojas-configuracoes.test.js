@@ -41,6 +41,7 @@ test('regras: só Steam com SteamID e chave conta como loja com conta', () => {
 });
 
 test('Desktop: linhas certas, contagem e interruptor chama setShowNotInstalled com o id', async () => {
+  require('../../renderer/fork/recomp/recomp-setrows.js');
   require('../../renderer/fork/desktop/desktop-settings-native.js');
   const nat = globalThis.FORK_DESKTOP_SETTINGS_NATIVE;
   const ctx = fakeCtx();

@@ -223,6 +223,7 @@
         if (r && r.state) snap.local = r.state;
         return t('Preferência salva.');
       }
+      if (ns === 'recomp') return root.FORK_RECOMP_SETROWS.setCompile(f, snap, t);
       cfg[ns] = cfg[ns] || {};
       const cur = cfg[ns][key] !== false;
       cfg[ns][key] = !cur;
@@ -301,6 +302,7 @@
       case 'localScan': { if (!f.localScan) return ''; await step('localScan', () => f.localScan()); if (f.localState) snap.local = await f.localState(); return t('Procura concluída.'); }
       case 'recompOpen': if (f.recompOpenLauncher) await f.recompOpenLauncher(); return '';
       case 'recompPick': if (f.recompPickLauncher) await f.recompPickLauncher(); if (f.recompState) snap.recomp = await f.recompState(); return '';
+      case 'recompUpdAll': return root.FORK_RECOMP_SETROWS.updateAll(f, snap, busy.recompUpdAll, fn => step('recompUpdAll', fn), t);
       case 'recompAdd': { if (!f.recompAddDir) return ''; const r = await f.recompAddDir(); if (r && r.dirs) snap.recomp = Object.assign({}, snap.recomp, { dirs: r.dirs }); return r && r.canceled ? '' : t('Pasta adicionada.'); }
       case 'raTest': {
         if (!bs() || !bs().testApi) return t('O teste não está disponível aqui.');

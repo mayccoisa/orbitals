@@ -108,7 +108,7 @@ test('recomp: the releases RecompLauncher cached mark the update, announced once
     assert.deepEqual([g.version, g.latest, g.update], ['0.2.7', 'v0.2.8', true]);
     assert.deepEqual(g.catalog.platforms, ['PlayStation 5']);
     assert.equal(g.sessions, undefined); // the big lists stay inside the module
-    assert.deepEqual(notes.map(n => n.kind), ['one']);
+    assert.deepEqual(notes.map(n => [n.kind, n.games && n.games.length]), [['many', 1]]);
     await m.refresh({ force: true });
     assert.equal(notes.length, 1); // the same version is not announced again
     m.stop();

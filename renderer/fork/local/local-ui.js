@@ -56,6 +56,10 @@ window.FORK_LOCAL_LIB = (() => {
         art: {}
       });
     }
+    // [FORK] o jogo que está em Fan Games continua listado aqui, com a capa dele
+    const all = (ctx && ctx.getShelves ? ctx.getShelves() : (bridge() && bridge().getShelves ? bridge().getShelves() : [])) || [];
+    const fan = all.find(s => s && s.id === 'fangames');
+    for (const g of (fan && fan.games) || []) if (g && byId.has(g.id)) byId.set(g.id, g);
     return { shelf: sh, games: [...byId.values()] };
   }
 
@@ -71,7 +75,7 @@ window.FORK_LOCAL_LIB = (() => {
       const existing = new Set((sh.games || []).map(g => g && g.id));
       let added = false;
       for (const g of raw) {
-        if (!g || !g.id || existing.has(g.id)) continue;
+        if (!g || !g.id || g.platform === 'fangames' || existing.has(g.id)) continue; // [FORK] Fan Games tem a própria prateleira
         sh.games.push({
           id: g.id,
           kind: 'steam',

@@ -198,6 +198,7 @@ function createSteamDownloadsManager(opts = {}) {
   const log = typeof opts.log === 'function' ? opts.log : () => {};
   const onChanged = typeof opts.onChanged === 'function' ? opts.onChanged : () => {};
   const onCompleted = typeof opts.onCompleted === 'function' ? opts.onCompleted : () => {};
+  const onUpdates = typeof opts.onUpdates === 'function' ? opts.onUpdates : () => {};
 
   const configFile = path.join(dataDir, 'steam-downloads.json');
   const ownedCacheFile = path.join(dataDir, 'steam-owned-cache.json');
@@ -212,6 +213,7 @@ function createSteamDownloadsManager(opts = {}) {
   const contentLog = createContentLog({ log, ...(opts.steamAberta ? { steamAberta: opts.steamAberta } : {}) });
   let lastSnapshot = null;
   let prevStates = new Map(); // appid -> state
+  let announcedUpdates = new Set(); // appids já avisados em atualização pendente
   let lastKnownByAppId = new Map(); // appid -> último item válido (evita sumir durante escrita atômica da Steam)
   let watchers = [];
   let debounceTimer = null;
@@ -530,6 +532,19 @@ function createSteamDownloadsManager(opts = {}) {
     acordar();
     terminados = terminados.filter(x => items.some(it => it.appid === x.appid && it.state === 'installed')).slice(0, TERMINADOS_MAX);
     await porDisco([...active, ...queued, ...paused]);
+
+    // Notificação agrupada de atualizações pendentes da Steam (uma única notificação com a contagem, nunca uma por jogo)
+    const curUpdateIds = new Set(updates.map(u => u.appid));
+    for (const id of [...announcedUpdates]) {
+      if (!curUpdateIds.has(id)) announcedUpdates.delete(id);
+    }
+    if (options.notifyUpdates !== false && updates.length > 0) {
+      const hasFresh = updates.some(u => !announcedUpdates.has(u.appid));
+      if (hasFresh) {
+        for (const u of updates) announcedUpdates.add(u.appid);
+        try { onUpdates(updates.slice()); } catch (e) { log('[fork:steam-downloads] onUpdates failed:', e.message); }
+      }
+    }
 
     const notInstalled = (ownedCache.games || [])
       .filter(g => g && APPID_RE.test(String(g.appid)) && !installedIds.has(String(g.appid)))

@@ -120,6 +120,16 @@ const DEFAULTS = {
     textLight: true,
     brandStyle: 'local'
   },
+  fangames: {
+    name: 'Fan Games',
+    short: 'FAN GAMES',
+    tagline: 'Jogos feitos por fãs · Atualizador próprio',
+    description: 'Jogos independentes criados por fãs com atualizador próprio. Vincule o arquivo de atualização de cada jogo e execute-o direto pelo perfil do jogo.',
+    accent: '#f59e0b',
+    cardBg: 'linear-gradient(160deg, #92400e 0%, #451a03 58%, #0f172a 100%)',
+    textLight: true,
+    brandStyle: 'local'
+  },
   ps5: {
     name: 'PlayStation 5',
     short: 'PS5',

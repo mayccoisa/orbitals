@@ -66,7 +66,7 @@ window.FORK_DESKTOP_SETTINGS = (() => {
 
   let nativeLoad = null;
   function loadNative() {
-    if (window.FORK_DESKTOP_SETTINGS_NATIVE && window.FORK_DESKTOP_SETTINGS_LANG) return Promise.resolve();
+    if (window.FORK_DESKTOP_SETTINGS_NATIVE && window.FORK_DESKTOP_SETTINGS_LANG && window.FORK_RECOMP_SETROWS) return Promise.resolve();
     if (!nativeLoad) {
       const p1 = window.FORK_DESKTOP_SETTINGS_NATIVE ? Promise.resolve() : new Promise((ok, no) => {
         const js = document.createElement('script');
@@ -82,7 +82,14 @@ window.FORK_DESKTOP_SETTINGS = (() => {
         j2.onerror = () => no(new Error('desktop-settings-lang.js'));
         document.head.appendChild(j2);
       });
-      nativeLoad = Promise.all([p1, p2]).catch(e => { nativeLoad = null; throw e; });
+      const p3 = window.FORK_RECOMP_SETROWS ? Promise.resolve() : new Promise((ok, no) => {
+        const j3 = document.createElement('script');
+        j3.src = 'fork/recomp/recomp-setrows.js';
+        j3.onload = ok;
+        j3.onerror = () => no(new Error('recomp-setrows.js'));
+        document.head.appendChild(j3);
+      });
+      nativeLoad = Promise.all([p1, p2, p3]).catch(e => { nativeLoad = null; throw e; });
     }
     return nativeLoad;
   }
