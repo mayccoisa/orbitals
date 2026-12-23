@@ -1086,10 +1086,10 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "SteamID salvo. Sincronizando Lista de desejos…": "SteamID saved. Syncing wishlist…",
   // [FORK] Perfil do jogo no Console · Palco
   "Voltar": "Back",
-  "Pular de cartão": "Next card",
+  "vazio": "empty",
   "Ver trailer com som": "Watch trailer with sound",
   "Trailer": "Trailer",
-  "No jogo": "In the game",
+  "Instale o jogo para adicionar mods.": "Install the game to add mods.",
   "Ações do jogo": "Game actions",
   "Nenhuma cópia": "No copies",
   "Ficha do jogo": "Game details",

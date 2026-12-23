@@ -1,22 +1,11 @@
 'use strict';
 // [FORK] Perfil do jogo no Console · Palco (docs/PERFIL-CONSOLE-PALCO-PLAN.md): topo com arte em tela cheia,
-// ações sob o título, trilho No jogo com o número de cada seção, janela do trailer sem som e a seção Sobre o jogo.
+// ações sob o título, faixa de abas com o número (ou vazio) de cada uma, cartões da Visão geral e janela do trailer sem som.
 // Recebe a camada ativa do perfil; não registra input global nem inicia jogos.
 (function (root) {
   const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : k; // [FORK] idioma: util/i18n.js
   const LOC = () => (root.FORK_I18N && root.FORK_I18N.current() === 'en') ? 'en-US' : 'pt-BR';
-  function trailerLink(result, value) {
-    let id = result && result.type === 'youtube' ? result.id : '';
-    if (!id && value) {
-      try {
-        const url = new URL(value);
-        if (!['https:', 'http:'].includes(url.protocol)) return '';
-        if (['youtube.com', 'www.youtube.com', 'm.youtube.com'].includes(url.hostname)) id = url.searchParams.get('v');
-        else if (url.hostname === 'youtu.be') id = url.pathname.slice(1);
-      } catch (err) { return ''; }
-    }
-    return /^[\w-]{6,20}$/.test(id || '') ? `https://www.youtube.com/watch?v=${id}` : '';
-  }
+  const TR = root.FORK_CONSOLE_GAME_TRAILER || (typeof require === 'function' ? require('./console-game-trailer.js') : null);
 
   function relDay(ms, now) {
     const d = new Date(Number(ms) || ms); if (isNaN(d)) return '';
@@ -41,10 +30,9 @@
   function actionIds(game, hasTrailer, hasMenu) {
     return [game && game.installed === false ? 'install' : 'play', hasTrailer ? 'trailer' : '', 'fav', hasMenu ? 'menu' : ''].filter(Boolean);
   }
-  const fmtClock = s => { s = Math.max(0, Math.floor(Number(s) || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   // ícones da casca (FORK_CONSOLE.ICONS) e o sliders do game-status.js
   const ICON = n => (root.FORK_CONSOLE && root.FORK_CONSOLE.ICONS && root.FORK_CONSOLE.ICONS[n]) || '';
-  const HINT_ACT = (ok) => `ok:${ok};x:${t('Opções')};y:${t('Favoritar')};lbrb:${t('Pular de cartão')};back:${t('Fechar')}`;
+  const HINT_ACT = (ok) => `ok:${ok};x:${t('Opções')};y:${t('Favoritar')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}`;
   const ICO_PLAY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>';
   const ICO_FILM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg>';
 
@@ -66,7 +54,7 @@
   }
 
   function actionsHtml(owner, h) {
-    const g = owner.game, link = trailerLink(null, (g.info || {}).video), menu = t('Opções do jogo');
+    const g = owner.game, link = TR.trailerLink(null, (g.info || {}).video), menu = t('Opções do jogo');
     const recompBtn = root.FORK_RECOMP ? root.FORK_RECOMP.actionHtml(g) : '';
     const steamUpd = !recompBtn ? steamUpdateAppId(g) : '';
     const steamBtn = steamUpd ? actBtn('steam-update', ' fkg-recomp-update', `data-steam-update="${h.esc(steamUpd)}"`, t('Atualizar'), `${ICON('download')}<span>${t('Atualizar')}</span>`) : '';
@@ -85,17 +73,24 @@
     }).join('');
   }
 
-  // Trilho No jogo, formato A (D5, card v1-fileira, 21/12): painéis largos só com dado (Conquistas, Atividade,
-  // Capturas) e atalhos pequenos para as outras seções. Foco em três fileiras: ações, painéis, atalhos (D7).
+  // Abas embaixo do Palco (dono, 23/12/2026: "igual o que tem na web, com as abas na parte de baixo"): as mesmas em todo
+  // jogo, e a que não tem dado fica à vista, marcada como vazia. Só LB/RB e o clique trocam de aba (data-fx-tab).
   const PANELS = ['achievements', 'activity', 'captures'];
-  function railHtml(sections, esc) {
-    const btn = (x, cls, grp, inner) => `<button type="button" class="${cls}" data-gcard="${esc(x.id)}" data-fx data-fx-group="${grp}" data-fx-id="gcard-${esc(x.id)}" data-fx-hints="${HINT_ACT(t('Abrir'))}"${inner ? '' : ' hidden'}>${inner}</button>`;
-    return `<div class="fkg-pns" data-panels hidden>${sections.filter(x => PANELS.includes(x.id)).map(x => btn(x, 'fkg-pn', 'game-panels', '')).join('')}</div>`
-      + `<div class="fkg-scs">${sections.filter(x => !PANELS.includes(x.id)).map(x => btn(x, 'fkg-sc', 'game-shortcuts', `${ICON(x.icon)}<span>${esc(x.label)}</span><small data-card-sub></small>`)).join('')}</div>`;
+  const headHtml = (x, esc) => `<span class="fkg-pn-t">${ICON(x.icon)}${esc(x.label)}</span>`;
+  function tabsHtml(tabs, esc) {
+    return `<nav class="fkg-tabs" role="tablist" aria-label="${t('Seções do jogo')}">${tabs.map(x => `<button type="button" role="tab" class="fkg-tab" data-gtab="${esc(x.id)}" aria-selected="false" tabindex="-1" data-fx data-fx-tab data-fx-group="game-tabs" data-fx-id="gtab-${esc(x.id)}"><span>${esc(x.label)}</span><small></small></button>`).join('')}</nav>
+      <div class="fkg-pns" data-overview role="tabpanel" aria-label="${t('Visão geral')}">${tabs.filter(x => PANELS.includes(x.id)).map(x => `<button type="button" class="fkg-pn" data-gcard="${esc(x.id)}" data-fx data-fx-group="game-panels" data-fx-id="gcard-${esc(x.id)}" data-fx-hints="${HINT_ACT(t('Abrir'))}">${headHtml(x, esc)}<span class="fkg-pn-v">…</span></button>`).join('')}</div>`;
+  }
+  // n: o número da aba; 0 marca vazia; null só tira a marca (a aba abriu e tinha conteúdo)
+  function markTab(owner, id, n) {
+    const tab = owner.el.querySelector(`[data-gtab="${id}"]`), num = tab && tab.querySelector('small');
+    if (!num || (n == null && !tab.classList.contains('is-empty'))) return;
+    tab.classList.toggle('is-empty', n === 0);
+    num.textContent = n === 0 ? t('vazio') : n == null ? '' : String(n);
   }
 
   function stageHtml(owner, h) {
-    const { esc, gameInfo, platName, sections } = h;
+    const { esc, gameInfo, platName, tabs } = h;
     const g = owner.game, info = gameInfo(g, owner.shelf), ni = g.installed === false;
     const kicker = kickerParts(g, platName(owner.shelf), info.genres).map(p => `<span>${esc(p)}</span>`).join('<span aria-hidden="true"> · </span>');
     const stats = ni ? t('Nunca jogado') : '…';
@@ -108,54 +103,53 @@
         <p class="fkg-stage-stats" data-stage-stats>${esc(stats)}</p>
         <div class="fkg-actions" role="group" aria-label="${t('Ações do jogo')}">${actionsHtml(owner, h)}</div>
       </div>
-      <nav class="fkg-rail" aria-labelledby="fkg-rail-title"><h2 class="fkg-rail-title" id="fkg-rail-title">${t('No jogo')}</h2>${railHtml(sections, esc)}</nav>
-    </section>`;
+    </section>${tabsHtml(tabs, esc)}`;
   }
 
-  // Painel com dado (D5, parte pura e testada); null quando não há dado e o painel some
+  // Cartão da Visão geral (parte pura, testada); sem dado, o cartão continua e diz que está vazio
+  const none = (value, sub) => ({ empty: true, value, sub });
   const msOf = x => (Number(x) < 1e12 ? Number(x) * 1000 : Number(x));
   function panelData(id, d) {
     const { activity, achievements: a, captures: c, chart = [], when = String, dur = String } = d || {};
     if (id === 'achievements') {
-      if (!(a && a.total)) return null;
+      if (!(a && a.total)) return none(t('Sem conquistas'), t('Este jogo não tem conquistas nesta fonte.'));
       const n = Number(a.earned) || 0, pct = Math.floor(n / a.total * 100);
       const last = (a.achievements || []).filter(x => x && x.unlocked && x.unlockedAt).sort((x, y) => msOf(y.unlockedAt) - msOf(x.unlockedAt))[0];
       return { value: t('{n} de {total}', { n, total: a.total }), small: pct + '%', bar: pct, sub: last ? t('Última: {nome} · {quando}', { nome: last.name, quando: when(msOf(last.unlockedAt)) }) : '' };
     }
     if (id === 'activity') {
       const n = Number(activity && activity.sessions) || 0, week = chart.reduce((x, b) => x + b.sec, 0);
-      if (!n) return null;
+      if (!n) return none(t('Nenhuma sessão ainda'), t('Jogue pelo Orbitals para acompanhar seu histórico aqui.'));
       return { value: dur(activity.totalSec || 0), sub: [t({ one: '1 sessão', other: '{n} sessões' }, { n }), week ? t('esta semana {tempo}', { tempo: dur(week) }) : ''].filter(Boolean).join(' · '), chart };
     }
     const items = (c && Array.isArray(c.items)) ? c.items : [], n = (c && c.totalFiltered) || items.length;
-    if (id !== 'captures' || !n) return null;
+    if (!n) return none(t('Nenhuma captura'), t('Use Capturar no Guia durante o jogo.'));
     const at = Number(items[0] && items[0].mtimeMs);
     return { value: String(n), sub: at ? t('última {quando}', { quando: when(at) }) : '', thumbs: items.map(x => x.thumbUrl || (x.kind === 'video' ? '' : x.url)).filter(Boolean).slice(0, 2) };
   }
 
   function paintPanel(owner, x, p, esc) {
     const el = owner.el.querySelector(`[data-gcard="${x.id}"]`);
-    if (!el || !p) return;
-    const head = `<span class="fkg-pn-t">${ICON(x.icon)}${esc(x.label)}</span>`;
+    if (!el) return;
+    const head = headHtml(x, esc);
     const v = `<span class="fkg-pn-v">${esc(p.value)}${p.small ? `<small>${esc(p.small)}</small>` : ''}</span>`, sub = p.sub ? `<span class="fkg-pn-s">${esc(p.sub)}</span>` : '';
     const col = `<span class="fkg-pn-col">${head}<span>${v}${sub}</span></span>`;
     el.innerHTML = p.chart ? `${col}<span class="fkg-week" aria-hidden="true">${p.chart.map(b => `<span${b.today ? ' class="is-today"' : ''}><b style="height:${b.pct}%"></b><i>${esc(b.ini)}</i></span>`).join('')}</span>`
       : p.thumbs ? col + p.thumbs.map(u => `<img src="${esc(u)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`).join('')
-      : `${head}<span>${v}<span class="fkg-card-bar"><span style="width:${p.bar}%"></span></span>${sub}</span>`;
+      : `${head}<span>${v}${p.empty ? '' : `<span class="fkg-card-bar"><span style="width:${p.bar}%"></span></span>`}${sub}</span>`;
+    el.classList.toggle('is-empty', !!p.empty);
     el.setAttribute('aria-label', [x.label, p.value, p.sub].filter(Boolean).join(', '));
-    el.hidden = false;
-    el.parentElement.hidden = false;
   }
 
-  // Preenche a linha de tempo e os cartões; nada aqui segura a abertura da página
+  // Preenche a linha de tempo, os cartões e os números das abas; nada aqui segura a abertura da página
   function fillStage(owner, h) {
     const low = ms => String(h.fmtWhen(ms)).toLocaleLowerCase();
-    const { once, esc, fmtDuration, buildDayChart, findVaultEntry, isCurrent, sections } = h;
+    const { once, esc, fmtDuration, buildDayChart, findVaultEntry, isCurrent, tabs } = h;
     const g = owner.game, api = (root.boxshelf || {}).fork, ni = g.installed === false;
-    const sec = id => sections.find(x => x.id === id);
+    const mark = (id, n) => { if (isCurrent()) markTab(owner, id, n); };
     Promise.all([
       once('act', () => api && api.activityByGame && api.activityByGame(g.id)),
-      once('ach', () => api && api.achievementsGame && api.achievementsGame(g.id)),
+      once('ach', h.loadAch),
       once('cap', () => api && api.capturesGallery && api.capturesGallery({ gameTitle: g.title, pageSize: 24 }))
     ]).then(([activity, achievements, captures]) => {
       if (!isCurrent()) return;
@@ -173,106 +167,20 @@
       }
       // a semana termina hoje; a inicial do dia vai embaixo da barra e hoje se destaca pela cor do texto
       const chart = (buildDayChart ? buildDayChart(recent, 7, Date.now()) : []).map((b, i, all) => Object.assign(b, { ini: new Date(b.day).toLocaleDateString(LOC(), { weekday: 'narrow' }).toUpperCase(), today: i === all.length - 1 }));
-      PANELS.forEach(id => { if (sec(id)) paintPanel(owner, sec(id), panelData(id, { activity, achievements, captures, chart, when: low, dur: fmtDuration }), esc); });
+      const data = { activity, achievements, captures, chart, when: low, dur: fmtDuration };
+      tabs.filter(x => PANELS.includes(x.id)).forEach(x => paintPanel(owner, x, panelData(x.id, data), esc));
+      mark('achievements', achievements && achievements.total ? `${Number(achievements.earned) || 0}/${achievements.total}` : 0);
+      mark('activity', Number(activity && activity.sessions) || 0);
+      mark('captures', (captures && (captures.totalFiltered || (captures.items || []).length)) || 0);
     });
-    if (sec('saves')) {
-      once('vault', () => api && api.saveVaultList && api.saveVaultList({ force: false })).then(res => {
-        const n = ((isCurrent() && findVaultEntry(res, g)) || {}).snapshots, el = owner.el.querySelector('[data-gcard="saves"] [data-card-sub]');
-        if (el && n && n.length) el.textContent = t({ one: '1 cópia', other: '{n} cópias' }, { n: n.length });
-      });
-    }
+    if (!api) return;
+    once('vault', () => api.saveVaultList && api.saveVaultList({ force: false })).then(res => mark('saves', ((findVaultEntry(res, g) || {}).snapshots || []).length));
+    if (ni) mark('mods', 0);
+    else once('modsN', () => api.modsState && api.modsState(g.id)).then(s => mark('mods', ((s && s.mods) || []).length));
+    // só a marca: abrir o PDF para contar páginas fica para quando a aba abrir
+    if (!((g.art || {}).manual || []).length) once('manualN', () => api.manualsGet && api.manualsGet(g.id)).then(m => { if (!(m && m.custom)) mark('manual', 0); });
   }
 
-  // ---- Trailer (D3, P2): janela 16:9 sem som, começa 3 s depois de a página abrir; não recebe foco ----
-  const PREVIEW_DELAY_MS = 3000;
-  function schedulePreview(owner, isCurrent) {
-    stopPreview(owner);
-    owner.previewTimer = setTimeout(() => { owner.previewTimer = 0; startPreview(owner, isCurrent); }, PREVIEW_DELAY_MS);
-  }
-  async function findTrailer(owner, explicit) {
-    const api = root.boxshelf || {}, g = owner.game;
-    if (!api || !api.previewFind) return null;
-    if (owner.trailerResult && !explicit) return owner.trailerResult;
-    try {
-      const r = await api.previewFind({ systemId: g.kind === 'rom' ? owner.shelf.id : null, file: g.file, title: g.fileTitle || g.title, id: g.id, youtube: (g.info || {}).video || null, explicit: !!explicit });
-      owner.trailerResult = r || null;
-      return owner.trailerResult;
-    } catch (err) { console.warn('[fork:console-game] trailer', err && err.message); return null; }
-  }
-  async function startPreview(owner, isCurrent) {
-    const win = owner.el.querySelector('[data-trailer-win]');
-    if (!win || !isCurrent() || owner.view !== 'stage') return;
-    const r = await findTrailer(owner, false);
-    if (!isCurrent() || owner.view !== 'stage') return;
-    const btn = owner.el.querySelector('[data-trailer-full]');
-    if (btn && (r && (r.type === 'file' || r.type === 'youtube'))) btn.hidden = false;
-    if (!r || r.type !== 'file' || !r.url) return;
-    let video = win.querySelector('video');
-    if (!video) {
-      video = root.document.createElement('video');
-      video.muted = true; video.loop = true; video.playsInline = true; video.preload = 'auto';
-      video.setAttribute('tabindex', '-1');
-      const time = win.querySelector('[data-trailer-time]'), prog = win.querySelector('[data-trailer-prog]');
-      video.addEventListener('timeupdate', () => {
-        if (time) time.textContent = fmtClock(video.currentTime);
-        if (video.duration) win.querySelector('[data-trailer-dur]').textContent = fmtClock(video.duration);
-        if (prog && video.duration) prog.style.width = `${Math.min(100, video.currentTime / video.duration * 100)}%`;
-      });
-      video.addEventListener('error', () => { win.hidden = true; });
-      win.querySelector('.fkg-trailer-media').replaceChildren(video);
-    }
-    if (!video.getAttribute('src')) video.src = r.url;
-    win.hidden = false;
-    try { await video.play(); } catch (err) { /* autoplay recusado: a janela fica no primeiro quadro */ }
-  }
-  function stopPreview(owner) {
-    if (owner.previewTimer) { clearTimeout(owner.previewTimer); owner.previewTimer = 0; }
-    exitTrailerFull(owner);
-    const win = owner.el && owner.el.querySelector('[data-trailer-win]');
-    const video = win && win.querySelector('video');
-    if (video) { video.pause(); video.removeAttribute('src'); video.load(); video.remove(); }
-    if (win) win.hidden = true;
-  }
-  // Botão Trailer (D4): tela cheia com som; sem arquivo local, abre o link do YouTube como antes
-  async function openTrailerFull(owner, isCurrent) {
-    const win = owner.el.querySelector('[data-trailer-win]');
-    let video = win && win.querySelector('video');
-    if (!video) {
-      const r = await findTrailer(owner, true);
-      if (!isCurrent()) return false;
-      if (r && r.type === 'file' && r.url) { await startPreview(owner, isCurrent); video = win.querySelector('video'); }
-      else {
-        const link = trailerLink(r, (owner.game.info || {}).video);
-        const api = root.boxshelf || {};
-        if (link && api && api.openTrailer) { await api.openTrailer(link); return true; }
-        return false;
-      }
-    }
-    if (!video) return false;
-    owner.trailerFull = true;
-    win.classList.add('is-full');
-    win.removeAttribute('aria-hidden');
-    owner.el.classList.add('is-trailer-full');
-    video.muted = false;
-    video.currentTime = 0;
-    win.querySelector('.fkg-trailer-pill').hidden = true;
-    try { await video.play(); } catch (err) { /* segue no quadro atual */ }
-    return true;
-  }
-  function exitTrailerFull(owner) {
-    if (!owner || !owner.trailerFull) return false;
-    owner.trailerFull = false;
-    const win = owner.el.querySelector('[data-trailer-win]');
-    if (win) {
-      win.classList.remove('is-full');
-      win.setAttribute('aria-hidden', 'true');
-      const pill = win.querySelector('.fkg-trailer-pill'); if (pill) pill.hidden = false;
-      const video = win.querySelector('video'); if (video) video.muted = true;
-    }
-    owner.el.classList.remove('is-trailer-full');
-    return true;
-  }
-
-  root.FORK_CONSOLE_GAME_OVERVIEW = { stageHtml, fillStage, longDate, schedulePreview, stopPreview, openTrailerFull, exitTrailerFull };
-  if (typeof module !== 'undefined' && module.exports) module.exports = { trailerLink, relDay, longDate, kickerParts, actionIds, panelData, railHtml, fmtClock, stageHtml, PREVIEW_DELAY_MS };
+  root.FORK_CONSOLE_GAME_OVERVIEW = Object.assign({ stageHtml, fillStage, longDate, markTab }, TR);
+  if (typeof module !== 'undefined' && module.exports) module.exports = Object.assign({ relDay, longDate, kickerParts, actionIds, panelData, tabsHtml, markTab, stageHtml }, TR);
 })(typeof window !== 'undefined' ? window : globalThis);

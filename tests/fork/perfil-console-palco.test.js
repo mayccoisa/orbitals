@@ -1,6 +1,6 @@
 'use strict';
 // Perfil do jogo no Console · Palco (docs/PERFIL-CONSOLE-PALCO-PLAN.md, fatias 1 e 2): HTML do Palco, ordem das
-// ações, cartões do trilho No jogo por caso, números dos cartões e a navegação de B e LB/RB.
+// ações, abas embaixo do Palco (as mesmas em todo jogo, vazias marcadas), cartões da Visão geral e a navegação de B e LB/RB.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -16,7 +16,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&am
 const mkGame = extra => Object.assign({ id: 'g1', title: 'Chrono Trigger', kind: 'rom', info: { genres: 'RPG; Aventura; Fantasia', release: '1995-03-11', overview: 'Uma viagem no tempo.', dev: 'Square' } }, extra);
 const helpers = g => ({
   esc, platName: sh => (sh && sh.name) || '', isFavorite: () => false, hasMenu: true,
-  gameInfo: x => game.gameInfo(x, { name: 'Super Nintendo' }), sections: game.sectionsOf(g)
+  gameInfo: x => game.gameInfo(x, { name: 'Super Nintendo' }), tabs: game.TABS
 });
 const html = g => ov.stageHtml({ game: g, shelf: { name: 'Super Nintendo' }, ctx: {} }, helpers(g));
 const order = (h, list) => list.map(s => h.indexOf(s));
@@ -55,41 +55,41 @@ test('glifo do controle nunca dentro de botão do Palco', () => {
   for (const btn of h.match(/<button[\s\S]*?<\/button>/g)) assert.doesNotMatch(btn, /fkc-g|glyphOf/);
 });
 
-test('formato A: painéis de Conquistas, Atividade e Capturas e atalhos para as outras seções (D5, P1)', () => {
+const TODAS = ['overview', 'achievements', 'activity', 'captures', 'saves', 'mods', 'about', 'manual'];
+const tabIds = h => [...h.matchAll(/data-gtab="([^"]+)"/g)].map(m => m[1]);
+
+test('as mesmas oito abas em todo jogo, instalado ou não; seta nunca para numa aba (D11)', () => {
+  for (const g of [mkGame(), mkGame({ installed: false }), mkGame({ info: {} })]) {
+    const h = html(g);
+    assert.deepEqual(tabIds(h), TODAS);
+    assert.deepEqual(cardIds(h), ['achievements', 'activity', 'captures'], 'os três cartões da Visão geral ficam sempre');
+  }
   const h = html(mkGame());
-  assert.deepEqual(cardIds(h), ['achievements', 'activity', 'captures', 'saves', 'mods', 'about', 'manual']);
-  const pns = h.match(/<div class="fkg-pns"[\s\S]*?<\/div>/)[0], scs = h.match(/<div class="fkg-scs">[\s\S]*?<\/div>/)[0];
-  assert.deepEqual(cardIds(pns), ['achievements', 'activity', 'captures']);
-  assert.deepEqual(cardIds(scs), ['saves', 'mods', 'about', 'manual']);
-  assert.match(pns, /^<div class="fkg-pns" data-panels hidden>/, 'sem dado ainda, a linha de painéis começa escondida');
-  assert.equal((pns.match(/ hidden>/g) || []).length, 4, 'cada painel começa escondido até ter dado');
-  assert.match(scs, /data-card-sub/, 'contagem curta do atalho');
-  assert.doesNotMatch(scs, / hidden>/, 'atalho aparece sempre que a seção existe');
-  assert.match(h, /<h2 class="fkg-rail-title" id="fkg-rail-title">No jogo<\/h2>/);
+  for (const b of h.match(/<button[^>]*data-gtab[^>]*>/g)) assert.match(b, /role="tab"[\s\S]*data-fx-tab/, 'data-fx-tab tira a aba do caminho das setas');
+  assert.ok(h.indexOf('data-fx-group="game-actions"') < h.indexOf('class="fkg-tabs"') && h.indexOf('class="fkg-tabs"') < h.indexOf('class="fkg-pns"'), 'ações, abas, conteúdo');
+  assert.ok(h.match(/<button[^>]*data-gcard[^>]*>/g).every(b => /data-fx-hints="ok:Abrir;/.test(b) && !/ hidden/.test(b)));
+  assert.match(html(mkGame({ installed: false })), /fkg-play fkg-install" data-play/);
+  assert.match(html(mkGame({ installed: false })), /data-stage-stats>Nunca jogado</);
 });
 
-test('atalho só quando a seção existe: jogo não instalado fica sem Saves e Mods (P1)', () => {
-  const h = html(mkGame({ installed: false }));
-  assert.deepEqual(cardIds(h.match(/<div class="fkg-scs">[\s\S]*?<\/div>/)[0]), ['about', 'manual']);
-  assert.match(h, /fkg-play fkg-install" data-play/);
-  assert.doesNotMatch(h, />Jogar</);
-  assert.match(h, /data-stage-stats>Nunca jogado</);
+test('markTab: número na aba, vazio marcado e a marca que sai quando a aba tem conteúdo', () => {
+  const cls = new Set(), num = { textContent: '' };
+  const tab = { classList: { contains: c => cls.has(c), toggle: (c, on) => (on ? cls.add(c) : cls.delete(c)) }, querySelector: () => num };
+  const owner = { el: { querySelector: s => (s === '[data-gtab="mods"]' ? tab : null) } };
+  const agora = () => [num.textContent, cls.has('is-empty')];
+  ov.markTab(owner, 'mods', 3); assert.deepEqual(agora(), ['3', false]);
+  ov.markTab(owner, 'mods', null); assert.deepEqual(agora(), ['3', false], 'null não apaga o número');
+  ov.markTab(owner, 'mods', 0); assert.deepEqual(agora(), ['vazio', true]);
+  ov.markTab(owner, 'mods', null); assert.deepEqual(agora(), ['', false]);
+  ov.markTab(owner, 'nao-existe', 0);
 });
 
-test('foco desce em três fileiras: ações, painéis, atalhos (D7)', () => {
-  const h = html(mkGame({ info: { video: 'https://youtu.be/abcdefghijk' } }));
-  const pos = ['data-fx-group="game-actions"', 'data-fx-group="game-panels"', 'data-fx-group="game-shortcuts"'].map(x => h.indexOf(x));
-  assert.ok(pos.every(p => p > 0) && pos[0] < pos[1] && pos[1] < pos[2], 'ordem das fileiras no DOM');
-  assert.equal((h.match(/data-fx-group="game-panels"/g) || []).length, 3);
-  assert.equal((h.match(/data-fx-group="game-shortcuts"/g) || []).length, 4);
-  assert.ok(h.match(/<button[^>]*data-fx-group="game-(panels|shortcuts)"[^>]*>/g).every(b => /data-fx-hints="ok:Abrir;/.test(b)), 'com foco em painel ou atalho, A Abrir');
-  const src = fs.readFileSync(path.join(DIR, 'console-game.js'), 'utf8');
-  assert.match(src, /querySelectorAll\('\[data-gcard\]'\)\]\.filter\(c => !c\.closest\('\[hidden\]'\)\)/, 'LB/RB pulam só itens visíveis');
-});
-
-test('painel some sem dado e mostra o número só quando há (D5)', () => {
-  for (const id of ['achievements', 'activity', 'captures']) assert.equal(ov.panelData(id, {}), null, id + ' sem dado some');
-  assert.equal(ov.panelData('captures', { captures: { totalFiltered: 0, items: [] } }), null);
+test('cartão sem dado continua na tela e diz que está vazio; com dado mostra o número', () => {
+  for (const id of ['achievements', 'activity', 'captures']) {
+    const p = ov.panelData(id, {});
+    assert.ok(p.empty && p.value && p.sub, id + ' vazio precisa dizer o que falta');
+  }
+  assert.equal(ov.panelData('captures', { captures: { totalFiltered: 0, items: [] } }).empty, true);
   const ach = ov.panelData('achievements', { achievements: { earned: 19, total: 20, achievements: [{ name: 'Antiga', unlocked: true, unlockedAt: 1000 }, { name: 'Mestre da arena', unlocked: true, unlockedAt: 2000 }, { name: 'Bloqueada', unlocked: false }] }, when: () => 'há 4 dias' });
   assert.deepEqual(ach, { value: '19 de 20', small: '95%', bar: 95, sub: 'Última: Mestre da arena · há 4 dias' });
   const act = ov.panelData('activity', { activity: { sessions: 11, totalSec: 67980 }, chart: [{ sec: 3600 }, { sec: 7200 }], dur: s => `${s / 3600} h` });
@@ -97,7 +97,6 @@ test('painel some sem dado e mostra o número só quando há (D5)', () => {
   assert.equal(act.sub, '11 sessões · esta semana 3 h');
   const cap = ov.panelData('captures', { captures: { totalFiltered: 2, items: [{ thumbUrl: 'a.jpg', mtimeMs: 5 }, { url: 'b.png' }, { url: 'c.png' }] }, when: () => 'há 4 dias' });
   assert.deepEqual(cap, { value: '2', sub: 'última há 4 dias', thumbs: ['a.jpg', 'b.png'] });
-  assert.equal(ov.panelData('saves', { activity: { sessions: 3 } }), null, 'Saves é atalho, não painel');
 });
 
 test('jogo sem trailer: botão Trailer escondido e janela fechada até achar o arquivo (D3)', () => {
@@ -119,26 +118,21 @@ test('Sobre o jogo: descrição inteira, ficha e nota da loja do não instalado 
   assert.match(h, /Você tem este jogo na Steam\./);
 });
 
-test('B e LB/RB: seção volta ao Palco, Palco fecha, trailer em tela cheia segura o controle (D5, D6, P3)', () => {
-  const sections = game.sectionsOf(mkGame());
-  const nav = (view, act, extra) => game.palcoNav(Object.assign({ view, tab: view === 'stage' ? 'overview' : 'captures', sections }, extra), act);
-  assert.deepEqual(nav('section', 'back'), { do: 'open', id: 'overview' });
-  assert.deepEqual(nav('stage', 'back'), { do: 'close' });
-  assert.deepEqual(nav('stage', 'rb'), { do: 'card', delta: 1 });
-  assert.deepEqual(nav('stage', 'lb'), { do: 'card', delta: -1 });
-  assert.deepEqual(nav('section', 'rb'), { do: 'open', id: 'saves' });
-  assert.deepEqual(nav('section', 'lb'), { do: 'open', id: 'activity' });
-  assert.deepEqual(nav('stage', 'back', { trailerFull: true }), { do: 'exit-trailer' });
-  assert.deepEqual(nav('stage', 'y', { trailerFull: true }), { do: 'none' });
-  assert.equal(nav('stage', 'y'), null, 'Y segue favoritando');
-  assert.equal(nav('stage', 'x'), null, 'X segue abrindo Opções');
-  assert.equal(nav('stage', 'ok'), null);
+test('B e LB/RB: LB/RB trocam de aba em ciclo, B volta à Visão geral e nela fecha; trailer em tela cheia segura o controle', () => {
+  const nav = (tab, act, extra) => game.palcoNav(Object.assign({ view: tab === 'overview' ? 'stage' : 'section', tab }, extra), act);
+  assert.deepEqual(nav('captures', 'back'), { do: 'open', id: 'overview' });
+  assert.deepEqual(nav('overview', 'back'), { do: 'close' });
+  assert.deepEqual(nav('overview', 'rb'), { do: 'open', id: 'achievements' });
+  assert.deepEqual(nav('overview', 'lb'), { do: 'open', id: 'manual' });
+  assert.deepEqual(nav('captures', 'rb'), { do: 'open', id: 'saves' });
+  assert.deepEqual(nav('achievements', 'lb'), { do: 'open', id: 'overview' });
+  assert.deepEqual(nav('overview', 'back', { trailerFull: true }), { do: 'exit-trailer' });
+  assert.deepEqual(nav('overview', 'y', { trailerFull: true }), { do: 'none' });
+  for (const act of ['y', 'x', 'ok', 'down']) assert.equal(nav('overview', act), null, act);
 });
 
-test('B na seção devolve o foco ao cartão de onde veio; Y e X continuam ligados', () => {
+test('Y e X continuam ligados e o trailer para fora da Visão geral', () => {
   const src = fs.readFileSync(path.join(DIR, 'console-game.js'), 'utf8');
-  assert.match(src, /st\.lastCard = st\.tab;/);
-  assert.match(src, /const card = st\.lastCard && st\.el\.querySelector\(`\[data-gcard="\$\{st\.lastCard\}"\]`\);\s*if \(!keepFocus\) st\.engine\.focus\(card \|\| st\.el\.querySelector\('\[data-play\]'\)\);/);
   assert.match(src, /if \(act === 'y'\) \{ toggleFav\(\); return true; \}/);
   assert.match(src, /if \(act === 'x'\) \{ openMenu\(\); return true; \}/);
   assert.match(src, /ov\(\)\.stopPreview\(st\);/, 'o trailer para quando a página fecha ou a seção abre (P2)');
@@ -155,7 +149,7 @@ test('o trailer do Palco usa previewFind e openTrailer onde o preload expõe', (
     const at = preload.indexOf(fn + ':');
     assert.ok(at > 0 && (forkIni < 0 || at < forkIni), `${fn} saiu do nível de cima do boxshelf no preload`);
   }
-  const ov = fs.readFileSync(path.join(root, 'renderer/fork/theme/console-game-overview.js'), 'utf8');
+  const ov = fs.readFileSync(path.join(root, 'renderer/fork/theme/console-game-trailer.js'), 'utf8');
   for (const m of ov.matchAll(/const api = ([^;\n]+)[\s\S]{0,400}?api\.(previewFind|openTrailer)/g)) {
     assert.doesNotMatch(m[1], /\.fork\b/, `${m[2]} é buscado em boxshelf.fork, onde não existe`);
   }
@@ -174,7 +168,7 @@ test('Atividade: o mini gráfico soma as sessões por dia e normaliza pelo maior
   assert.deepEqual(game.buildDayChart([s(20, 3600)], 7, day(22)).map(b => b.sec), [0, 0, 0, 0, 3600, 0, 0], 'formato A: a semana termina hoje');
 });
 
-test('D-pad no Palco 1366×768: Jogar ↓ painel, painel ↓ atalho, atalho ↑ painel, painel ↑ ações (D7)', () => {
+test('D-pad na página 1366×768: Jogar ↓ cartão, cartão ↑ ações, ← → percorrem os cartões', () => {
   const { pickMove } = require(path.join(DIR, 'focus-engine.js'));
   const R = (left, top, right, bottom) => ({ left, top, width: right - left, height: bottom - top });
   // retângulos medidos na conferência do Arena Portátil (dev-data/palco-conferencia-5)
@@ -182,9 +176,7 @@ test('D-pad no Palco 1366×768: Jogar ↓ painel, painel ↓ atalho, atalho ↑ 
     ['play', 'game-actions', R(68, 321, 225, 369)], ['trailer', 'game-actions', R(237, 321, 348, 369)],
     ['fav', 'game-actions', R(355, 317, 411, 373)], ['menu', 'game-actions', R(418, 321, 467, 369)],
     ['achievements', 'game-panels', R(68, 506, 468, 628)], ['activity', 'game-panels', R(483, 506, 882, 628)],
-    ['captures', 'game-panels', R(897, 506, 1297, 628)],
-    ['saves', 'game-shortcuts', R(68, 641, 217, 683)], ['mods', 'game-shortcuts', R(228, 641, 327, 683)],
-    ['about', 'game-shortcuts', R(337, 641, 483, 683)], ['manual', 'game-shortcuts', R(494, 641, 605, 683)]
+    ['captures', 'game-panels', R(897, 506, 1297, 628)]
   ];
   const rects = els.map(e => e[2]), groups = els.map(e => e[1]);
   // a trava horizontal real do Console (console.js), não uma lista do teste
@@ -192,19 +184,13 @@ test('D-pad no Palco 1366×768: Jogar ↓ painel, painel ↓ atalho, atalho ↑ 
   const go = (id, dir) => { const i = els.findIndex(e => e[0] === id), j = pickMove(rects[i], rects, groups, dir, groups[i], LOCKX); return j < 0 ? null : els[j][0]; };
   assert.equal(go('play', 'down'), 'achievements');
   assert.equal(go('fav', 'down'), 'achievements');
-  assert.equal(go('saves', 'up'), 'achievements');
   assert.ok(['play', 'trailer'].includes(go('achievements', 'up')), 'volta às ações (o motor ainda devolve o item lembrado do grupo)');
-  assert.equal(go('achievements', 'down'), 'mods', 'o atalho mais próximo na horizontal');
-  assert.equal(go('activity', 'down'), 'manual');
+  assert.equal(go('achievements', 'down'), null);
   assert.equal(go('achievements', 'right'), 'activity');
-  assert.equal(go('saves', 'right'), 'mods');
   // ← → percorrem a fileira inteira e param na ponta, sem pular para a outra fileira
   const walk = (id, dir, n) => { const out = []; for (let k = 0; k < n; k++) { id = go(id, dir) || id; out.push(id); } return out; };
   assert.deepEqual(walk('achievements', 'right', 3), ['activity', 'captures', 'captures']);
   assert.deepEqual(walk('captures', 'left', 3), ['activity', 'achievements', 'achievements']);
-  assert.deepEqual(walk('mods', 'right', 4), ['about', 'manual', 'manual', 'manual']);
-  assert.deepEqual(walk('manual', 'left', 4), ['about', 'mods', 'saves', 'saves']);
-  assert.equal(go('saves', 'down'), null);
 });
 
 test('Palco mostra o botão Atualizar nas ações principais para Recomp e Steam com atualização pendente', () => {

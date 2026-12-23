@@ -144,7 +144,7 @@ async function abrir(a, hub, oferta) {
   return page;
 }
 async function abaMods(page, a) {
-  await nada(clicar(page, a.tema === 'console' ? '.fkg [data-gcard="mods"]' : '[data-dtab="mods"]'));
+  await nada(clicar(page, a.tema === 'console' ? '.fkg [data-gtab="mods"]' : '[data-dtab="mods"]'));
   assert.ok(await ate(page, `!!document.querySelector('[data-mc-slot]')`, 8000), 'a área Na nuvem não apareceu');
 }
 async function fechar(page) {

@@ -106,18 +106,13 @@ test('lombadas: instalados de total na loja; total e novos no console de ROM (D1
   assert.equal(lib.menuToggle(null, 'steam'), null);
 });
 
-test('página do jogo não instalado: Instalar chama installGame, sem Saves e Mods', () => {
+test('página do jogo não instalado: Instalar chama installGame', () => {
   const calls = [];
   const ctx = { installGame: g => { calls.push(g.id); return Promise.resolve(true); }, launchGame: () => { throw new Error('não pode lançar'); } };
   const g = own('steam-2', { installed: false });
   game.installAction(ctx, g);
   assert.deepEqual(calls, ['steam-2']);
   assert.equal(game.installAction({}, g), false);
-  assert.deepEqual(game.tabsOf(g).map(t => t.id), ['overview', 'achievements', 'activity', 'captures', 'about', 'manual']);
-  assert.equal(game.tabsOf(own('steam-1')).length, game.TABS.length);
-  assert.deepEqual(game.sectionsOf(g).map(t => t.id), ['achievements', 'activity', 'captures', 'about', 'manual'], 'Palco: sem cartão Saves nem Mods (P1)');
-  assert.equal(game.cycleTab('captures', 1, game.sectionsOf(g)), 'about');
-  assert.equal(game.cycleTab('manual', 1, game.sectionsOf(g)), 'achievements', 'na seção, LB/RB não passa pelo Palco (P3)');
 });
 
 test('página do jogo não instalado: botão Instalar sem glifo (D18), nota da loja, Nunca jogado e Na conta desde', () => {

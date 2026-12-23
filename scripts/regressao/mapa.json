@@ -365,7 +365,7 @@
         },
         {
           "descricao": "estatísticas ficam dentro do perfil",
-          "js": "!!document.querySelector(\".fkg[data-view=stage] .fkg-rail\") && !!(document.querySelector(\".fkg [data-stage-stats]\") || {}).textContent.trim()",
+          "js": "!!document.querySelector(\".fkg[data-view=stage] .fkg-tabs\") && !!(document.querySelector(\".fkg [data-stage-stats]\") || {}).textContent.trim()",
           "tentativas": 20,
           "igual": true
         }
@@ -1979,8 +1979,8 @@
           "igual": true
         },
         {
-          "descricao": "painéis e atalhos abaixo do palco",
-          "js": "['achievements','activity','captures'].every(id => document.querySelector('.fkg-pns [data-gcard=\"'+id+'\"]')) && document.querySelectorAll('.fkg-scs [data-gcard]').length >= 3",
+          "descricao": "abas e cartões abaixo do palco",
+          "js": "['achievements','activity','captures'].every(id => document.querySelector('.fkg-pns [data-gcard=\"'+id+'\"]')) && document.querySelectorAll('.fkg-tabs [data-gtab]').length === 8",
           "igual": true
         }
       ],
@@ -1990,7 +1990,7 @@
           "botao": "B"
         }
       ],
-      "observacao": "Página do jogo de 21/12/2026: palco no alto, painéis Conquistas, Atividade e Capturas, e os atalhos embaixo."
+      "observacao": "Página do jogo de 21/12/2026: palco no alto; desde 23/12/2026, as abas embaixo e, na Visão geral, os cartões Conquistas, Atividade e Capturas."
     },
     {
       "tema": "console",

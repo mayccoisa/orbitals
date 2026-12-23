@@ -25,6 +25,8 @@ no Product Hub (`?v=1`, `data-capa=t`), prints em `img/v1t-1366.png` e `img/v1t-
 | D8 | Cartões Manual e Mods sem número nesta versão; a contagem fica para outra fatia. | Dono, 21/12 |
 | D9 | Atualizar da recompilação, Esconder desta conta e a nota da loja moram em Sobre o jogo; o status fica em Opções (X). | Dono, 21/12 |
 | D10 | Layout do Palco nas posições do mock v1t: plataforma ~131 px e trailer ~107 px em 1366×768, cartões de ~550 a ~683 px. | Dono, 21/12 |
+| D11 | **Abas embaixo do Palco**, como na página do jogo do Desktop: Visão geral, Conquistas, Atividade, Capturas, Saves, Mods, Sobre o jogo e Manual, as mesmas em todo jogo, instalado ou não. Aba sem dado **fica à vista, marcada como vazia**, e os três cartões da Visão geral também. LB/RB (ou o clique) trocam de aba; a seta nunca para numa aba e, para baixo, entra no conteúdo, que sobe para o topo da tela. Substitui os atalhos e o "some sem dado" de D5, a volta ao cartão por LB/RB de D7, P1 e P3, e o "sem marca" de D8. | Dono, 23/12 (fotos do Ally) |
+| D12 | **Atualizar** começa sozinho: na Steam o app manda validar por trás e continua na frente, com o andamento no próprio botão; jogo com mod no lugar de arquivo original abre a fila da Steam, porque validar desfaria o mod. Na recompilação a página confere na hora se o aviso ainda vale. | Dono, 23/12 |
 
 ## Fatias
 
@@ -34,6 +36,12 @@ no Product Hub (`?v=1`, `data-capa=t`), prints em `img/v1t-1366.png` e `img/v1t-
 O dono testa as fatias 1 e 2 juntas, em 1366×768 e 1920×1080, no ambiente de teste (`dev-tema.bat` com `ORBITALS_DATA_DIR` separado e a semente de testes).
 
 ## Próximo passo
+
+D11 e D12 implementadas em 23/12/2026 na branch `feat/pagina-jogo-abas` (em cima de `feat/lojas-pc`). Falta o dono ver no
+ROG Ally e atualizar de verdade um jogo da Steam e uma recompilação pelo botão. A página do jogo do Desktop ainda esconde
+Dados salvos e Mods no jogo não instalado: se ele quiser a mesma regra lá, é a linha do `rules.TABS.filter` em `desktop-game.js`.
+
+### Histórico
 
 Formato A do trilho implementado em 21/12 (sem commit). Fica de fora por falta de dado barato: número de páginas do Manual e de mods.
 
