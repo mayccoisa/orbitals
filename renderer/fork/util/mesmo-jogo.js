@@ -17,10 +17,10 @@
     for (const rx of NOISE) { const cut = s.replace(rx, ''); if (titleKey(cut)) s = cut; }
     return titleKey(s);
   }
-  const installed = g => !g || g.installed !== false;
+  const noPc = g => !g || g.installed !== false;
 
   // platforms: as prateleiras já separadas por loja. Devolve Map(id do jogo -> grupo), só com quem tem cópia em outra loja.
-  // grupo: [{ id, platId, name, game, shelf, installed }], a principal primeiro.
+  // grupo: [{ id, platId, name, game, shelf, installed}], a principal primeiro.
   // lastMs(id): última vez jogado, para o card mostrar a cópia que a pessoa usa.
   function groupStores(platforms, lastMs) {
     const last = id => (lastMs && Number(lastMs(id))) || 0;
@@ -31,7 +31,7 @@
         const key = g && g.id && g.kind !== 'random' ? storeKey(g.title) : '';
         if (!key) continue;
         if (!byKey.has(key)) byKey.set(key, []);
-        byKey.get(key).push({ id: g.id, platId: p.id, name: p.name || p.id, game: g, shelf: p._realShelf || p, installed: installed(g) });
+        byKey.get(key).push({ id: g.id, platId: p.id, name: p.name || p.id, game: g, shelf: p._realShelf || p, installed: noPc(g) });
       }
     }
     for (const list of byKey.values()) {
