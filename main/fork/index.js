@@ -153,6 +153,14 @@ async function esquecerSteamIdDaConta() {
     await fsp.unlink(marcaSteamDaConta()).catch(() => {});
   } catch (e) { console.warn('[fork:steam] não devolvi o Steam ID do aparelho:', e && e.message); }
 }
+// Troca de perfil: a lista da Steam é de cada um. Mostra na hora a guardada e, se passou da validade, busca de novo.
+let steamPerfil = '';
+function steamPerfilMudou(perfil) {
+  if (steamPerfil === perfil) return; // o aviso dos perfis também vem de favorito, nome e selo Novo
+  steamPerfil = perfil;
+  if (vivo(steamLogin)) steamLogin.perfilMudou().catch(e => logf('steamLogin, troca de perfil:', e.message));
+  if (vivo(steamDownloads)) steamDownloads.refresh({ emit: true }).then(() => steamDownloads.refreshOwned({})).catch(e => logf('steamDownloads, troca de perfil:', e.message));
+}
 async function credenciaisSteam() {
   const c = steamDownloads ? await steamDownloads.getCredentials() : null;
   return steamIdDaConta ? { ...(c || {}), steamId: steamIdDaConta } : c;
@@ -175,6 +183,7 @@ let achievements = null;
 let achievementToast = null;
 let notifications = null;
 let steamDownloads = null;
+let steamLogin = null; // [FORK] STEAM-QR-PLAN: entrar na Steam por QR, uma conta por perfil
 let steamFriends = null;
 let musicHub = null;
 let companionInstaller = null;
@@ -2140,7 +2149,10 @@ function registerIpc() {
   // Steam Downloads & Updates
   handle('fork:steamFriends:state', o => (steamFriends ? steamFriends.getState({ force: !!obj(o).force }) : { status: 'sem-chave', friends: [], online: 0, total: 0 }));
   handle('fork:steamDownloads:state', o => steamDownloads.getState({ force: !!obj(o).force }));
-  handle('fork:steamDownloads:refreshOwned', o => steamDownloads.refreshOwned({ force: !!obj(o).force }));
+  handle('fork:steamDownloads:refreshOwned', async o => {
+    const { steamId, notInstalled, ...r } = await steamDownloads.refreshOwned({ force: !!obj(o).force, chave: !!obj(o).chave }); // a tela usa o state; o Steam ID do login fica aqui
+    return r;
+  });
   handle('fork:steamDownloads:setConfig', o => {
     const p = obj(o);
     const patch = {};
@@ -2148,6 +2160,11 @@ function registerIpc() {
     if (Object.prototype.hasOwnProperty.call(p, 'apiKey')) patch.apiKey = str(p.apiKey, 128);
     return steamDownloads.setConfig(patch);
   });
+  // Login da Steam por QR: a tela só pede; nenhuma resposta leva o acesso (steam-login.js)
+  handle('fork:steamLogin:state', () => steamLogin.getState());
+  handle('fork:steamLogin:start', () => steamLogin.start());
+  handle('fork:steamLogin:cancel', () => { if (vivo(steamLogin)) steamLogin.cancel(); return { ok: true }; });
+  handle('fork:steamLogin:logout', () => steamLogin.logout());
   handle('fork:steamDownloads:action', o => {
     const p = obj(o);
     return steamDownloads.triggerAction({ action: str(p.action, 24), appid: str(p.appid, 16) });
@@ -2581,7 +2598,7 @@ function init(d) {
       if (!steamDownloads) return null;
       const r = await steamDownloads.refreshOwned({ force: true });
       if (!r || !r.ok) return r && /^missing_/.test(r.reason) ? null : { erro: true };
-      return { steamId: (r.state.config || {}).steamId, notInstalled: r.state.notInstalled };
+      return { steamId: r.steamId, notInstalled: r.notInstalled };
     },
     localCheck: async () => {
       const r = await localLib.autoCheck();
@@ -2698,10 +2715,12 @@ function init(d) {
       send('fork:profiles:changed', v);
       send('fork:activityChanged', { profile: v.active });
       if (localCheck) localCheck.reschedule(); // a frequência da varredura é por conta
+      steamPerfilMudou(v.active);
       if (repackAccessStateRef) repackAccessStateRef().then(st => send('fork:repackAccessChanged', st)).catch(e => logf('repackAccess onChanged:', e.message));
     }
   });
   profiles.load().then(async () => {
+    steamPerfil = steamPerfil || profiles.activeId();
     const list = await profiles.list();
     const required = !!(list && Array.isArray(list.accounts) && list.accounts.length >= 2 && !list.autoLogin);
     if (bootCoord) bootCoord.setProfileGate({ required });
@@ -2932,9 +2951,26 @@ function init(d) {
   });
   let safeStorage = null;
   try { safeStorage = require('electron').safeStorage || null; } catch { /* fora do Electron (testes) */ }
+  steamLogin = sobDemanda('steam-login', () => require('./steam-login').createSteamLogin({
+    dataDir,
+    safeStorage,
+    qrSvg: texto => require('../companion').qrSvg(texto),
+    perfilAtivo: async () => { await profiles.load(); return profiles.activeId(); },
+    aoEntrar: async perfil => { const r = await steamDownloads.refreshOwned({ force: true, perfil }); return r && r.ok ? r.count : null; },
+    aoSair: async perfil => {
+      await steamDownloads.esquecerLista(perfil);
+      // quem tem chave volta à lista dela; sem chave a busca só responde "falta conta"
+      steamDownloads.refreshOwned({ force: true, perfil }).catch(e => logf('steamDownloads, lista depois de desconectar:', e.message));
+    },
+    onChanged: st => send('fork:steamLoginChanged', st),
+    log: d.log
+  }));
   steamDownloads = sobDemanda('steam-downloads', () => require('./steam-downloads').createSteamDownloadsManager({
     dataDir,
     safeStorage,
+    // a lista de jogos é de cada perfil; o que já existia no PC é do primeiro (STEAM-QR-PLAN D2 e D7)
+    getPerfil: async id => { await profiles.load(); const p = id || profiles.activeId(); return { id: p, primeiro: p === profiles.firstId() }; },
+    login: { conta: p => steamLogin.conta(p), comAcesso: (p, fn) => steamLogin.comAcesso(p, fn) },
     fileUrl: d.fileUrl,
     getSteamPath: () => {
       const c = d.getCfg ? d.getCfg() : {};
@@ -3230,6 +3266,7 @@ function dispose() {
   quitStep('dispose.perfOverlay', () => { if (perfOverlay) perfOverlay.dispose(); });
   quitStep('dispose.videoRecorder', () => { if (vivo(videoRecorder)) videoRecorder.dispose(); });
   quitStep('dispose.discordHub', () => { if (vivo(discordHub)) discordHub.dispose(); });
+  quitStep('dispose.steamLogin', () => { if (vivo(steamLogin)) steamLogin.dispose(); });
   quitStep('dispose.steamDownloads', () => { if (vivo(steamDownloads)) steamDownloads.dispose(); });
   quitStep('dispose.musicHub', () => { if (vivo(musicHub)) musicHub.dispose(); });
   quitStep('dispose.guideHotkey', () => { if (guide) guide.disposeHotkey(); });

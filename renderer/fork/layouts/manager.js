@@ -557,13 +557,14 @@ window.FORK_HUB = (() => {
   }
   function invalidateSplitPlatforms() { splitMemo = null; }
   // [FORK] IMPORTAR-LOJAS-PLAN D1: não instalados da Steam; regras em util/lojas-rules.js
-  let lojasNI = null, lojasKey = null, lojasSt = null;
+  let lojasNI = null, lojasKey = null, lojasSt = null, lojasDe = null; // lojasDe: perfil e conta donos de lojasNI
   const LR = () => window.FORK_LOJAS_RULES;
   function lojasChanged() { invalidateSplitPlatforms(); renderActive(); }
   function setLojasNI(st) {
-    const n = st && st.notInstalled, k = Array.isArray(n) ? n.map(g => g.gameId).join() : null;
+    const n = st && st.notInstalled, de = (st && st.config && st.config.lista) || {};
+    const k = Array.isArray(n) ? `${de.perfil || ''}|${de.conta || ''}|${n.map(g => g.gameId).join()}` : null;
     if (k === null || k === lojasKey) return;
-    lojasNI = n; lojasKey = k;
+    lojasNI = n; lojasKey = k; lojasDe = de;
     if (LR()) lojasChanged();
   }
   function lojas() {
@@ -580,7 +581,7 @@ window.FORK_HUB = (() => {
     const sig = shelvesSignature(raw);
     if (!splitMemo || !sameSignature(splitMemo.sig, sig)) {
       const all = buildSplitPlatformsFrom(raw);
-      lojasDo('scan', all);
+      lojasDo('scan', all, lojasDe);
       splitMemo = { sig, all, out: LR() ? LR().installedView(all) : all };
     }
     return full ? splitMemo.all : splitMemo.out;
@@ -623,7 +624,7 @@ window.FORK_HUB = (() => {
       }
     }
 
-    if (lojasNI && LR()) out = LR().mergeNotInstalled(out, lojasNI);
+    if (lojasNI && LR() && lojasDo('daConta', lojasDe) !== false) out = LR().mergeNotInstalled(out, lojasNI);
     const allGames = [];
     const seenIds = new Set();
     for (const p of out) {
@@ -770,6 +771,15 @@ window.FORK_HUB = (() => {
     scanAsked = true;
     return loadLibraryScan().then(m => m && m.start()).finally(() => { scanAsked = false; });
   }
+
+  // Entrar na Steam por QR (STEAM-QR-PLAN): a janela é a mesma nos dois modos, carregada no primeiro uso
+  const steamQrRef = {};
+  function loadSteamLogin() {
+    injectCssOnce('fork/accounts/steam-qr.css');
+    return loadScriptOnce('fork/accounts/steam-qr.js', steamQrRef).then(() => window.FORK_STEAM_QR)
+      .catch(e => { console.warn('[fork:steam-qr] não carregou:', e && e.message); return null; });
+  }
+  const openSteamLogin = opts => loadSteamLogin().then(m => m && m.open(opts || {}));
 
   function openGuide() {
     if (bridge() && bridge().openGuide) bridge().openGuide();
@@ -2273,6 +2283,8 @@ window.FORK_HUB = (() => {
     openActivity: opts => openTool('activity', opts),
     scanLibrary,
     loadLibraryScan,
+    loadSteamLogin,
+    openSteamLogin,
     openSessionSummary,
     onLibraryUpdated,
     onReturnFromGameOrPanel,

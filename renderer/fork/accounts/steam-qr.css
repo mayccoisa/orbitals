@@ -1,0 +1,21 @@
+/* [FORK] Janela "Entrar na Steam" (steam-qr.js), nos dois modos. --sq-u: 1 px no Desktop, escala de TV no Console. */
+.fk-modal.fksq { --sq-u: 1px; --sq-soft: #b8b2a8; width: min(calc(780 * var(--sq-u)), calc(100vw - 48px)); max-height: calc(100vh - 48px); font-size: calc(15 * var(--sq-u)); font-weight: 400; line-height: 1.5; }
+.fk-modal.fksq.is-console { --sq-u: max(1px, calc(100vw / 1920 * 1.45)); font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; }
+.fksq-body { padding: calc(32 * var(--sq-u)); }
+.fksq-body.tem-qr { flex-direction: row; align-items: center; gap: calc(32 * var(--sq-u)); }
+.fksq-qr { flex: none; width: min(calc(320 * var(--sq-u)), 60vh); aspect-ratio: 1; border-radius: calc(14 * var(--sq-u)); background: #fff; overflow: hidden; }
+.fksq-qr svg { display: block; width: 100%; height: 100%; }
+.fksq-txt { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: calc(12 * var(--sq-u)); }
+.fksq-txt h2 { margin: 0; font-size: calc(22 * var(--sq-u)); font-weight: 600; line-height: 1.25; color: #f3efe8; }
+.fksq-txt p { margin: 0; color: #dcd6cc; }
+.fksq-passos { margin: 0; padding-left: calc(22 * var(--sq-u)); display: flex; flex-direction: column; gap: calc(8 * var(--sq-u)); color: #dcd6cc; }
+.fksq-txt .fksq-nota { color: var(--sq-soft); font-size: calc(13.5 * var(--sq-u)); }
+.fksq-acts { display: flex; flex-wrap: wrap; gap: calc(10 * var(--sq-u)); margin-top: calc(8 * var(--sq-u)); }
+.fksq .fk-btn { min-height: calc(40 * var(--sq-u)); padding: 0 calc(18 * var(--sq-u)); border-radius: calc(12 * var(--sq-u)); font-size: calc(14 * var(--sq-u)); }
+.fksq-espera { height: calc(4 * var(--sq-u)); border-radius: 99px; background: rgba(243, 239, 232, 0.12); overflow: hidden; }
+.fksq-espera i { display: block; width: 30%; height: 100%; border-radius: inherit; background: #f3efe8; animation: fksq-anda 1.4s ease-in-out infinite alternate; }
+@keyframes fksq-anda { from { transform: translateX(0); } to { transform: translateX(233%); } }
+body.perf-low .fksq-espera i, body.perf-handheld .fksq-espera i, body.reduce-motion .fksq-espera i { animation: none; width: 100%; opacity: 0.45; }
+@media (max-width: 720px) { .fksq-body.tem-qr { flex-direction: column; } }
+/* As Configurações do Console são uma camada em --fk-z-modal (1200), acima das janelas comuns (80). */
+.fkcs-backdrop ~ #fkSteamQr { z-index: calc(var(--fk-z-modal, 1200) + 1); }

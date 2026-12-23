@@ -74,8 +74,11 @@
     if (!rows.length) return [];
     return [{ id: 'all', name: t('Toda a Biblioteca') }].concat(rows);
   }
-  // Lojas com conta ligada. Na fatia 1 só a Steam: SteamID e chave salvos permitem listar os possuídos.
-  function accountStores(steamCfg) { return steamCfg && steamCfg.steamId && (steamCfg.hasApiKey || steamCfg.apiKey) ? ['steam'] : []; }
+  // Lojas com conta ligada. Só a Steam por enquanto: o login por QR do perfil ou, no primeiro perfil, a chave.
+  function accountStores(steamCfg) {
+    if (steamCfg && steamCfg.lista) return steamCfg.lista.via ? ['steam'] : [];
+    return steamCfg && steamCfg.steamId && (steamCfg.hasApiKey || steamCfg.apiKey) ? ['steam'] : [];
+  }
   // Linhas prontas da Configuração nos dois modos: mesmo valor do controle de dentro da biblioteca (ctx).
   function settingsRows(ctx, stores) {
     if (!ctx || !ctx.getStorePlatformsFull) return [];
@@ -152,10 +155,12 @@
       active = acc.id; prefs = acc.showNotInstalled || {}; seen = acc.newSeen || null; ready = true;
       return true;
     }
+    const minha = origem => !(origem && origem.perfil && active && origem.perfil !== active); // a lista é do perfil ativo
     const save = patch => (fork && fork.profilesUpdate && active ? fork.profilesUpdate(Object.assign({ id: active }, patch)).catch(() => {}) : null);
     if (fork && fork.profilesList) fork.profilesList().then(l => { if (take(l)) onChange(); }).catch(() => {});
     if (fork && fork.onProfilesChanged) fork.onProfilesChanged(l => { if (take(l)) onChange(); });
     return {
+      daConta: minha,
       getShow: libId => showNotInstalled(prefs, libId),
       setShow(libId, on) {
         const next = setShowNotInstalled(prefs, libId, on);
@@ -164,10 +169,14 @@
         return save({ showNotInstalled: prefs });
       },
       // a cada varredura de estantes; antes de ler a conta não grava nada (senão todos virariam "primeira varredura")
-      scan(platforms) {
+      // origem: { perfil, conta } da lista de não instalados. De outro perfil, só os instalados contam; e cada conta da
+      // Steam tem a sua base, senão entrar com outra conta marcaria a coleção inteira como Novo.
+      scan(platforms, origem) {
         if (!ready) return;
         const all = (platforms || []).find(p => p && p.isVirtualAll);
-        const ids = all ? all.games.map(g => ({ id: g.id, group: (isInstalled(g) ? 'i:' : 'o:') + (g._platId || '') })) : [];
+        const conta = origem && origem.conta ? ':' + origem.conta : '', alheia = !minha(origem);
+        const ids = all ? all.games.filter(g => isInstalled(g) || !alheia)
+          .map(g => ({ id: g.id, group: isInstalled(g) ? 'i:' + (g._platId || '') : 'o:' + (g._platId || '') + conta })) : [];
         const next = recordSeen(seen, ids, clock());
         if (next !== seen) { seen = next; save({ newSeen: seen }); }
       },

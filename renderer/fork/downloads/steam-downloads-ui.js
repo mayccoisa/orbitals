@@ -99,6 +99,9 @@
     return parts.join(' · ');
   }
 
+  // Conta que alimenta a lista deste perfil: login por QR ou, no primeiro perfil, a chave (STEAM-QR-PLAN D2)
+  const temConta = cfg => !!(cfg && (cfg.lista ? cfg.lista.via : cfg.hasApiKey));
+
   function structureSig() {
     return JSON.stringify({
       tab: activeTab,
@@ -108,7 +111,7 @@
       u: (state.updates || []).map(x => x.appid),
       ni: activeTab === 'notInstalled' ? (state.notInstalled || []).length : 0,
       q: activeTab === 'notInstalled' ? searchQuery : '',
-      k: !!(state.config && state.config.hasApiKey)
+      k: temConta(state.config)
     });
   }
 
@@ -381,13 +384,14 @@
 
   function renderNotInstalledTab() {
     const cfg = state.config || {};
-    if (!cfg.hasApiKey) {
+    if (!temConta(cfg)) {
       return `
         <div class="fkdl-empty">
           <h3 class="fkdl-empty-title">${t('Veja todos os jogos da sua conta Steam')}</h3>
-          <p>${t('Configure uma Steam Web API Key opcional para listar aqui os jogos que não estão instalados e disparar a instalação direto do Orbitals.')}</p>
+          <p>${t('Entre com o celular para listar aqui os jogos que não estão instalados e disparar a instalação direto do Orbitals.')}</p>
           <div class="fkdl-empty-acts">
-            <button type="button" class="fkc-btn fkdl-btn-primary" data-dl-tab="config" data-fx data-fx-group="content" data-fx-id="dl-go-cfg" data-fx-default data-fx-hints="ok:${t('Configurar')}">${t('Configurar API Key')}</button>
+            <button type="button" class="fkc-btn fkdl-btn-primary" data-dl-steam-login="1" data-fx data-fx-group="content" data-fx-id="dl-steam-login" data-fx-default data-fx-hints="ok:${t('Entrar')}">${t('Entrar com o celular')}</button>
+            ${cfg.hasApiKey ? '' : `<button type="button" class="fkc-btn" data-dl-tab="config" data-fx data-fx-group="content" data-fx-id="dl-go-cfg" data-fx-hints="ok:${t('Configurar')}">${t('Configurar API Key')}</button>`}
           </div>
         </div>`;
     }
@@ -606,8 +610,11 @@
         draftSteamId = null;
         await refresh(true);
         busyMsg = '';
-        if (state.config && state.config.hasApiKey) {
+        if (temConta(state.config)) {
           await syncOwned(true);
+        } else if (state.config && state.config.hasApiKey) {
+          statusMsg = t('Conta da Steam salva.'); // a chave é da casa; a lista deste perfil vem do login dele
+          renderPage();
         } else {
           statusMsg = t('Configurações salvas. Cole sua Steam Web API Key para sincronizar os jogos não instalados.');
           renderPage();
@@ -617,6 +624,11 @@
         statusMsg = t('Não foi possível salvar: {s}', { s: (err && err.message) || err });
         updateBannerDom();
       }
+      return;
+    }
+
+    if (e.target.closest('[data-dl-steam-login]')) {
+      if (root.FORK_HUB && root.FORK_HUB.openSteamLogin) root.FORK_HUB.openSteamLogin({ onDone: () => refresh(true).then(renderPage).catch(err => console.warn('[fork:steam-dl] depois do login:', err && err.message)) });
       return;
     }
 
@@ -694,7 +706,7 @@
       if (bridge && typeof bridge.rescanLibrary === 'function') {
         tasks.push(bridge.rescanLibrary().catch(e => console.warn('[fork:steam-dl] rescanLibrary failed:', e && e.message)));
       }
-      if (state && state.config && state.config.hasApiKey) {
+      if (state && temConta(state.config)) {
         tasks.push(syncOwned(true).catch(e => console.warn('[fork:steam-dl] syncOwned failed:', e && e.message)));
       }
       await Promise.all(tasks);
