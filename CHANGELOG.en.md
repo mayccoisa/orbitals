@@ -10,10 +10,14 @@ What's new in each official **Orbitals Game** release (`mayccoisa/orbitals`), sh
 - **Fan Games:** a new shelf for fan-made games. In a local game's options menu, choose Move to Fan Games.
 - **Updater per game:** for local games and Fan Games, choose the file that updates the game. The Update button appears on its page, with the date of the last time.
 - **Update notices together:** several games with a new version become a single notice.
+- **Live Steam downloads:** the screen shows percentage, speed, time left and free disk space. Finished games stay on the list with a Play button.
+- **Uninstall a Steam game:** in the game options, in both modes. Orbitals shows how much space it frees, and Steam asks for the final confirmation.
+- **PC stays awake while downloading:** the PC does not sleep while Steam downloads, and the screen can still turn off. You can turn this off in the Settings of the Downloads screen.
 
 ### Improvements and fixes
 - **Game options menu in Console mode:** the menu scrolls with the controller, and every option shows on the ROG Ally screen.
 - **Choosing a file in Local Games:** Add .exe and pointing to a game's new executable open the file window again.
+- **Paused Steam download:** it no longer shows as downloading. The screen says why it stopped, such as no space or no internet, and shows the games in the queue.
 
 ## [1.39.0-nightling.5] · 2026-12-23
 

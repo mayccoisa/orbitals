@@ -10,10 +10,14 @@ Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayc
 - **Fan Games:** nova prateleira para jogos feitos por fãs. No menu de opções de um jogo local, escolha Mover para Fan Games.
 - **Atualizador por jogo:** em jogos locais e Fan Games, escolha o arquivo que atualiza o jogo. O botão Atualizar aparece na página dele, com a data da última vez.
 - **Avisos de atualização juntos:** vários jogos com versão nova viram um aviso só.
+- **Downloads da Steam ao vivo:** a tela mostra porcentagem, velocidade, tempo restante e espaço livre no disco. Os jogos que terminaram ficam na lista com o botão Jogar.
+- **Desinstalar jogo da Steam:** nas opções do jogo, nos dois modos. O Orbitals mostra quanto espaço libera, e a Steam pede a confirmação final.
+- **PC acordado durante o download:** o PC não dorme enquanto a Steam baixa, e a tela pode apagar. Dá para desligar nas Configurações da tela de Downloads.
 
 ### Melhorias e Correções
 - **Menu de opções do jogo no modo Console:** o menu rola com o controle, e todas as opções aparecem na tela do ROG Ally.
 - **Escolher arquivo em Jogos Locais:** Adicionar .exe e apontar o novo executável de um jogo voltaram a abrir a janela de escolha.
+- **Download pausado da Steam:** não aparece mais como baixando. A tela diz por que parou, como falta de espaço ou de internet, e mostra os jogos na fila.
 
 ## [1.39.0-nightling.5] - 2026-12-23
 
