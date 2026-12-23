@@ -60,6 +60,11 @@ test('recomp: fetchReleases sends the ETag, understands 304 and the rate limit, 
   assert.equal((await remote.fetchReleases(f, 'a/same', 'E1')).r, 'same');
   assert.equal((await remote.fetchReleases(f, 'a/rate', '')).r, 'rate');
   assert.equal((await remote.fetchReleases(f, 'bad repo', '')).r, 'bad');
+  // reserva da cota (60 por hora, dividida com o atualizador do Orbitals): avisa quando está no fim, em qualquer resposta
+  const left = (n, status = 200) => async () => res(status, [], { 'x-ratelimit-remaining': String(n) });
+  assert.equal((await remote.fetchReleases(left(25), 'a/ok', '')).low, true);
+  assert.equal((await remote.fetchReleases(left(0, 304), 'a/ok', 'E')).low, true);
+  assert.equal((await remote.fetchReleases(left(26), 'a/ok', '')).low, undefined);
   assert.deepEqual(seen[0], ['https://api.github.com/repos/a/ok/releases?per_page=15', '']);
   assert.equal(seen[1][1], 'E1');
   assert.equal(seen.length, 3); // the invalid repo never reached the network

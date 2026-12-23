@@ -42,6 +42,14 @@ function compare(installedTag, installedAtMs, releases) {
   return { latest: latest.tag, update: newer };
 }
 
+// The 60-an-hour limit is per internet connection, shared with the app's own updater and the other PCs of the house: with
+// dozens of recomps this check ate all of it and the updater found GitHub closed (23/12/2026). It stops here, leaving a reserve.
+const QUOTA_RESERVE = 25;
+function quotaLow(res) {
+  const left = res.headers && res.headers.get ? res.headers.get('x-ratelimit-remaining') : null;
+  return left != null && left !== '' && Number(left) <= QUOTA_RESERVE;
+}
+
 // GET /repos/{repo}/releases with the ETag from last time (a 304 doesn't spend the 60-an-hour limit)
 async function fetchReleases(fetchFn, repo, etag) {
   if (!validRepo(repo)) return { r: 'bad' };
@@ -50,12 +58,13 @@ async function fetchReleases(fetchFn, repo, etag) {
   let res;
   try { res = await fetchFn(`https://api.github.com/repos/${repo}/releases?per_page=15`, { headers, signal: AbortSignal.timeout(15000) }); }
   catch (e) { return { r: 'net', err: e.message }; }
-  if (res.status === 304) return { r: 'same' };
+  const low = quotaLow(res) ? { low: true } : {};
+  if (res.status === 304) return { r: 'same', ...low };
   if (res.status === 403 || res.status === 429) return { r: 'rate' };
-  if (!res.ok) return { r: 'bad', status: res.status };
+  if (!res.ok) return { r: 'bad', status: res.status, ...low };
   let data;
   try { data = await res.json(); } catch (e) { return { r: 'bad', err: e.message }; }
-  return { r: 'ok', releases: trimReleases(data), etag: (res.headers && res.headers.get && res.headers.get('etag')) || '' };
+  return { r: 'ok', releases: trimReleases(data), etag: (res.headers && res.headers.get && res.headers.get('etag')) || '', ...low };
 }
 
 function imageExt(buf) {
