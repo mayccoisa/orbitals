@@ -152,6 +152,11 @@ async function configurePearApiServer({ env = process.env, fsMod = fs, fspMod = 
     port: Number(curApi.port) || 26538,
     authStrategy: curApi.authStrategy || 'NONE'
   };
+  // Pear volta tocando a última música ao abrir. O plugin dele mesmo faz a primeira carregar pausada, sem o som sair
+  // antes da pausa; quem já mexeu nessa opção fica com a escolha que fez. Só quando há música para retomar: sem ela, a
+  // primeira seria a que a pessoa acabou de escolher.
+  const resumes = /\/watch\b/.test(String(cfg.url || '')) && !(cfg.options && cfg.options.resumeOnStart === false);
+  if (resumes && !cfg.plugins['disable-autoplay']) cfg.plugins['disable-autoplay'] = { enabled: true, applyOnce: true };
 
   await fspMod.mkdir(path.dirname(configPath), { recursive: true });
   const tmpPath = `${configPath}.tmp`;
@@ -471,14 +476,22 @@ function createCompanionInstaller(opts = {}) {
 // Pear resumes the last song when it starts (its own "resumeOnStart" option). When the Orbitals opened it in the
 // background at boot, the music must stay paused: watch the local API for a while and pause it the first time it
 // reports playing. Only called for a launch made by the Orbitals itself, never when the user had Pear open already.
-async function pauseAfterBackgroundLaunch({ probeFn, pauseFn, log = () => {}, intervalMs = 750, maxMs = 15000,
+// The safety net for whoever turned Pear's own start-paused plugin off: maxMs counts from the first answer, so a slow
+// start is still covered, and connectMs bounds the wait for that answer. A loaded song that sits paused for settledMs, or
+// the person using the music controls (userActed), ends the watch: what plays after that is theirs.
+async function pauseAfterBackgroundLaunch({ probeFn, pauseFn, log = () => {}, intervalMs = 300, maxMs = 15000, connectMs = 90000, settledMs = 2000, userActed = () => false,
   now = Date.now, sleep = ms => new Promise(r => { const t = setTimeout(r, ms); if (t.unref) t.unref(); }) } = {}) {
   const start = now();
-  let polls = 0;
-  while (now() - start < maxMs) {
+  let polls = 0, connectedAt = null, quietAt = null;
+  while (connectedAt === null ? now() - start < connectMs : now() - connectedAt < maxMs) {
     polls++;
     try {
       const ov = await probeFn();
+      if (ov && ov.connected && connectedAt === null) connectedAt = now();
+      if (userActed(start)) return { paused: false, polls };
+      if (!(ov && ov.connected && ov.playback && ov.playback.title && !ov.playback.playing)) quietAt = null;
+      else if (quietAt === null) quietAt = now();
+      else if (now() - quietAt >= settledMs) return { paused: false, polls };
       if (ov && ov.connected && ov.playback && ov.playback.playing) {
         await pauseFn();
         log('[fork:companion] YouTube Music resumed on start: paused after', now() - start, 'ms');

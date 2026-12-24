@@ -65,12 +65,28 @@ describe('Companion apps detection, auto-config & 1-click installer (companion-a
       assert.equal(before.apiPluginEnabled, false);
 
       await configurePearApiServer({ env });
+      const cfgFile = path.join(cfgDir, 'config.json'), lido = () => JSON.parse(fs.readFileSync(cfgFile, 'utf8'));
+      // sem música para retomar, a opção pausaria a primeira que a pessoa escolhesse
+      assert.equal(lido().plugins['disable-autoplay'], undefined);
+      for (const [url, resumeOnStart] of [['https://music.youtube.com/', true], ['https://music.youtube.com/watch?v=a', false], ['https://music.youtube.com/watch?v=a', true]]) {
+        fs.writeFileSync(cfgFile, JSON.stringify({ ...lido(), url, options: { resumeOnStart } }));
+        await configurePearApiServer({ env });
+        assert.equal(!!lido().plugins['disable-autoplay'], resumeOnStart && url.includes('watch'));
+      }
       const written = JSON.parse(fs.readFileSync(path.join(cfgDir, 'config.json'), 'utf8'));
       assert.equal(written.windowBounds.width, 1200);
       assert.equal(written.plugins.adblocker.enabled, true);
       assert.equal(written.plugins['api-server'].enabled, true);
       assert.equal(written.plugins['api-server'].port, 26538);
       assert.equal(written.plugins['api-server'].authStrategy, 'NONE');
+      // dono, 23/12/2026: o Orbitals abriu e a música já veio tocando. A primeira música carrega pausada
+      assert.deepEqual(written.plugins['disable-autoplay'], { enabled: true, applyOnce: true });
+      for (const dele of [{ enabled: false }, { enabled: true, applyOnce: false }]) { // a escolha da pessoa fica
+        written.plugins['disable-autoplay'] = dele;
+        fs.writeFileSync(path.join(cfgDir, 'config.json'), JSON.stringify(written));
+        await configurePearApiServer({ env });
+        assert.deepEqual(JSON.parse(fs.readFileSync(path.join(cfgDir, 'config.json'), 'utf8')).plugins['disable-autoplay'], dele);
+      }
 
       const after = detectPearDesktop({ env });
       assert.equal(after.apiPluginEnabled, true);
@@ -202,12 +218,37 @@ describe('pauseAfterBackgroundLaunch (Pear resumes the last song on start)', () 
     assert.equal(r.polls, 4);
   });
 
+  it('a slow start still gets paused, soon after it connects (dono, 23/12/2026: a música tocou 10 s)', async () => {
+    const c = clock();
+    let pausedAt = 0;
+    const r = await pauseAfterBackgroundLaunch({ probeFn: async () => (c.now() < 40000 ? { connected: false } : { connected: true, playback: { playing: true } }), pauseFn: async () => { pausedAt = c.now(); }, ...c });
+    assert.equal(r.paused, true);
+    assert.ok(pausedAt - 40000 <= 300, `pausou ${pausedAt - 40000} ms depois de conectar`);
+  });
+
+  it('leaves alone the song the person started: stops once a loaded song sits paused, or when they use the controls', async () => {
+    for (const quem of ['parada', 'controle']) {
+      const c = clock();
+      let pauses = 0;
+      const r = await pauseAfterBackgroundLaunch({
+        probeFn: async () => (c.now() < 8000 ? null : { connected: true, playback: quem === 'parada' ? { title: 'Uma', playing: c.now() >= 11000 } : { title: '', playing: c.now() >= 9000 } }),
+        pauseFn: async () => { pauses++; }, userActed: () => quem === 'controle' && c.now() >= 8900, ...c });
+      assert.deepEqual([r.paused, pauses], [false, 0], quem);
+    }
+  });
+
+  it('never watches forever when the app does not answer', async () => {
+    const c = clock();
+    assert.equal((await pauseAfterBackgroundLaunch({ probeFn: async () => null, pauseFn: async () => {}, ...c })).paused, false);
+    assert.ok(c.now() <= 91000);
+  });
+
   it('gives up after maxMs when nothing plays, and survives a failing probe', async () => {
     const c = clock();
     let pauses = 0, calls = 0;
     const r = await pauseAfterBackgroundLaunch({ probeFn: async () => { if (++calls === 1) throw new Error('ECONNREFUSED'); return { connected: true, playback: { playing: false } }; }, pauseFn: async () => { pauses++; }, intervalMs: 1000, maxMs: 5000, ...c });
     assert.equal(r.paused, false);
     assert.equal(pauses, 0);
-    assert.equal(r.polls, 5);
+    assert.equal(r.polls, 6); // a que falhou e as 5 depois de conectar
   });
 });

@@ -983,6 +983,7 @@ const recompShelfEntries = (existing = []) => {
   return fromLauncher.concat(recompManual ? recompManual.entries([...existing, ...fromLauncher]) : []);
 };
 // the cover from RecompLauncher's catalog (P5), from memory: buildLibrary asks game by game
+let musicUserAt = 0; // última vez que a pessoa usou os botões de música do Orbitals
 const recompCover = id => (recomp ? recomp.coverFor(id) : null);
 // capa automática de um jogo de PC (pc-auto-art), da memória: o buildLibrary chama jogo a jogo
 const autoCover = id => (autoArt ? autoArt.coverFor(id) : null);
@@ -1979,9 +1980,11 @@ function registerIpc() {
   handle('guide:musicData', () => musicHub.getGuideMusicData({
     pearInstalled: companionInstaller ? companionInstaller.getPearStatus().installed : false
   }));
-  handle('guide:musicControl', o => musicHub.ytLocalControl({ action: str(obj(o).action, 20) }));
-  handle('guide:musicPlayIndex', o => musicHub.ytLocalPlayIndex(Number(obj(o).index)));
-  handle('guide:musicPlayVideo', o => musicHub.ytLocalPlayVideo(str(obj(o).videoId, 32)));
+  // quem mexe na música pela tela encerra a vigia que pausa o YouTube Music recém-aberto
+  const musicByUser = () => { musicUserAt = Date.now(); return musicHub; };
+  handle('guide:musicControl', o => musicByUser().ytLocalControl({ action: str(obj(o).action, 20) }));
+  handle('guide:musicPlayIndex', o => musicByUser().ytLocalPlayIndex(Number(obj(o).index)));
+  handle('guide:musicPlayVideo', o => musicByUser().ytLocalPlayVideo(str(obj(o).videoId, 32)));
   handle('guide:musicPair', () => musicHub.ytLocalPair());
   async function launchPearPaused() {
     if (!companionInstaller) return { ok: false };
@@ -1999,6 +2002,7 @@ function registerIpc() {
       pauseAfterBackgroundLaunch({
         probeFn: () => musicHub.ytLocalOverview(),
         pauseFn: () => musicHub.ytLocalControl({ action: 'pause' }),
+        userActed: since => musicUserAt >= since,
         log: logf
       }).catch(e => logf('pear post-launch pause failed:', e.message));
     }
@@ -2296,12 +2300,12 @@ function registerIpc() {
     title: str(obj(o).title, 120),
     videoId: str(obj(o).videoId, 32)
   }));
-  handle('fork:music:ytLocalControl', o => musicHub.ytLocalControl({
+  handle('fork:music:ytLocalControl', o => musicByUser().ytLocalControl({
     action: str(obj(o).action, 20),
     volume: obj(o).volume
   }));
-  handle('fork:music:ytLocalPlayIndex', o => musicHub.ytLocalPlayIndex(Number(obj(o).index)));
-  handle('fork:music:ytLocalPlayVideo', o => musicHub.ytLocalPlayVideo(str(obj(o).videoId, 32)));
+  handle('fork:music:ytLocalPlayIndex', o => musicByUser().ytLocalPlayIndex(Number(obj(o).index)));
+  handle('fork:music:ytLocalPlayVideo', o => musicByUser().ytLocalPlayVideo(str(obj(o).videoId, 32)));
   handle('fork:music:ytLocalSetConfig', o => musicHub.setYtLocalConfig({
     url: obj(o).url,
     provider: obj(o).provider,
@@ -3306,7 +3310,7 @@ function startup(globalShortcut) {
     })
       .then(r => {
         if (!(r && r.launched)) return null; // the user opened Pear: what it plays is theirs
-        return pauseAfterBackgroundLaunch({ probeFn: () => musicHub.ytLocalOverview(), pauseFn: () => musicHub.ytLocalControl({ action: 'pause' }), log: logf });
+        return pauseAfterBackgroundLaunch({ probeFn: () => musicHub.ytLocalOverview(), pauseFn: () => musicHub.ytLocalControl({ action: 'pause' }), userActed: since => musicUserAt >= since, log: logf });
       })
       .catch(e => logf('pear background autostart failed:', e.message)));
   }
