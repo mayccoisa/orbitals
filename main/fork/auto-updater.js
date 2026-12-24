@@ -347,7 +347,12 @@ async function extractZipSafe(zipFile, destDir, signal, opts = {}) {
       const srcStream = e.csize > 0
         ? fs.createReadStream(null, { fd: fh.fd, autoClose: false, start: dataStart, end: dataStart + e.csize - 1 })
         : Readable.from([]);
-      await pipeline(srcStream, ...(e.method === 8 ? [zlib.createInflateRaw()] : []), meter, fs.createWriteStream(target));
+      try {
+        await pipeline(srcStream, ...(e.method === 8 ? [zlib.createInflateRaw()] : []), meter, fs.createWriteStream(target), ...(signal ? [{ signal }] : [])); // cancelar vale no meio de um arquivo grande
+      } catch (err) {
+        if (signal && signal.aborted) throw Object.assign(new Error(t('Download/atualização cancelada.')), { code: 'CANCELED' });
+        throw err;
+      }
       if (written !== e.size || (crc32Fn && (crc >>> 0) !== (e.crc >>> 0))) {
         throw new Error(`Falha de integridade CRC ao extrair ${parts.join('/')}.`);
       }

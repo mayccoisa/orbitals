@@ -189,6 +189,8 @@ let companionInstaller = null;
 let perfOverlay = null;
 let volumeOsd = null; // barra de volume sem o Explorer (volume-osd.js)
 let discordHub = null;
+let files = null; // Arquivos do Console (file-manager.js)
+let thumbHelper = null; // miniaturas fora do processo principal (thumb-helper.js)
 let diagnostics = null;
 let freezeTracker = null; // docs/TRAVADAS-PLAN.md slice 1: names the fork work running when the main process freezes
 // Wraps a manager's methods so calls from the fork (game hooks, timers in this file, IPC) are timed by the tracker.
@@ -2313,6 +2315,19 @@ function registerIpc() {
   handle('fork:music:companionStatus', () => (companionInstaller ? companionInstaller.getPearStatus() : { installed: false }));
   handle('fork:music:companionInstall', () => (companionInstaller ? companionInstaller.installPear() : { ok: false }));
   handle('fork:music:companionLaunch', () => launchPearPaused());
+  // [FORK] Apps do Console (docs/APPS-CONSOLE-PLAN.md): os caminhos são conferidos dentro do file-manager.js
+  handle('fork:files:places', () => files.places());
+  handle('fork:files:list', o => files.list({ dir: str(obj(o).dir, 2000) }));
+  handle('fork:files:thumb', o => files.thumb({ path: str(obj(o).path, 2000), size: Number(obj(o).size) || 0 }));
+  handle('fork:files:open', o => files.open({ path: str(obj(o).path, 2000), confirmed: obj(o).confirmed === true }));
+  handle('fork:files:favorite', o => files.favorite({ path: str(obj(o).path, 2000), on: obj(o).on === true }));
+  handle('fork:files:mkdir', o => files.mkdir({ dir: str(obj(o).dir, 2000), name: str(obj(o).name, 300) }));
+  handle('fork:files:rename', o => files.rename({ path: str(obj(o).path, 2000), name: str(obj(o).name, 300) }));
+  handle('fork:files:trash', o => files.trash({ paths: obj(o).paths }));
+  handle('fork:files:transfer', o => files.transfer({ op: str(obj(o).op, 8), paths: obj(o).paths, dir: str(obj(o).dir, 2000), conflict: str(obj(o).conflict, 8) }));
+  handle('fork:files:extract', o => files.extract({ path: str(obj(o).path, 2000) }));
+  handle('fork:files:cancel', o => files.cancel({ id: Number(obj(o).id) || 0 }));
+  handle('fork:files:status', () => files.status());
   handle('fork:discord:state', () => discordHub.getState());
   handle('fork:discord:setConfig', o => discordHub.setConfig(obj(o)));
   handle('fork:discord:reconnect', () => discordHub.connect());
@@ -3168,6 +3183,17 @@ function init(d) {
     onChanged: st => send('fork:musicChanged', st),
     log: d.log
   }));
+  thumbHelper = process.platform === 'win32' ? require('./thumb-helper').createThumbHelper({ log: d.log }) : null; // a janela só abre no primeiro pedido
+  files = sobDemanda('file-manager', () => require('./file-manager').createFileManager({
+    dataDir,
+    ownDirs: [appRootDir],
+    knownFolder: k => d.app.getPath(k),
+    openPath: p => d.shell.openPath(p),
+    trashItem: p => d.shell.trashItem(p),
+    makeThumb: thumbHelper ? thumbHelper.make : null,
+    onProgress: p => send('fork:filesProgress', p),
+    log: d.log
+  }));
   discordHub = sobDemanda('discord-hub', () => require('./discord-hub').createDiscordHubManager({
     dataDir,
     getWin: d.getWin,
@@ -3225,7 +3251,7 @@ function init(d) {
   d.invalidateRoots();
   for (const [name, mgr] of [['achievements', achievements], ['captures', captures], ['store', store], ['guide', guide],
     ['hubSync', hubSync], ['collections', collections], ['gameManuals', gameManuals], ['mods', mods], ['localLib', localLib], ['steamDownloads', steamDownloads], ['steamFriends', steamFriends],
-    ['musicHub', musicHub], ['discordHub', discordHub], ['notifications', notifications], ['autoArt', autoArt]]) trackManager(name, mgr);
+    ['musicHub', musicHub], ['discordHub', discordHub], ['files', files], ['notifications', notifications], ['autoArt', autoArt]]) trackManager(name, mgr);
   registerIpc();
 }
 
@@ -3434,6 +3460,8 @@ function dispose() {
   quitStep('dispose.perfOverlay', () => { if (perfOverlay) perfOverlay.dispose(); });
   quitStep('dispose.volumeOsd', () => { if (volumeOsd) volumeOsd.dispose(); });
   quitStep('dispose.videoRecorder', () => { if (vivo(videoRecorder)) videoRecorder.dispose(); });
+  quitStep('dispose.files', () => { if (vivo(files)) files.dispose().catch(e => logf('files dispose', e.message)); });
+  quitStep('dispose.thumbHelper', () => { if (thumbHelper) thumbHelper.dispose(); });
   quitStep('dispose.discordHub', () => { if (vivo(discordHub)) discordHub.dispose(); });
   quitStep('dispose.steamUninstall', () => { if (vivo(steamUninstall)) steamUninstall.dispose(); });
   quitStep('dispose.steamDownloads', () => { if (vivo(steamDownloads)) steamDownloads.dispose(); });

@@ -82,3 +82,4 @@ Mantenha esta tabela atualizada ao mexer numa tela de lista.
 | Desktop › página do jogo › Capturas | todos os prints do jogo | página de 36 no main; "Mostrar mais" acrescenta a próxima |
 | Notificações | 100 | limite no main |
 | Início | trilhos | 10 por trilho |
+| Apps › Arquivos | 20.000 itens numa pasta (limite no main) | `FORK_VGRID` a partir de 120 (`attr: 'data-fi'`) |
