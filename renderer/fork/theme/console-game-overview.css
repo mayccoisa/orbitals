@@ -31,7 +31,7 @@ body.perf-low .fkc > .fkg .fkg-bg { opacity: 1; transition: none; }
 }
 .fkc .fkg-scroll { padding-top: 0; padding-bottom: calc(118 * var(--gu)); scroll-padding-top: max(64px, calc(96 * var(--gu))); }
 .fkg-section[hidden] { display: none; }
-.fkc .fkg-section.fx-focus { outline: none; }
+.fkc .fkg-section.fx-focus { outline: none; box-shadow: none; }
 .fkg-stage {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; box-sizing: border-box; padding: calc(116 * var(--gu)) 0 max(16px, calc(34 * var(--gu)));
   min-height: calc(max(214px, 405 * var(--gu)) + 116 * var(--gu) + max(16px, 34 * var(--gu))); /* a altura do trailer, para ele chegar sem empurrar as abas */

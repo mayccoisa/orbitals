@@ -259,6 +259,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     return sec(t('Aparência'), '', card(
       row(`${t('Modo atual')} ${pill('Desktop', 'installed')}`, t('A interface para mouse e teclado.'), btn('enterConsole', t('Ir para o Modo Console')))
       + row(t('Prateleira 3D'), t('Seus jogos numa estante física em 3D.'), btn('openShelf3d', t('Abrir Prateleira 3D')))
+      + row(t('Cor do seletor'), t('A borda que aparece ao usar teclado ou controle. Vale para este perfil.'), window.FORK_ANEL.linha())
       + row(t('Estilo dos botões na tela'), t('Escolha Xbox, PlayStation ou Nintendo Switch para os ícones e nomes na barra inferior.'), sel('ui.buttons', PAD_BUTTONS, ui.buttons || 'auto', t('Estilo dos botões na tela')))
       + row(t('Reduzir animações'), t('Desliga transições de tela e brilho nas capas para máxima leveza.'), sw('ui.reducedMotion', !!ui.reducedMotion, t('Reduzir animações')))))
       + sec(t('Tema raro'), t('Inspirado no Lucky Day: altera paleta e tipografia apenas nesta sessão.'), card(
@@ -524,6 +525,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     host.querySelectorAll('[data-dn-sw]').forEach(el => el.addEventListener('click', () => run(el, () => onSwitch(el.dataset.dnSw, el.getAttribute('aria-checked') !== 'true', env))));
     host.querySelectorAll('[data-dn-sel]').forEach(el => el.addEventListener('change', () => run(el, () => onSelect(el.dataset.dnSel, el.value))));
     host.querySelectorAll('[data-dn-act]').forEach(el => el.addEventListener('click', () => run(el, () => onAction(el.dataset.dnAct, host, env, rerender))));
+    window.FORK_ANEL.ligar(host, () => done(t('Não foi possível salvar a cor do seletor.')));
     host.querySelectorAll('[data-dn-addsys]').forEach(el => el.addEventListener('change', () => {
       if (!el.value) return;
       shownExtra.add(el.value);

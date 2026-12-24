@@ -133,10 +133,11 @@
 .fkc-clock { font-size: var(--fkc-label); font-weight: 500; }
 .fkc [data-fx]:focus { outline: none; }
 /* o anel vence o :focus acima (mais específico): o item em foco também tem o foco do DOM */
-.fkc .fx-focus, .fkc [data-fx].fx-focus:focus { outline: 2px solid #fff; outline-offset: 3px; }
+.fkc .fx-focus, .fkc [data-fx].fx-focus:focus { outline: var(--fk-anel-linha); outline-offset: var(--fk-anel-vao); box-shadow: var(--fk-anel-faixa); }
 .fkc-sec:active, .fkc-tab:active, .fkc-btn:active, .fkc-ico:active, .fkc-avatar:active { transform: scale(0.96); }
-.fkc-content { position: relative; min-height: 0; overflow: hidden; }
-.fkc-host { position: absolute; inset: 0; overflow: auto; scrollbar-width: none; display: flex; flex-direction: column; }
+/* a folga em cima deixa o anel do primeiro item aparecer inteiro (abas da Loja e das Notícias); nada muda de lugar */
+.fkc-content { position: relative; min-height: 0; overflow: clip; overflow-clip-margin: var(--fk-anel-folga); }
+.fkc-host { position: absolute; inset: calc(-1 * var(--fk-anel-folga)) 0 0; padding-top: var(--fk-anel-folga); box-sizing: border-box; overflow: auto; scrollbar-width: none; display: flex; flex-direction: column; }
 .fkc-host::-webkit-scrollbar { display: none; }
 .fkc-host .oa-view { flex-shrink: 0; padding: calc(16 * var(--fkc-u)) var(--fkc-gutter) calc(48 * var(--fkc-u)); box-sizing: border-box; max-width: none; width: 100%; }
 /* a tela de hoje entra sem a barra superior: a barra do Console substitui; mantemos as acoes de Conquistas (Sincronizar / Configuracoes) */
@@ -196,7 +197,7 @@
   background: linear-gradient(90deg, rgba(13,14,17,.92) 0%, rgba(13,14,17,.55) 55%, rgba(13,14,17,.35) 100%), linear-gradient(0deg, var(--fkc-bg) 8%, rgba(13,14,17,0) 60%); }
 .fkc-bar { transition-property: background-color; transition-duration: 200ms; }
 .fkc.fkc-solid .fkc-bar { background: var(--fkc-bg); }
-.fkc-host.fkc-host-home { overflow: hidden; }
+.fkc-host.fkc-host-home { overflow: hidden; inset: 0; padding-top: 0; }
 .fkh-scroll { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; padding-bottom: calc(96 * var(--fkc-u)); scroll-padding-top: calc(28 * var(--fkc-u)); scroll-padding-bottom: calc(96 * var(--fkc-u)); }
 .fkh-scroll::-webkit-scrollbar { display: none; }
 .fkh-top { display: flex; flex-direction: column; gap: calc(24 * var(--fkc-u)); padding-top: calc(16 * var(--fkc-u)); }
@@ -780,7 +781,7 @@ body.perf-low .fkc-session-dialog, body.perf-handheld .fkc-session-dialog, body.
 .fkc .fkc-avatar.fx-focus,
 .fkc [data-fx].fkc-avatar.fx-focus:focus {
   outline: none !important;
-  box-shadow: 0 0 0 2px rgba(14, 16, 22, 0.8), 0 0 0 3.5px rgba(255, 255, 255, 0.9);
+  box-shadow: var(--fk-anel-sombra);
 }
 
 /* [FORK] HOME-FOCO-NO-JOGO H7 e H8: destaque do jogo em foco no Início.

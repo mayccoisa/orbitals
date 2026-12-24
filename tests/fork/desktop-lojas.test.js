@@ -88,7 +88,7 @@ test('CSS: capa apagada, hover, selos e regras visuais', () => {
   // o selo Novo fica fora do filtro da capa (o filtro só pega o que não é span nem botão)
   assert.match(css, /\.rc-card-art > :not\(span\):not\(button\) \{ filter/);
   for (const m of css.matchAll(/font-weight:\s*(\d+)/g)) assert.ok(Number(m[1]) <= 600, 'peso acima de 600');
-  assert.doesNotMatch(css, /box-shadow/);
+  assert.doesNotMatch(css.replace(/box-shadow: var\(--fk-anel-faixa\)/g, ''), /box-shadow/); // a faixa do anel de foco não é sombra
   assert.doesNotMatch(css, /border-left/);
 });
 

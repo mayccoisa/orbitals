@@ -78,7 +78,7 @@ test('Coleções e Cofre de saves usam a grade sob demanda com muitos itens (ski
   assert.match(sv, /st\.mvgNeed = !!VG && visible\.length >= VG\.MIN/);
   assert.match(sv, /attr: 'data-mi'/);
   assert.match(sv, /if \(engine\.handle\(act\)\) \{ if \(st\.mvg\) st\.mvg\.sync\(\); return true; \}/);
-  assert.match(read('renderer/fork/theme/console-b.css'), /\.fkc \.fkl-tile\.fx-focus \.fkl-cover \{ outline: 2px solid #fff/, 'o anel fica só na capa');
+  assert.match(read('renderer/fork/theme/console-b.css'), /\.fkc \.fkl-tile\.fx-focus \.fkl-cover \{ outline: var\(--fk-anel-linha\)/, 'o anel fica só na capa');
 });
 
 test('auditoria de listas: Loja com todos os itens, Conquistas com Mostrar mais, Capturas com cache, Perfil desce para o conteúdo', () => {

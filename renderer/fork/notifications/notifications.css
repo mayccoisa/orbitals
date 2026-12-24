@@ -100,8 +100,9 @@
   color: #f5f2ee;
 }
 .fk-notif-link:focus-visible {
-  outline: 2px solid #f5f2ee;
-  outline-offset: 2px;
+  outline: var(--fk-anel-linha);
+  outline-offset: var(--fk-anel-vao);
+  box-shadow: var(--fk-anel-faixa);
 }
 .fk-notif-dnd {
   display: inline-flex;
@@ -140,8 +141,9 @@
   transform: rotate(-45deg) translate(0.5px, -0.5px);
 }
 .fk-notif-dnd input:focus-visible {
-  outline: 2px solid #f5f2ee;
-  outline-offset: 2px;
+  outline: var(--fk-anel-linha);
+  outline-offset: var(--fk-anel-vao);
+  box-shadow: var(--fk-anel-faixa);
 }
 .fk-notif-filters {
   flex: 0 0 auto;
@@ -184,8 +186,9 @@
   font-weight: 600;
 }
 .fk-notif-pill:focus-visible {
-  outline: 2px solid #f5f2ee;
-  outline-offset: 2px;
+  outline: var(--fk-anel-linha);
+  outline-offset: var(--fk-anel-vao);
+  box-shadow: var(--fk-anel-faixa);
 }
 .fk-notif-list {
   flex: 1 1 auto;

@@ -18,7 +18,7 @@
     st.id = 'fkLib3dCss';
     st.textContent = `
 .fkl-flow { position: relative; height: calc(600 * var(--fkc-u)); margin-top: calc(16 * var(--fkc-u)); perspective: calc(1500 * var(--fkc-u)); overflow: hidden; }
-.fkc .fkl-flow.fx-focus, .fkc .fkl-flow:focus, .fkc .fkl-flow[data-fx].fx-focus:focus, .fkc .fkl-flow:focus-visible { outline: none; }
+.fkc .fkl-flow.fx-focus, .fkc .fkl-flow:focus, .fkc .fkl-flow[data-fx].fx-focus:focus, .fkc .fkl-flow:focus-visible { outline: none; box-shadow: none; }
 .fkl-flow-stage { position: absolute; inset: 0 0 calc(120 * var(--fkc-u)); transform-style: preserve-3d; }
 .fkl-case { position: absolute; left: 50%; top: calc(24 * var(--fkc-u)); width: calc(300 * var(--fkc-u)); aspect-ratio: 3 / 4; cursor: pointer; transform-style: preserve-3d;
   transition: transform .24s ease, filter .24s ease; filter: brightness(.58); }

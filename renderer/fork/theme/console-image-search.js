@@ -41,10 +41,10 @@
 .fkis-grid.is-cover .fkis-item{aspect-ratio:2/3}.fkis-grid.is-icon .fkis-item{aspect-ratio:1/1}
 .fkis-item img{width:100%;height:100%;object-fit:cover;display:block}.fkis-grid.is-icon .fkis-item img{object-fit:contain}
 .fkis-item:hover{outline:2px solid rgba(255,255,255,.45);outline-offset:2px}
-.fkis-item.fx-focus{outline:3px solid #fff;outline-offset:3px}
+.fkis-item.fx-focus{outline:var(--fk-anel-linha);outline-offset:var(--fk-anel-vao);box-shadow:var(--fk-anel-faixa)}
 .fkis-size{position:absolute;inset-inline-end:max(6px,calc(10 * var(--fku)));inset-block-end:max(6px,calc(10 * var(--fku)));font-size:max(13px,calc(17 * var(--fku)));font-weight:500;padding:3px 8px;border-radius:8px;background:rgba(0,0,0,.66);color:#f3efe8}
 .fkis-more{appearance:none;font:inherit;width:100%;min-height:max(48px,calc(64 * var(--fku)));border-radius:max(10px,calc(14 * var(--fku)));background:rgba(243,239,232,.05);border:1px solid rgba(243,239,232,.09);color:var(--fkc-ink);display:flex;align-items:center;justify-content:center;gap:12px;font-size:max(16px,calc(21 * var(--fku)));font-weight:500;cursor:pointer}
-.fkis-more span{color:var(--fkc-ink-2);font-weight:400}.fkis-more.fx-focus{background:var(--fkc-sel-bg);color:var(--fkc-sel-ink);outline:2px solid #fff;outline-offset:3px}.fkis-more.fx-focus span{color:inherit}
+.fkis-more span{color:var(--fkc-ink-2);font-weight:400}.fkis-more.fx-focus{background:var(--fkc-sel-bg);color:var(--fkc-sel-ink);outline:var(--fk-anel-linha);outline-offset:var(--fk-anel-vao);box-shadow:var(--fk-anel-faixa)}.fkis-more.fx-focus span{color:inherit}
 .fkis-prev{display:flex;flex-direction:column;gap:max(8px,calc(12 * var(--fku)));padding:max(16px,calc(24 * var(--fku)));border-radius:max(12px,calc(16 * var(--fku)));background:rgba(20,21,26,.82);border:1px solid rgba(243,239,232,.09);min-height:0;overflow:hidden}
 .fkis-cap{margin:0;font-size:max(14px,calc(18 * var(--fku)));color:var(--fkc-ink-2)}
 .fkis-pimg{height:max(150px,34vh);display:grid;place-items:center;border-radius:max(8px,calc(10 * var(--fku)));background:rgba(0,0,0,.25);overflow:hidden}

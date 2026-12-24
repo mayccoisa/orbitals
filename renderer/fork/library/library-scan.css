@@ -54,11 +54,11 @@
 .fk-modal.fkvb .fkvb-foot button.fkvb-go { background: #f3efe8; border-color: #f3efe8; color: #111318; font-weight: 600; }
 .fk-modal.fkvb .fkvb-go:disabled { opacity: 0.55; cursor: default; }
 .fkvb button.fkvb-row:hover, .fkvb-x:hover { background: rgba(243, 239, 232, 0.07); }
-.fkvb button:focus-visible, .fkvb.is-console button.fk-pad-focus { outline: 2px solid #f3efe8; outline-offset: 2px; }
+.fkvb button:focus-visible, .fkvb.is-console button.fk-pad-focus { outline: var(--fk-anel-linha); outline-offset: var(--fk-anel-vao); box-shadow: var(--fk-anel-faixa); }
 .fkvb button.fkvb-row:focus-visible, .fkvb.is-console button.fkvb-row.fk-pad-focus { outline-offset: -2px; border-radius: calc(8 * var(--vb-u)); }
 @keyframes fkvb-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .fkvb-row.is-now .fkvb-state { animation-duration: 3s; } .fkvb-bar i, .fkvb-chev { transition: none; } }
 /* aviso pequeno (bg-activity) que abre a janela */
 .fk-bg-pill.is-click { pointer-events: auto; cursor: pointer; }
 .fk-bg-pill.is-click:hover { border-color: rgba(243, 239, 232, 0.4); }
-.fk-bg-pill.is-click:focus-visible { outline: 2px solid #f3efe8; outline-offset: 2px; }
+.fk-bg-pill.is-click:focus-visible { outline: var(--fk-anel-linha); outline-offset: var(--fk-anel-vao); box-shadow: var(--fk-anel-faixa); }

@@ -110,5 +110,6 @@ test('lucky-theme.css vence especificidade de #forkHub.fkc-root e sobrescreve to
   assert.match(css, /--fkc-sel-bg:\s*var\(--fk-lucky-focus\)/);
   assert.match(css, /--fkc-font:\s*var\(--fk-lucky-font\)/);
   assert.match(css, /#forkHub\.fkc-root\s+\.fkc-bar/);
-  assert.match(css, /#forkHub\.fkc-root\s+\.fx-focus/);
+  // o anel do tema raro passou a sair do token único do seletor (COR-DO-SELETOR-PLAN D6)
+  assert.match(fs.readFileSync(path.join(ROOT, 'renderer/fork/util/anel.css'), 'utf8'), /html\[data-lucky-theme\]\s*\{\s*--fk-anel-cor:\s*var\(--fk-lucky-focus\)/);
 });

@@ -53,8 +53,8 @@
 .fkl-spine-name, .fkl-spine-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fkl-spine-name { font-size: var(--fkc-body); font-weight: 500; color: var(--fkc-ink); }
 .fkl-spine-sub { font-size: var(--fkc-caption); color: var(--fkc-ink-2); display: inline-flex; align-items: center; gap: calc(5 * var(--fkc-u)); max-width: 100%; }
-.fkc .fkl-spine.fx-focus, .fkc .fkl-spine.fx-focus:focus { outline: none; }
-.fkl-spine.fx-focus .fkl-plat-cover { outline: 2px solid #fff; outline-offset: 3px; border-color: rgba(255, 255, 255, 0.85); }
+.fkc .fkl-spine.fx-focus, .fkc .fkl-spine.fx-focus:focus { outline: none; box-shadow: none; }
+.fkl-spine.fx-focus .fkl-plat-cover { outline: var(--fk-anel-linha); outline-offset: var(--fk-anel-vao); box-shadow: var(--fk-anel-faixa); border-color: rgba(255, 255, 255, 0.85); }
 .fkl-spine:active, .fkl-tile:active { transform: scale(0.96); }
 
 .fkl-head { display: flex; align-items: center; gap: calc(16 * var(--fkc-u)); margin-bottom: calc(24 * var(--fkc-u)); }
@@ -66,8 +66,8 @@
 .fkl-tile { appearance: none; border: 0; background: transparent; padding: 0; cursor: pointer; font: inherit; color: var(--fkc-ink); text-align: start; display: flex; flex-direction: column; gap: calc(8 * var(--fkc-u)); border-radius: calc(14 * var(--fkc-u)); }
 .fkl-cover { position: relative; display: block; aspect-ratio: 3 / 4; border-radius: calc(12 * var(--fkc-u)); overflow: hidden; background: var(--fkc-surface); }
 /* o anel de foco vai só na capa, não no nome, nas horas e nas conquistas embaixo (dono, 01/12/2026) */
-.fkc .fkl-tile.fx-focus, .fkc .fkl-tile[data-fx].fx-focus:focus { outline: none; }
-.fkc .fkl-tile.fx-focus .fkl-cover { outline: 2px solid #fff; outline-offset: 3px; }
+.fkc .fkl-tile.fx-focus, .fkc .fkl-tile[data-fx].fx-focus:focus { outline: none; box-shadow: none; }
+.fkc .fkl-tile.fx-focus .fkl-cover { outline: var(--fk-anel-linha); outline-offset: var(--fk-anel-vao); box-shadow: var(--fk-anel-faixa); }
 .fkl-cover > img.fkl-cover-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; display: block; }
 .fkl-cover-fallback { position: absolute; inset: 0; z-index: 0; display: grid; place-items: center; padding: 12px; text-align: center; font-size: var(--fkc-body); color: var(--fkc-ink-2); }
 .fkl-name { font-size: var(--fkc-body); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

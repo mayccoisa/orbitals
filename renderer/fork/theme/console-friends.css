@@ -67,7 +67,7 @@
 .fkf-keycard-tx { flex: 1; min-width: 0; }
 
 /* Foco: fundo claro, texto escuro, contorno branco de 2px. Nada de barra lateral ou sombra colorida. */
-.fkf-row.fx-focus, .fkf-fold.fx-focus, .fkf-keycard.fx-focus { background: var(--fkc-sel-bg); color: var(--fkc-sel-ink); outline: 2px solid #fff; outline-offset: 3px; }
+.fkf-row.fx-focus, .fkf-fold.fx-focus, .fkf-keycard.fx-focus { background: var(--fkc-sel-bg); color: var(--fkc-sel-ink); outline: var(--fk-anel-linha); outline-offset: var(--fk-anel-vao); box-shadow: var(--fk-anel-faixa); }
 .fkf-row.fx-focus .fkf-st, .fkf-row.fx-focus .fkf-game, .fkf-row.fx-focus .fkf-on { color: #45464d; }
 .fkf-row.fx-focus .fkf-play { color: #2f6b3a; }
 .fkf-fold:active, .fkf-keycard:active { transform: scale(0.96); }

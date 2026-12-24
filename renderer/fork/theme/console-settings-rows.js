@@ -117,6 +117,7 @@
       return [
         { section: t('Aparência'), id: 'switchToDesktop', type: 'action', title: t('Modo atual: Console'), sub: t('Tela cheia para TV e controle'), btn: t('Ir para o Modo Desktop') },
         { id: 'openShelf3d', type: 'link', title: t('Prateleira 3D'), sub: t('Seus jogos numa estante física em 3D.') },
+        { id: 'ringColor', type: 'select', title: t('Cor do seletor'), sub: t('A borda que mostra onde você está. Vale para este perfil.') },
         { id: 'padButtons', type: 'select', title: t('Estilo dos botões na tela'), sub: t('Escolha Xbox, PlayStation ou Nintendo Switch para os ícones e nomes na barra inferior') },
         { id: 'toggleReducedMotion', type: 'toggle', title: t('Reduzir animações'), sub: t('Desliga transições de tela e brilho nas capas para máxima leveza'), on: !!ui.reducedMotion },
         { id: 'openDisplay', type: 'link', title: t('Tema, Escala, Relógio e Prévias'), sub: t('Tamanho da interface na TV, desempenho visual e trailers') },

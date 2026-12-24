@@ -1,0 +1,29 @@
+/* [FORK] Anel de foco (docs/COR-DO-SELETOR-PLAN.md): a cor e o traço do seletor moram só aqui, para os dois modos.
+   --fk-anel-tom vem do perfil (util/anel.js); sem ela, o anel é branco. O tema raro usa a cor dele.
+   A faixa escura aparece dos dois lados do traço e garante o contraste sobre capa clara, escura ou arte de fundo:
+   a sombra é pintada por baixo do contorno, então 3 px de vão + 3 px de traço + 1 px por fora = 7 px. */
+:root {
+  --fk-anel-cor: var(--fk-anel-tom, #ffffff);
+  --fk-anel-linha: 3px solid var(--fk-anel-cor);
+  --fk-anel-vao: 3px;
+  --fk-anel-faixa: 0 0 0 7px #0d0e11;
+  --fk-anel-folga: 8px; /* espaço que uma área que rola precisa reservar para o anel não ser cortado */
+  /* pílulas da barra e cursores que já desenham o foco por sombra */
+  --fk-anel-sombra: 0 0 0 2px #0d0e11, 0 0 0 5px var(--fk-anel-cor), 0 0 0 6px #0d0e11;
+}
+html[data-lucky-theme] { --fk-anel-cor: var(--fk-lucky-focus); }
+
+/* Prova ao lado da lista (Console) */
+.fkcs-picker[data-prova] { width: min(100%, max(640px, calc(820 * var(--u)))); }
+.fkcs-corpo { flex: 1; min-height: 0; display: flex; }
+.fk-anel-prova { flex: none; width: 44%; display: flex; align-items: center; justify-content: center; gap: 12%; border-left: 1px solid var(--line); background: #0d0e11; }
+.fk-anel-prova svg { width: 31%; border-radius: 12px; outline: var(--fk-anel-linha); outline-offset: var(--fk-anel-vao); box-shadow: var(--fk-anel-faixa); }
+
+/* Amostras na linha (Desktop) */
+.fk-tons { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 4px; }
+.fk-tons b { font-size: 14px; font-weight: 500; margin-right: 8px; }
+.fk-tons button { width: 32px; height: 32px; padding: 3px; border: 0; border-radius: 50%; background: var(--c) content-box; cursor: pointer; }
+.fk-tons button[aria-checked="true"] { box-shadow: inset 0 0 0 2px #f3efe8; padding: 5px; }
+
+/* Amostra de um tom (Configurações dos dois modos) */
+.fk-tom { flex: none; width: 19px; height: 19px; border-radius: 50%; display: inline-block; background: var(--c); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18); }

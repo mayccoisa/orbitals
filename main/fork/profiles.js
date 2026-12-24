@@ -18,6 +18,10 @@ const AVATAR_RE = /^(fork\/avatars\/[\w-]{1,40}\.png|https:\/\/[^\s"'<>\\]{1,400
 const VALID_STYLES = new Set(['classic', 'showcase', 'collector']);
 const cleanStyle = v => (typeof v === 'string' && VALID_STYLES.has(v.trim()) ? v.trim() : undefined);
 
+// [FORK] cor do seletor (COR-DO-SELETOR-PLAN D4): os mesmos ids de renderer/fork/util/anel.js
+const RING_COLORS = new Set(['branco', 'vermelho', 'laranja', 'dourado', 'lima', 'verde', 'turquesa', 'azul-claro', 'azul', 'roxo', 'rosa']);
+const cleanRing = v => (typeof v === 'string' && RING_COLORS.has(v) ? v : undefined);
+
 const cleanName = s => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
 const cleanAvatar = (a, fallback = DEFAULT_AVATAR) => (typeof a === 'string' && AVATAR_RE.test(a.trim()) ? a.trim() : fallback);
 const num = v => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.round(Number(v)) : 0);
@@ -43,8 +47,8 @@ const cleanSeen = v => (v && typeof v === 'object' && num(v.first) ? { first: nu
 // Frequência da varredura da biblioteca (VARREDURA-BIBLIOTECA D1)
 const withLists = (acc, a) => {
   const ev = cleanEvery(a.scanEvery); if (ev) acc.scanEvery = ev;
-  const f = cleanIds(a.favorites), h = cleanIds(a.hidden), sh = cleanShow(a.showNotInstalled), ns = cleanSeen(a.newSeen), ps = cleanStyle(a.profileStyle);
-  if (f) acc.favorites = f; if (h) acc.hidden = h; if (sh) acc.showNotInstalled = sh; if (ns) acc.newSeen = ns; if (ps) acc.profileStyle = ps;
+  const f = cleanIds(a.favorites), h = cleanIds(a.hidden), sh = cleanShow(a.showNotInstalled), ns = cleanSeen(a.newSeen), ps = cleanStyle(a.profileStyle), rc = cleanRing(a.ringColor);
+  if (f) acc.favorites = f; if (h) acc.hidden = h; if (sh) acc.showNotInstalled = sh; if (ns) acc.newSeen = ns; if (ps) acc.profileStyle = ps; if (rc) acc.ringColor = rc;
   return acc;
 };
 const copyAcc = a => (a ? JSON.parse(JSON.stringify(a)) : {});
@@ -81,10 +85,10 @@ function createProfiles({ dataDir, log = () => {}, now = Date.now, initial = () 
   const view = () => ({ active: state.active, autoLogin: state.autoLogin || '', accounts: state.accounts.map(copyAcc) });
   const save = () => {
     const snap = JSON.parse(JSON.stringify(state));
-    writing = writing.then(() => fsx.writeJsonAtomic(file, snap, true)).catch(e => log('[fork:profiles] profiles.json não gravado:', e.message));
+    writing = writing.then(() => fsx.writeJsonAtomic(file, snap, true)).then(() => true, e => { log('[fork:profiles] profiles.json não gravado:', e.message); return false; });
     return writing;
   };
-  const changed = () => { try { onChanged(view()); } catch (e) { log('[fork:profiles] aviso de troca falhou:', e.message); } };
+  const changed = info => { try { onChanged(view(), info || {}); } catch (e) { log('[fork:profiles] aviso de troca falhou:', e.message); } };
 
   // D4: the first time, today's name and avatar become account 1
   function firstState() {
@@ -153,9 +157,14 @@ function createProfiles({ dataDir, log = () => {}, now = Date.now, initial = () 
       acc.name = n;
     }
     if (patch.avatar != null) acc.avatar = cleanAvatar(patch.avatar, acc.avatar);
+    const soCor = Object.keys(patch).every(k => k === 'ringColor' || patch[k] == null), corAntes = acc.ringColor;
     withLists(acc, patch);
-    await save();
-    changed();
+    if (!(await save()) && soCor) { // a tela mostra a cor antes de gravar: precisa saber que ela não ficou
+      acc.ringColor = corAntes;
+      throw new Error('A cor do seletor não foi gravada.');
+    }
+    // a cor do seletor não mexe em jogo nem em horas: quem ouve não precisa reler a atividade e remontar a tela
+    changed({ soCor });
     return copyAcc(acc);
   }
 
@@ -204,4 +213,4 @@ function createProfiles({ dataDir, log = () => {}, now = Date.now, initial = () 
   return { load, list, active, activeId, scanEvery, autoLoginId, add, update, switchTo, setAutoLogin, whoAt, flush: () => writing, file };
 }
 
-module.exports = { createProfiles, normalize, cleanName, cleanStyle, VALID_STYLES, MAX_ACCOUNTS };
+module.exports = { createProfiles, normalize, cleanName, cleanStyle, VALID_STYLES, RING_COLORS, MAX_ACCOUNTS };

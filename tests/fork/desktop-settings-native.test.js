@@ -88,7 +88,7 @@ test('Conquistas e Controle gravam pelas APIs do Console', async () => {
 test('CSS nativo: sem travessão, peso até 600, sem sombra nem borda colorida', () => {
   const css = read('renderer/fork/desktop/desktop-settings.css');
   const tail = css.slice(css.indexOf('Configurações nativas'));
-  assert.doesNotMatch(tail, /box-shadow|border-left|font-weight: ?[7-9]00/);
+  assert.doesNotMatch(tail.replace(/box-shadow: var\(--fk-anel-faixa\)/g, ''), /box-shadow|border-left|font-weight: ?[7-9]00/);
   const js = read('renderer/fork/desktop/desktop-settings-native.js');
   assert.doesNotMatch(js.replace(/\/\/.*$/gm, ''), / — | – /);
 });

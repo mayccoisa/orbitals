@@ -64,6 +64,7 @@
       const m = { relaxed: ICONS.spdSlow, normal: ICONS.spdMed, fast: ICONS.spdFast };
       return `<span class="fkcs-opt-ico${sz}" aria-hidden="true">${m[k] || ICONS.spdMed}</span>`;
     }
+    if (rowId === 'ringColor') return window.FORK_ANEL.amostra(k);
     if (rowId === 'luckyThemeSession') {
       const sw = { off: 'linear-gradient(135deg,#3c3a37 0%,#12151c 100%)', aureum: 'linear-gradient(135deg,#e5b85c 0%,#3a2b12 100%)', matrix: 'linear-gradient(135deg,#3ed480 0%,#0d2a1b 100%)' };
       return `<span class="fkcs-swatch${sz}" style="background:${sw[k] || sw.off}" aria-hidden="true"></span>`;
@@ -88,11 +89,12 @@
 
   function pickerHtml(picker, esc, t) {
     if (!picker) return '';
-    return `<div class="fkcs-picker-backdrop" data-cs-picker-bg><div class="fkcs-picker" role="listbox" aria-label="${esc(picker.title)}"><div class="fkcs-picker-head"><div class="fkcs-picker-title">${esc(picker.title)}</div>${picker.sub ? `<div class="fkcs-picker-sub">${esc(picker.sub)}</div>` : ''}</div><div class="fkcs-picker-list fk-modal-body">${picker.opts.map(([k, label], i) => {
+    const cor = picker.rowId === 'ringColor'; // a prova ao lado: o anel numa capa clara e numa escura
+    return `<div class="fkcs-picker-backdrop" data-cs-picker-bg><div class="fkcs-picker"${cor ? ' data-prova' : ''} role="listbox" aria-label="${esc(picker.title)}"><div class="fkcs-picker-head"><div class="fkcs-picker-title">${esc(picker.title)}</div>${picker.sub ? `<div class="fkcs-picker-sub">${esc(picker.sub)}</div>` : ''}</div>${cor ? '<div class="fkcs-corpo">' : ''}<div class="fkcs-picker-list fk-modal-body">${picker.opts.map(([k, label], i) => {
       const badge = badgeHtml(picker.rowId, k, false);
       const hint = hintText(picker.rowId, k, t);
       return `<button type="button" class="fkcs-picker-opt${i === picker.idx ? ' fk-pad-focus' : ''}" data-cs-opt="${i}" role="option" aria-selected="${k === picker.curKey ? 'true' : 'false'}"><span class="fkcs-picker-check" aria-hidden="true">${k === picker.curKey ? ICONS.check : ''}</span>${badge}<span class="fkcs-picker-label">${esc(label)}</span>${hint ? `<span class="fkcs-picker-hint">${esc(hint)}</span>` : ''}</button>`;
-    }).join('')}</div></div></div>`;
+    }).join('')}</div>${cor ? `${window.FORK_ANEL.prova()}</div>` : ''}</div></div>`;
   }
 
   function l1Html(cats, catIdx, catMeta, esc, t) {

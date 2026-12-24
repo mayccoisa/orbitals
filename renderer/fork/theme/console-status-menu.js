@@ -14,7 +14,7 @@
     + ".fksm-i { appearance: none; border: 0; background: transparent; font: inherit; color: #f3efe8; display: flex; align-items: center; gap: max(12px, calc(16 * var(--fksu))); height: max(48px, calc(64 * var(--fksu))); padding: 0 max(12px, calc(18 * var(--fksu))); border-radius: max(11px, calc(15 * var(--fksu))); font-size: max(17px, calc(24 * var(--fksu))); font-weight: 500; cursor: pointer; text-align: start; }"
     + ".fksm-i svg { width: max(20px, calc(28 * var(--fksu))); height: max(20px, calc(28 * var(--fksu))); flex: none; }"
     + ".fksm-i.none { color: var(--fkc-ink-2); } .fksm-ck { margin-inline-start: auto; display: inline-flex; }"
-    + ".fksm-i.fx-focus, .fksm-i:hover { background: #f3efe8; color: #14151a; outline: 2px solid #fff; outline-offset: 3px; }"
+    + ".fksm-i.fx-focus, .fksm-i:hover { background: #f3efe8; color: #14151a; outline: var(--fk-anel-linha); outline-offset: var(--fk-anel-vao); box-shadow: var(--fk-anel-faixa); }"
     + ".fksm-sep { height: 1px; background: rgba(243,239,232,.09); margin: max(4px, calc(6 * var(--fksu))) max(10px, calc(14 * var(--fksu))); }";
   let styled = false, cur = null;
 

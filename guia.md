@@ -287,7 +287,8 @@ O Tema Padrão e módulos independentes possuem seus próprios conjuntos de íco
 ### Regras obrigatórias para qualquer tela com rolagem vertical:
 1. **Confie no `revealElement` do `focus-engine.js`:** o motor de foco já detecta automaticamente (`isTopRowInContainer`) quando o item focado pertence à **primeira linha focável** de um container scrollável vertical (`overflow-y: auto|scroll`) e restaura `sc.scrollTop = 0`, revelando todo o cabeçalho não-focável acima dela.
 2. **Sempre declare `scroll-padding-top` e `scroll-padding-bottom` nos containers com `overflow-y: auto`:**
-   - `scroll-padding-top: calc(28 * var(--fkc-u))` (ou maior) evita que o anel branco `.fx-focus` (`outline-offset: 3px`) fique cortado no topo ao subir entre linhas intermediárias.
+   - `scroll-padding-top: calc(28 * var(--fkc-u))` (ou maior) evita que o anel `.fx-focus` (7 px para fora do item) fique cortado no topo ao subir entre linhas intermediárias.
+   - Área que rola e tem item encostado na borda reserva `padding: var(--fk-anel-folga)` com a margem negativa igual: o anel cabe e nada muda de lugar.
    - `scroll-padding-bottom: calc(96 * var(--fkc-u))` e `padding-bottom: calc(96 * var(--fkc-u))` impedem que a última linha da grade fique coberta pelo rodapé de comandos (`.fkc-foot`).
 3. **Evite containers scrolláveis aninhados sem necessidade:** mantenha o cabeçalho da tela e a grade dentro do **mesmo** container scrollável (como `.fkl` ou `.fkg-scroll`), para que o retorno à 1ª linha sempre revele o cabeçalho inteiro.
 4. **Teste de ida e volta obrigatório:** em qualquer nova tela de grade/lista, navegue **para baixo** (2ª/3ª linha) e depois **de volta para cima** até a 1ª linha confirmando que o cabeçalho reaparece intacto e que a última linha não fica atrás do rodapé.
@@ -303,7 +304,7 @@ O Tema Padrão e módulos independentes possuem seus próprios conjuntos de íco
 5. [ ] Zero emojis Unicode; todos os ícones inline vêm de `FORK_CONSOLE.ICONS` (novos ícones foram adicionados lá com `stroke-width="1.9"` e classe `.fkc-inline-ico`).
 6. [ ] Contadores de quantidade de jogos exibem `ICONS.game` + número (com `"N jogos"` preservado em `aria-label`).
 7. [ ] Nenhuma marca de terceiros foi desenhada à mão em SVG (logos via `FORK_CONSOLE.platLogo`).
-8. [ ] Seleção usa `--fkc-sel-bg` (`#f3efe8`) + `--fkc-sel-ink` (`#14151a`) ou pílula translúcida no nível 1; foco usa `.fx-focus` (`outline: 2px solid #fff; outline-offset: 3px`); zero barra lateral colorida e zero sombra colorida/neon.
+8. [ ] Seleção usa `--fkc-sel-bg` (`#f3efe8`) + `--fkc-sel-ink` (`#14151a`) ou pílula translúcida no nível 1; foco usa as variáveis de `util/anel.css` (`outline: var(--fk-anel-linha); outline-offset: var(--fk-anel-vao); box-shadow: var(--fk-anel-faixa)`), porque a cor é de cada perfil; zero barra lateral colorida e zero sombra colorida/neon.
 9. [ ] `body.perf-low`, `body.perf-handheld`, `body.reduce-motion` e `prefers-reduced-motion: reduce` desligam `backdrop-filter`, `blur` e animações/transições.
 10. [ ] Layout testado e inspecionado visualmente tanto em **`1920×1080`** quanto em **`1366×768`** (garantindo ausência de sobreposição e truncamento limpo).
 11. [ ] Em telas com grade ou lista scrollável, testado **descer e voltar à 1ª linha** confirmando que o cabeçalho volta 100% visível (`scrollTop = 0` no `focus-engine.js`) e que `scroll-padding-top`/`scroll-padding-bottom` protegem o anel de foco e o rodapé.

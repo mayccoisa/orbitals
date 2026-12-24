@@ -27,6 +27,7 @@ Decisões fechadas com o dono em 30/11/2026, por grilling em duas rodadas.
 - **P3 · Sem senha.** Contas sem PIN (uso em casa). Um PIN opcional pode entrar depois.
 - **P4 · Configurações da casa.** Tema, layout, controle, pastas, emuladores, notificações e o resto das Configurações
   são do PC, iguais para as duas contas. Só o que está na lista de D1–D2 e no topo deste plano é por conta.
+  Exceção de 24/12/2026: a cor do seletor é de cada perfil (`docs/COR-DO-SELETOR-PLAN.md`, D4).
 - **P5 · Notificações.** Avisos de jogo (sessão encerrada, conquista, captura) vão para a conta ativa; avisos do sistema
   (atualização, download, Hub) aparecem para as duas.
 
