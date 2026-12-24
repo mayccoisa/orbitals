@@ -58,10 +58,10 @@ async function m1Guia(page, { app, sleep }) {
 }
 
 export const FLUXOS_BOOT = [
-  { id: 'fluxo-console-m1-guia', tema: 'console', toca: M1_TOCA, descricao: 'Console: a tecla que o Armoury Crate manda pelo M1/M2 abre o Guia e fecha na segunda vez', rodar: m1Guia },
-  { id: 'fluxo-desk-m1-guia', tema: 'padrao', toca: M1_TOCA, descricao: 'Desktop: a tecla que o Armoury Crate manda pelo M1/M2 abre o Guia e fecha na segunda vez', rodar: m1Guia },
+  { id: 'fluxo-console-m1-guia', tema: 'console', janela: true, toca: M1_TOCA, descricao: 'Console: a tecla que o Armoury Crate manda pelo M1/M2 abre o Guia e fecha na segunda vez', rodar: m1Guia },
+  { id: 'fluxo-desk-m1-guia', tema: 'padrao', janela: true, toca: M1_TOCA, descricao: 'Desktop: a tecla que o Armoury Crate manda pelo M1/M2 abre o Guia e fecha na segunda vez', rodar: m1Guia },
   {
-    id: 'fluxo-console-volume-sem-explorer', tema: 'console', toca: ['main/fork/console-boot'],
+    id: 'fluxo-console-volume-sem-explorer', tema: 'console', janela: true, toca: ['main/fork/console-boot'],
     descricao: 'Boot console: o guardião recebe aumentar, diminuir e mudo do Windows, repete ao segurar e solta ao sair',
     rodar: async (page, { app }) => {
       const fonte = await app.evaluate(() => Object.values(global.__e2eCache).find(m => /main[\\/]fork[\\/]console-boot\.js$/.test(m.id)).exports.SHELL_HOST_CS);

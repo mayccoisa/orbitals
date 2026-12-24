@@ -143,7 +143,7 @@ Versão legível de `scripts/regressao/mapa.json`. Cada linha é um caso do rote
 | Caso | Preparo | Tecla (botão) | O que acontece | Observação |
 |---|---|---|---|---|
 | `con-perfil-b-fecha` | Enter (A) | Escape (B) | B fecha o perfil do jogo | |
-| `con-perfil-editorial` | tela inicial | Enter (A) | título, sinopse e números no alto; foco em Jogar; abas e cartões abaixo do palco | Página do jogo de 21/12/2026: palco no alto; desde 23/12/2026, as abas embaixo e, na Visão geral, os cartões Conquistas, Atividade e Capturas. |
+| `con-perfil-editorial` | tela inicial | preparo por API: `(() => { for (const s of BS_FORK_BRIDGE.…` | título, sinopse e números no alto; foco em Jogar; abas e cartões abaixo do palco | Página do jogo de 21/12/2026: palco no alto; desde 23/12/2026, as abas embaixo e, na Visão geral, os cartões Conquistas, Atividade e Capturas. |
 
 ### Guia
 

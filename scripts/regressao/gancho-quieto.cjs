@@ -13,19 +13,20 @@ function calar(w) {
   for (const m of ['focus', 'moveTop', 'setAlwaysOnTop', 'setFullScreen', 'setSimpleFullScreen', 'setKiosk', 'maximize', 'restore', 'center', 'setPosition', 'setFocusable', 'flashFrame', 'setSkipTaskbar']) w[m] = nada;
   const medir = w.setBounds.bind(w);
   w.setBounds = b => medir({ ...b, x: FORA, y: FORA });
-  w.isFocused = () => true;
+  w.isFocused = () => /index\.html/.test(w.webContents.getURL()); // só a tela do app diz ter foco: Guia, avisos e barra de volume nunca
   return w;
 }
 
 // só roda programa de dentro da pasta temporária (os jogos e compiladores falsos da suíte)
 const temp = path.resolve(os.tmpdir()).toLowerCase() + path.sep;
+const lerVersao = (bin, op) => /powershell\.exe$/i.test(bin) && op && op.windowsHide && op.env && op.env.ORB_EXE && path.resolve(op.env.ORB_EXE).toLowerCase().startsWith(temp); // só lê a versão de um exe da suíte
 const daSuite = (bin, args) => [bin, ...(Array.isArray(args) ? args : [])].some(x => String(x).replace(/["^]/g, '').toLowerCase().includes(temp)) && !/powershell/i.test(bin);
 global.__quietoBarrados = [];
 function calarProcessos(cp) {
   for (const m of ['spawn', 'execFile']) {
     const orig = cp[m];
     cp[m] = function (bin, args, ...resto) {
-      if (daSuite(bin, args)) return orig.call(cp, bin, args, ...resto);
+      if (daSuite(bin, args) || lerVersao(bin, resto[0])) return orig.call(cp, bin, args, ...resto);
       global.__quietoBarrados.push(path.basename(String(bin)));
       const cb = [args, ...resto].find(x => typeof x === 'function');
       const op = { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] };

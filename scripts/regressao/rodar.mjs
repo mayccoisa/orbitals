@@ -18,6 +18,9 @@ const VERSAO = JSON.parse(fs.readFileSync(path.join(REPO, 'package.json'), 'utf8
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const args = process.argv.slice(2);
+// opção desconhecida não roda nada: um "--help" já abriu a suíte inteira na frente de quem jogava (23/12/2026)
+const estranha = args.find(a => a.startsWith('--') && !['--tema', '--caso', '--telas', '--diag', '--so-fluxos', '--sem-fluxos', '--quieto', '--sem-repetir', '--listar'].includes(a));
+if (estranha) { console.error(`Opção desconhecida: ${estranha}. Uso: node scripts/regressao/rodar.mjs [--tema padrao|console|todos] [--caso id,id] [--telas pasta] [--diag] [--so-fluxos|--sem-fluxos] [--sem-repetir] [--quieto] [--listar]`); process.exit(2); }
 const opt = (nome, padrao) => { const i = args.indexOf('--' + nome); return i >= 0 && args[i + 1] ? args[i + 1] : padrao; };
 const temaArg = opt('tema', 'todos');
 const casoArg = opt('caso', '');
@@ -48,6 +51,7 @@ const { FLUXOS_ICONES } = await import('./fluxos-icones.mjs'); // ícones no tam
 const { FLUXOS_STEAM_DOWNLOADS } = await import('./fluxos-steam-downloads.mjs'); // estados dos downloads da Steam
 const { FLUXOS_ATUALIZAR } = await import('./fluxos-atualizar-jogo.mjs'); // Fan Games e botão Atualizar
 const { FLUXOS_RECOMPILAR } = await import('./fluxos-recompilar.mjs'); // recompilar sem o RecompLauncher
+const { FLUXOS_CONTA } = await import('./fluxos-conta.mjs'); // Nuvem, conquistas e novidades
 const { semearRecomp } = await import('./semente-recomp.mjs');
 const { FLUXOS_BOOT } = await import('./fluxos-boot.mjs'); // boot console: volume sem Explorer e versão antiga
 const { semearLocais, limparCompilado } = await import('./semente-local.mjs');
@@ -56,13 +60,14 @@ const docDesatualizado = !docEmDia();
 if (docDesatualizado) console.warn('AVISO: docs/MAPA-INTERACOES.md está desatualizado em relação ao mapa.json. Rode: node scripts/regressao/gerar-doc.mjs');
 const casoIds = casoArg ? casoArg.split(',').map(x => x.trim()).filter(Boolean) : [];
 const diag = args.includes('--diag');
-const quieto = args.includes('--quieto'); // janelas fora da tela e sem foco: dá para rodar com alguém jogando (gancho-quieto.cjs)
+const quieto = args.includes('--quieto'); // janelas fora da tela e sem foco: dá para rodar com alguém jogando (gancho-quieto.cjs); caso com `janela` abre janela ou manda tecla de verdade pelo Windows e fica de fora
 const fluxosArg = args.includes('--so-fluxos') ? 'so' : args.includes('--sem-fluxos') ? 'sem' : 'com';
-const todosCasos = [...(fluxosArg === 'so' ? [] : mapa.casos), ...(fluxosArg === 'sem' ? [] : [...FLUXOS, ...FLUXOS_BIBLIOTECA, ...FLUXOS_JOGAR, ...FLUXOS_PAGINA, ...FLUXOS_INPUT, ...FLUXOS_POLIMENTO, ...FLUXOS_NOTIFICACOES, ...FLUXOS_BOOT, ...FLUXOS_CAPAS, ...FLUXOS_ICONES, ...FLUXOS_FUNDO, ...FLUXOS_STEAM_DOWNLOADS, ...FLUXOS_CONSOLE_TELAS, ...FLUXOS_STEAM_DESINSTALAR, ...FLUXOS_LOJAS_CONTAS, ...FLUXOS_ATUALIZAR, ...FLUXOS_RECOMPILAR])];
+const todosCasos = [...(fluxosArg === 'so' ? [] : mapa.casos), ...(fluxosArg === 'sem' ? [] : [...FLUXOS, ...FLUXOS_BIBLIOTECA, ...FLUXOS_JOGAR, ...FLUXOS_PAGINA, ...FLUXOS_INPUT, ...FLUXOS_POLIMENTO, ...FLUXOS_NOTIFICACOES, ...FLUXOS_BOOT, ...FLUXOS_CAPAS, ...FLUXOS_ICONES, ...FLUXOS_FUNDO, ...FLUXOS_STEAM_DOWNLOADS, ...FLUXOS_CONSOLE_TELAS, ...FLUXOS_STEAM_DESINSTALAR, ...FLUXOS_LOJAS_CONTAS, ...FLUXOS_ATUALIZAR, ...FLUXOS_RECOMPILAR, ...FLUXOS_CONTA])];
 // Caso sem passo nenhum passaria sem testar nada (os casos de Tema Raro e Perfil ficaram assim com `run` no lugar de `rodar` até 20/12/2026).
 for (const c of todosCasos) if (!(c.rodar || (c.entrada && c.entrada.length) || (c.espera && c.espera.length))) throw new Error(`caso ${c.id} não tem rodar, entrada nem espera: não testaria nada`);
 const casos = todosCasos.filter(c => (temaArg === 'todos' || c.tema === temaArg) && (!casoIds.length || casoIds.includes(c.id)) && !(quieto && c.janela)); // o que abre janela de propósito não roda com alguém jogando
 if (!casos.length) { console.error('Nenhum caso para esse filtro.'); process.exit(2); }
+if (args.includes('--listar')) { for (const c of casos) console.log(`${c.tema}\t${c.id}${c.janela ? '\tjanela' : ''}`); process.exit(0); }
 fs.mkdirSync(telas, { recursive: true });
 
 // ---------- pasta de dados isolada ----------
@@ -243,13 +248,15 @@ const temas = temaArg === 'todos' ? ['padrao', 'console'] : [temaArg];
 for (const tema of temas) {
   const meus = lista.filter(c => c.tema === tema);
   if (!meus.length) continue;
-  let s;
-  try { s = await subir(tema); }
-  catch (e) { for (const c of meus) linhas.push({ id: c.id, res: 'falha nova', motivo: 'boot: ' + e.message }); await fechar(); continue; }
-  let errosJs = [];
-  s.on('pageerror', e => errosJs.push(String(e && e.message || e)));
-  s.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && ERRO_DE_CODIGO.test(m.text()) && !ignorarErro(m.text())) errosJs.push(m.text()); });
+  let s, errosJs = [];
+  const abrir = async () => {
+    s = await subir(tema);
+    s.on('pageerror', e => errosJs.push(String(e && e.message || e)));
+    s.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && ERRO_DE_CODIGO.test(m.text()) && !ignorarErro(m.text())) errosJs.push(m.text()); });
+  };
   for (const c of meus) {
+    // Depois de uma falha o app sobe de novo: a tela que ela deixou para trás reprovava dezenas de casos seguidos (23/12/2026).
+    if (!app) { try { await abrir(); } catch (e) { linhas.push({ id: c.id, res: 'falha nova', motivo: 'boot: ' + e.message }); await fechar(); continue; } }
     errosJs = [];
     let motivo = null;
     try {
@@ -272,6 +279,7 @@ for (const tema of temas) {
     const res = !motivo ? (conhecida ? 'passou (era falha conhecida)' : 'passou') : (conhecida ? 'falha conhecida' : 'falha nova');
     linhas.push({ id: c.id, res, motivo: motivo ? motivo + (conhecida ? ` | conhecido: ${c.motivoConhecido}` : '') : '' });
     for (const p of c.depois || []) { try { await passo(s, p); } catch {} }
+    if (motivo) await fechar();
   }
   await fechar();
 }

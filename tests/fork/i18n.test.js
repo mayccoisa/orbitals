@@ -208,3 +208,12 @@ test('menu rápido da prateleira: os atalhos do fork passam pelo t()', () => {
   assert.deepEqual(crus, [], 'texto do fork sem t()');
   assert.ok(/FORK_I18N/.test(line), 'usa o t() do núcleo');
 });
+
+test('nome das prateleiras do app (Jogos Locais e Recompilações) sai em inglês; o que a pessoa editou fica', () => {
+  const fonte = require('fs').readFileSync(require('path').join(__dirname, '../../main/fork/platform-meta.js'), 'utf8');
+  const en = require('../../main/fork/i18n/en.js');
+  for (const [id, nome] of [['local', 'Jogos Locais'], ['recomp', 'Recompilações']]) {
+    assert.match(fonte, new RegExp(`id === '${id}' && !\\(overrides\\[id\\] && overrides\\[id\\]\\.name\\)\\) merged\\.name = t\\('${nome}'\\)`));
+    assert.ok((en.en || en)[nome], `${nome} sem inglês`);
+  }
+});

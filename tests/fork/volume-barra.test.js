@@ -10,7 +10,7 @@ const { EventEmitter } = require('events');
 const { createConsoleBootManager, SHELL_HOST_CS } = require('../../main/fork/console-boot');
 const { testarNivelVolume } = require('../../scripts/regressao/teclas-volume.cjs');
 
-async function vigia(t, onVolume) {
+async function vigia(t, onVolume, falhas = 0) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orb-barra-')), bin = path.join(dir, 'bin'), filhos = [], logs = [];
   t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
   fs.mkdirSync(bin);
@@ -23,7 +23,7 @@ async function vigia(t, onVolume) {
     registryAdapter: { getShellValue: () => '', setShellValue() {}, clearShellValue() {} },
     powerAdapter: { getActiveScheme: async () => null, listSchemes: async () => [], setActiveScheme: async () => true },
     explorerAdapter: { isShellRunning: async () => false },
-    spawnFn: (_f, args, opts) => { const c = new EventEmitter(); c.unref = () => {}; c.stdout = new EventEmitter(); c.stdout.setEncoding = () => {}; c.args = args; c.opts = opts; filhos.push(c); return c; }
+    spawnFn: (_f, args, opts) => { if (falhas-- > 0) throw Object.assign(new Error('spawn EBUSY'), { code: 'EBUSY' }); const c = new EventEmitter(); c.unref = () => {}; c.stdout = new EventEmitter(); c.stdout.setEncoding = () => {}; c.args = args; c.opts = opts; filhos.push(c); return c; }
   });
   await m.startup();
   for (let i = 0; i < 200 && !filhos.length; i++) await new Promise(r => setTimeout(r, 10));
@@ -37,6 +37,13 @@ test('barra: cada mudança chega ao Orbitals; linha estranha ou partida ao meio 
   c.stdout.emit('data', 'volume 34 0\r\nvolume 3');
   c.stdout.emit('data', '6 1\r\nlixo\r\nvolume 999 0\r\n');
   assert.deepEqual(vistos, [{ level: 34, muted: false }, { level: 36, muted: true }, { level: 100, muted: false }]);
+});
+
+test('barra: o vigia que o antivírus não deixa abrir tenta de novo sozinho', async t => {
+  const vistos = [], { c, logs } = await vigia(t, v => vistos.push(v), 2);
+  c.stdout.emit('data', 'volume 50 0\n');
+  assert.deepEqual(vistos, [{ level: 50, muted: false }]);
+  assert.equal(logs.filter(l => /did not start.*EBUSY/.test(l)).length, 2);
 });
 
 test('barra: erro ao desenhar fica no log e não sobe para o processo principal', async t => {

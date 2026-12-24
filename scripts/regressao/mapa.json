@@ -1962,8 +1962,8 @@
       "tela": "Perfil do jogo",
       "entrada": [
         {
-          "tecla": "Enter",
-          "botao": "A"
+          "js": "(() => { for (const s of BS_FORK_BRIDGE.getShelves()) for (const g of s.games || []) if (g.installed !== false && String((g.info || {}).overview || (g.info || {}).description || '').trim()) { FORK_CONSOLE.openGame(g, s); return g.title; } throw new Error('nenhum jogo com sinopse'); })()",
+          "pausa": 600
         }
       ],
       "espera": [

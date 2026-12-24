@@ -26,7 +26,7 @@ const { createGameNotesManager } = require('./game-notes');
 const { createCapturesManager } = require('./captures');
 const { createLocalLibraryManager } = require('./local-library');
 const { createExeIconManager } = require('./exe-icon');
-const { createLocalWatcher } = require('./local-watch');
+const { createLocalWatcher, safeFolders } = require('./local-watch');
 const { createWeeklyCheck } = require('./local-check');
 const { createLibraryChecks } = require('./library-checks');
 const { createLibraryScan, cleanEvery, everyMs } = require('./library-scan');
@@ -2668,11 +2668,7 @@ function init(d) {
   if (localWatch) localWatch.stop();
   localWatch = createLocalWatcher({
     // a folder saved before D4 (a whole disk, Program Files...) is not watched: a recursive watch would see the whole drive
-    getFolders: () => localLib.getFolders().filter(p => {
-      const why = dangerousRootReason(p, { appDataDir: dataDir, kind: 'save' });
-      if (why) logf('local-watch: not watching', p, '-', why);
-      return !why;
-    }),
+    getFolders: safeFolders({ list: () => localLib.getFolders(), reason: p => dangerousRootReason(p, { appDataDir: dataDir, kind: 'save' }), log: logf }),
     scan: () => localLib.scanNow(),
     isGameRunning: () => sessionActive || !!(d.isGameRunning && d.isGameRunning()),
     log: d.log,
@@ -2815,6 +2811,7 @@ function init(d) {
     },
     notify: recompNotify
   });
+  let perfilVisto = '', escaneioVisto = ''; // onChanged vem a cada favorito e jogo aberto, não só na troca de conta
   profiles = createProfiles({
     dataDir,
     log: d.log,
@@ -2823,8 +2820,11 @@ function init(d) {
     onChanged: v => {
       send('fork:profiles:changed', v);
       send('fork:activityChanged', { profile: v.active });
-      if (lojasContas) lojasContas.conferir().catch(e => logf('lojasContas', 'troca de perfil:', e.message)); // a conta da loja é por perfil (D11)
-      if (localCheck) localCheck.reschedule(); // a frequência da varredura é por conta
+      const trocou = v.active !== perfilVisto, freq = `${v.active}|${profiles.scanEvery()}`;
+      perfilVisto = v.active;
+      if (trocou && lojasContas) lojasContas.conferir().catch(e => logf('lojasContas', 'troca de perfil:', e.message)); // a conta da loja é por perfil (D11)
+      if (freq !== escaneioVisto && localCheck) localCheck.reschedule(); // a frequência da varredura é por conta
+      escaneioVisto = freq;
       if (repackAccessStateRef) repackAccessStateRef().then(st => send('fork:repackAccessChanged', st)).catch(e => logf('repackAccess onChanged:', e.message));
     }
   });

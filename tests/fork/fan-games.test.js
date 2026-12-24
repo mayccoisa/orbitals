@@ -72,6 +72,18 @@ test('local-library: pasta de Fan Games importa na plataforma fangames, permite 
     entries = mgr.getShelfEntries();
     assert.equal(entries.find(e => e.id === bEntry.id).platform, 'fangames');
 
+    // Fan Game que mudou de pasta (versão nova numa pasta própria): a busca acha e aceitar o achado da varredura conserta
+    const novaDir = path.join(fanRoot, 'Digimon Fan Game v2');
+    fs.renameSync(digimonDir, novaDir);
+    const mudou = (await mgr.scanNow()).found.find(x => x.mudouDeLugar);
+    assert.ok(mudou, 'a varredura não disse que o jogo mudou de lugar');
+    const aceito = await mgr.relinkGames([{ id: mudou.jogoId, novoCaminhoExe: mudou.caminhoExe, novoInstallDir: mudou.pastaRaiz }]);
+    assert.equal(aceito.relinked, 1, 'aceitar o achado da varredura foi recusado');
+    fs.renameSync(novaDir, digimonDir);
+    const perdidos = await mgr.searchLostGames();
+    assert.equal(perdidos.items.length, 1, 'a busca não olhou a pasta de Fan Games');
+    assert.equal((await mgr.relinkGames(perdidos.items)).relinked, 1);
+
     // Vincular atualizador (.exe e .bat) e recusar extensão inválida
     const bad = await mgr.setGameUpdater(dEntry.id, path.join(digimonDir, 'readme.txt'));
     assert.equal(bad.ok, false);

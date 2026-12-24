@@ -2,6 +2,54 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.39.0] - 2026-12-23
+
+### Destaques
+- **Recompilações sem o RecompLauncher:** quando sai versão nova, a página do jogo mostra Atualizar. O Orbitals baixa e recompila por trás, sem abrir outro programa, inclusive no Donkey Kong. Seus saves e configurações ficam.
+- **Escolha jogo por jogo o que recompila:** marque quais jogos recompilam de novo assim que são atualizados, em Configurações, Biblioteca, Recompilações ou no menu do jogo. Lá também dá para atualizar todas de uma vez.
+- **Contas da Epic Games e da GOG:** em Configurações, Biblioteca. A Biblioteca mostra também os jogos que você não instalou, e Instalar abre a loja certa. O login é na página da própria loja.
+- **Um cartão por jogo:** o jogo que você tem em mais de uma loja aparece uma vez só. Ao instalar ou jogar, você escolhe a loja.
+- **Escanear a biblioteca:** o Orbitals confere suas plataformas de tempos em tempos e diz quantos jogos entraram, quantos não encontrou e quantos são novos na Steam. Escaneie quando quiser e veja o histórico.
+- **Tela Nuvem:** veja os mods e os saves guardados na sua conta, por jogo e por aparelho.
+- **Conquistas com nível de caçador:** troféus refeitos, e cada conquista abre ao clicar, com raridade, data e a captura do momento. No jogo de PC, a lista aparece também no Guia rápido.
+
+### Modo Console
+- **Início novo para todos:** Start abre o Perfil e Select abre as Configurações. Em qualquer seção, B volta ao Início.
+- **Abas só com LB/RB ou clique:** as setas não param mais nos botões de aba e caem direto no conteúdo.
+- **Página do jogo com abas:** as mesmas em todo jogo, com o número de cada uma. A que não tem nada continua na tela, marcada como vazia.
+- **Fundo do jogo ajustado à tela:** a imagem se adapta à resolução do aparelho, sem ficar gigante.
+- **Configurações iguais às do modo Desktop:** mesmas categorias, nomes e ordem.
+- **Página do jogo na Loja:** ofertas e lançamentos abrem em tela cheia, com as imagens para passar e ampliar.
+- **Notícias, Coleções e Capturas mais limpas:** menos botões na tela, contorno inteiro no item escolhido e uma seta de cada lado da captura.
+- **Menu de opções do jogo:** rola com o controle, e todas as opções aparecem na tela do ROG Ally.
+- **Barra de volume:** quando o aparelho inicia direto no Orbitals, mudar o volume mostra o nível.
+
+### ROG Ally
+- **M1 e M2 não param mais:** o Orbitals regrava os dois botões quando um jogo abre ou fecha, na volta da suspensão e quando o Armoury Crate abre ou fecha. Vale para F13 e para Ctrl+Shift+G.
+- **Volume no boot em modo Console:** os botões funcionam logo depois de atualizar e voltam sozinhos se pararem.
+- **Modo dos analógicos pelo Guia:** a troca é sempre enviada ao controle, e de novo quando o Guia fecha ou um jogo abre.
+- **Ícones da Atividade:** voltam ao tamanho certo.
+
+### Modo Desktop
+- **Busca em Plataformas e Coleções:** a busca da Biblioteca agora funciona nas duas.
+- **Horas por plataforma:** a Steam não fica mais em 0 h.
+- **Abrir pasta local do jogo:** volta a funcionar no clique direito e, se a pasta não abrir, um aviso diz por quê.
+
+### Steam e jogos locais
+- **Downloads da Steam ao vivo:** porcentagem, velocidade, tempo restante e espaço livre. O download pausado diz por que parou, e o PC não dorme enquanto baixa.
+- **Atualizar e desinstalar pela página do jogo:** o botão Atualizar começa o download na hora. Arquivos do jogo que você trocou à mão voltam ao original; se o mod veio pelo Orbitals, ele abre a fila da Steam para não desfazer. Desinstalar mostra quanto espaço libera, e a Steam pede a confirmação final.
+- **Fan Games:** nova prateleira para jogos feitos por fãs. No menu de opções de um jogo local, escolha Mover para Fan Games.
+- **Atualizador por jogo:** em jogos locais e Fan Games, escolha o arquivo que atualiza o jogo.
+- **Avisos de atualização juntos:** vários jogos com versão nova viram um aviso só.
+
+### Melhorias e Correções
+- **Som e aviso na hora do print:** com o jogo aberto, o print toca o som e mostra "Captura salva", mesmo feito por outro programa.
+- **Janela de novidades mais limpa:** cada item mostra só o essencial, e "Ver detalhes" abre o texto inteiro.
+- **Excluir mod ou save:** é um ícone, com uma janela que explica o que acontece antes de apagar.
+- **Travada com HD parado:** com uma pasta de jogos num disco desligado ou em repouso, a tela congelava por vários segundos enquanto o Orbitals conferia a pasta. Corrigido.
+- **Música:** o YouTube Music abre com a primeira música pausada, em vez de começar sozinho, e as recomendações voltam a aparecer.
+- **Atualização do Orbitals:** o app não diz mais que a versão nova está sem pacote quando o pacote existe.
+
 ## [1.39.0-nightling.8] - 2026-12-23
 
 ### Novidades

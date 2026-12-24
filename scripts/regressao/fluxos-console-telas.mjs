@@ -251,7 +251,7 @@ export const FLUXOS_CONSOLE_TELAS = [
       await print(page, 'config-notas-detalhes');
       await page.keyboard.press('ArrowRight'); await page.waitForTimeout(150);
       await page.keyboard.press('ArrowDown'); await page.waitForTimeout(250);
-      if (!(await page.evaluate(`document.querySelector('.fk-upd-body').scrollTop > 20`))) return 'a seta para baixo não rolou as notas';
+      if (!(await ate(page, `document.querySelector('.fk-upd-body').scrollTop > 20`, 2000))) return 'a seta para baixo não rolou as notas';
       if (!(await page.evaluate(`!!document.querySelector('.fk-upd-btn-ok.fk-pad-focus')`))) return 'o Entendi perdeu o foco ao rolar';
       await page.keyboard.press('Escape');
       if (!(await ate(page, `!document.querySelector('.fk-upd-notes-modal') && ${linha} === ${JSON.stringify(v)}`, 3000))) return `B não voltou para a versão escolhida: notas ${await page.evaluate(`!!document.querySelector('.fk-upd-notes-modal')`)}, linha ${await page.evaluate(linha)}`;
@@ -292,7 +292,7 @@ export const FLUXOS_CONSOLE_TELAS = [
       })()`);
       if (m.cortado || m.largo || !m.dentro || m.margem !== 1) return `aviso fora do lugar: ${JSON.stringify(m)}`;
       await page.keyboard.press('ArrowDown'); await page.waitForTimeout(250);
-      if (!(await page.evaluate(`document.querySelector('.fk-upd-body').scrollTop > 20`))) return 'a seta para baixo não rolou as notas';
+      if (!(await ate(page, `document.querySelector('.fk-upd-body').scrollTop > 20`, 2000))) return 'a seta para baixo não rolou as notas';
       await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(250);
       if (!(await page.evaluate(`!!document.querySelector('.fk-upd-btn-later.fk-pad-focus')`))) return 'a seta para o lado não chegou em Mais tarde';
       await page.keyboard.press('Escape');

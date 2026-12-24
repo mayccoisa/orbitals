@@ -2,6 +2,54 @@
 
 What's new in each official **Orbitals Game** release (`mayccoisa/orbitals`), shown inside the app when a new version is available. Versions before 1.28.0 are only in Portuguese.
 
+## [1.39.0] · 2026-12-23
+
+### Highlights
+- **Recompilations without RecompLauncher:** when a new version comes out, the game page shows Update. Orbitals downloads and recompiles in the background without opening another program, including Donkey Kong. Your saves and settings stay.
+- **Choose game by game what recompiles:** pick which games recompile again as soon as they are updated, in Settings, Library, Recompilations or in the game menu. You can also update all of them at once there.
+- **Epic Games and GOG accounts:** in Settings, Library. The Library also shows the games you have not installed, and Install opens the right store. You sign in on the store's own page.
+- **One card per game:** a game you own in more than one store shows only once. When you install or play it, you choose the store.
+- **Library scan:** Orbitals checks your platforms from time to time and tells you how many games were added, how many were not found and how many are new on Steam. Scan whenever you want and see the history.
+- **Cloud screen:** see the mods and saves stored in your account, by game and by device.
+- **Achievements with a hunter level:** redone trophies, and each achievement opens on click, with rarity, date and the capture of the moment. For PC games, the list also shows in the Quick Guide.
+
+### Console mode
+- **New Home for everyone:** Start opens your Profile and Select opens Settings. From any section, B returns to Home.
+- **Tabs only with LB/RB or a click:** the arrows no longer stop on tab buttons and go straight to the content.
+- **Game page with tabs:** the same ones on every game, each with its count. A tab with nothing in it stays on screen, marked as empty.
+- **Game background fits the screen:** the picture adapts to the device's resolution instead of being blown up.
+- **Same Settings as Desktop mode:** same categories, names and order.
+- **Game page in the Store:** deals and upcoming games open full screen, with pictures to go through and enlarge.
+- **Cleaner News, Collections and Captures:** fewer buttons on screen, a full outline on the selected item and an arrow on each side of the capture.
+- **Game options menu:** it scrolls with the controller, and every option shows on the ROG Ally screen.
+- **Volume bar:** when the device starts straight into Orbitals, changing the volume shows the level.
+
+### ROG Ally
+- **M1 and M2 no longer stop:** Orbitals writes both buttons again when a game opens or closes, after sleep and when Armoury Crate opens or closes. It works with F13 and with Ctrl+Shift+G.
+- **Volume when starting in Console mode:** the buttons work right after an update and recover by themselves if they stop.
+- **Stick mode from the Guide:** the change is always sent to the controller, and again when the Guide closes or a game opens.
+- **Activity icons:** back to the right size.
+
+### Desktop mode
+- **Search in Platforms and Collections:** the Library search now works in both.
+- **Hours per platform:** Steam no longer stays at 0 h.
+- **Open the game's local folder:** works again from the right-click menu and, if the folder can't be opened, a notice says why.
+
+### Steam and local games
+- **Live Steam downloads:** percentage, speed, time left and free space. A paused download says why it stopped, and the PC does not sleep while downloading.
+- **Update and uninstall from the game page:** the Update button starts the download right away. Game files you replaced by hand go back to the original; if the mod came from Orbitals, it opens the Steam queue so the mod is not undone. Uninstall shows how much space it frees, and Steam asks for the final confirmation.
+- **Fan Games:** a new shelf for fan-made games. In a local game's options menu, choose Move to Fan Games.
+- **Updater per game:** for local games and Fan Games, choose the file that updates the game.
+- **Update notices together:** several games with a new version become a single notice.
+
+### Improvements and fixes
+- **Sound and notice when you take a screenshot:** with a game open, a screenshot plays the sound and shows "Capture saved", even when another program took it.
+- **Cleaner release notes window:** each item shows only the essentials, and "View details" opens the full text.
+- **Deleting a mod or save:** it is an icon, with a window that explains what happens first.
+- **Freeze with a sleeping drive:** with a games folder on a drive that was off or asleep, the screen froze for several seconds while Orbitals checked the folder. Fixed.
+- **Music:** YouTube Music opens with the first song paused instead of starting by itself, and recommendations show up again.
+- **Updating Orbitals:** the app no longer says the new version has no package when it does.
+
 ## [1.39.0-nightling.8] · 2026-12-23
 
 ### What's new
@@ -49,7 +97,7 @@ What's new in each official **Orbitals Game** release (`mayccoisa/orbitals`), sh
 
 ### What's new
 - **Same Settings in both modes:** Console mode now has the same categories and options as Desktop mode, with the same names and in the same order.
-- **Cleaner release notes window:** each item shows only the essentials. "Show details" opens the full text and, on a controller, up and down scroll the notes.
+- **Cleaner release notes window:** each item shows only the essentials. "View details" opens the full text and, on a controller, up and down scroll the notes.
 - **Sound and notice when you take a screenshot:** with a game open, a screenshot plays the sound and shows "Capture saved" in the corner, even with Silence in game on. It also works for screenshots taken by other programs, such as Game Bar, in your capture source folders. If a screenshot from the Orbitals shortcut fails, it tells you.
 - **Volume bar in Console mode:** when the device starts straight into Orbitals, changing the volume shows a bar with the level.
 

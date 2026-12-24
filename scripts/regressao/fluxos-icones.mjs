@@ -74,6 +74,10 @@ export const FLUXOS_ICONES = [
           const b = await page.evaluate(BARRAS);
           if (b.length) return `barra de rolagem do Windows em ${n}: ${b.join('; ')}`;
           await page.evaluate(`document.querySelectorAll('.fk-modal-backdrop').forEach(b => b._fkClose && b._fkClose())`);
+          if (await page.evaluate(`BS_FORK_BRIDGE.isGuideBlocked()`)) { // Guia rápido também mora no menu: aberto, ele segura todo clique dos casos seguintes
+            await page.keyboard.press('Escape');
+            if (!(await ate(page, `!BS_FORK_BRIDGE.isGuideBlocked()`, 4000))) return 'B não fechou o Guia rápido';
+          }
         }
         return null;
       } finally { await telaDoAlly(page, false); }

@@ -10,6 +10,20 @@
 const fs = require('fs');
 const path = require('path');
 
+// Com uma pasta fora do ar, sync() pede as pastas de novo a cada minuto. Conferir cada uma pergunta ao disco na thread
+// principal: a resposta de cada pasta vale até o app fechar, e o aviso no log sai uma vez só.
+function safeFolders({ list, reason, log = () => {} }) {
+  const seen = new Map();
+  return () => (list() || []).filter(Boolean).filter(p => {
+    if (!seen.has(p)) {
+      const why = reason(p) || '';
+      seen.set(p, why);
+      if (why) log('local-watch: not watching', p, '-', why);
+    }
+    return !seen.get(p);
+  });
+}
+
 function createLocalWatcher({
   getFolders,
   scan,
@@ -127,4 +141,4 @@ function createLocalWatcher({
   return { start, stop, refresh: sync, scanNow: () => runScan('manual'), _watched: () => [...watchers.keys()] };
 }
 
-module.exports = { createLocalWatcher };
+module.exports = { safeFolders, createLocalWatcher };
