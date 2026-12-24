@@ -1,0 +1,288 @@
+'use strict';
+// [FORK] Sites dentro do Orbitals (docs/APPS-CONSOLE-PLAN.md, fatias 3 a 5). Dois motores com os mesmos comandos: o do
+// próprio Orbitals (web-page.js) e o do Edge (web-edge.js), para vídeo protegido e para o Navegador.
+// A página roda isolada (sessão própria, sem ponte com o app) por cima da janela inteira. O foco do teclado fica na
+// tela do Orbitals, que é quem lê o controle; aqui chegam só comandos de uma lista fechada, repassados à página.
+
+const { t } = require('./i18n');
+const nav = require('./web-nav');
+const { createShellPage } = require('./web-page');
+const { toUrl } = require('./web-browser');
+
+const TV_UA = 'Mozilla/5.0 (SMART-TV; Linux; Tizen 6.0) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/4.0 Chrome/108.0.0.0 TV Safari/537.36';
+// site: página comum. B volta uma página, o analógico direito move o cursor e o texto entra pelo teclado na tela.
+// spatial: o site não entende bem as setas, então o Orbitals anda pelos itens (web-nav.js).
+// edge: motor do Edge. hosts com ponto na frente valem para o domínio inteiro; sem hosts, qualquer endereço (Navegador).
+const edge = { edge: true, site: true, spatial: true };
+const APPS = {
+  youtube: { url: 'https://www.youtube.com/tv', ua: TV_UA, hosts: ['www.youtube.com', 'youtube.com', 'consent.youtube.com', 'accounts.google.com', 'accounts.youtube.com'] },
+  ytmusic: { url: 'https://music.youtube.com/', site: true, spatial: true, hosts: ['music.youtube.com', 'www.youtube.com', 'consent.youtube.com', 'accounts.google.com', 'accounts.youtube.com', 'myaccount.google.com'] },
+  stremio: { url: 'https://web.stremio.com/', site: true, spatial: true, server: true, hosts: ['web.stremio.com'] },
+  netflix: { ...edge, url: 'https://www.netflix.com/browse', hosts: ['.netflix.com'] },
+  prime: { ...edge, url: 'https://www.primevideo.com/', hosts: ['.primevideo.com', '.amazon.com', '.amazon.com.br'] },
+  disney: { ...edge, url: 'https://www.disneyplus.com/', hosts: ['.disneyplus.com'] },
+  crunchyroll: { ...edge, url: 'https://www.crunchyroll.com/', hosts: ['.crunchyroll.com'] },
+  browser: { ...edge, browser: true }
+};
+const KEYS = {
+  up: ['ArrowUp', 38], down: ['ArrowDown', 40], left: ['ArrowLeft', 37], right: ['ArrowRight', 39],
+  ok: ['Enter', 13], back: ['Escape', 27], playpause: ['MediaPlayPause', 179]
+};
+const own = (o, k) => (Object.prototype.hasOwnProperty.call(o, String(k)) ? o[k] : null);
+
+function allowed(app, url) {
+  try {
+    const u = new URL(String(url || ''));
+    return u.protocol === 'https:' && !u.username && !u.port && app.hosts.includes(u.hostname);
+  } catch { return false; }
+}
+
+function createWebApps({ getWin, onChanged = () => {}, log = () => {}, WebContentsView = null, keepAwake = () => {}, server = null, edge: engine = null, browser = null }) {
+  let cur = null; // { id, app, page, win, state, shown, wanted, pointer, asks }
+
+  const emit = (id, state, extra) => onChanged({ id, state, ...extra });
+  const alive = c => !!(c && c.page && c.page.alive());
+  const live = () => alive(cur) && cur.shown;
+
+  // Toque ou clique na página leva o foco do Windows para ela, e aí o controle para de chegar ao Orbitals. O foco volta
+  // logo depois do clique; se ele caiu num campo de texto, a tela abre o teclado.
+  function tapped(me) {
+    if (Date.now() - (me.clicked || 0) < 500) return; // clique do cursor do controle: quem pediu já recebe a resposta
+    clearTimeout(me.tap);
+    me.tap = setTimeout(async () => {
+      if (cur !== me || !me.shown || !alive(me)) return;
+      me.page.focusShell();
+      if (!me.app.site) return;
+      try {
+        const edit = await me.page.run(nav.pageTapped) && await me.page.run(nav.pageField);
+        if (edit && cur === me && me.shown) emit(me.id, 'ready', { edit });
+      } catch (e) { log('[fork:web] toque', e.message); }
+    }, 250);
+  }
+
+  /** O que a página avisa. Só vale enquanto ela for a página aberta. */
+  function listeners(me) {
+    const mine = f => (...a) => { if (cur === me) f(...a); };
+    return {
+      load: mine(() => {
+        if (me.state === 'ready') { if (me.shown) me.page.focusShell(); return; } // outra página do mesmo site (login)
+        me.state = 'ready';
+        show(me);
+        emit(me.id, 'ready');
+      }),
+      fail: mine(code => {
+        log('[fork:web]', me.id, 'não abriu, código', code);
+        close('error', t('Não abriu. Confira a internet e tente de novo.'));
+      }),
+      gone: mine(() => { if (me.started) close('error', t('A página parou de responder.')); }),
+      tap: mine(() => tapped(me)),
+      closed: mine(() => close()),
+      nav: mine(p => { if (me.app.browser && browser && p.title) browser.visited(p).catch(e => log('[fork:web] recentes', e.message)); }),
+      ask: mine(q => { me.asks.add(q.n); emit(me.id, 'ask', { ask: q }); })
+    };
+  }
+
+  async function open({ id, force, url } = {}) {
+    const app = own(APPS, id);
+    if (!app || (app.edge && !engine)) return { ok: false, error: t('App desconhecido.') };
+    const target = app.browser ? toUrl(url) : app.url;
+    if (!target) return { ok: false, error: t('Escreva um endereço ou uma busca.') };
+    if (cur && cur.id === id && alive(cur)) { if (app.browser) cur.page.load(target); visible({ on: true }); return { ok: true, state: cur.state }; }
+    close();
+    const win = getWin();
+    if (!win || win.isDestroyed()) return { ok: false, error: t('Janela indisponível.') };
+    const me = cur = { id, app, win, state: 'loading', shown: false, wanted: true, pointer: false, asks: new Set(), dx: 0, dy: 0 };
+    me.page = app.edge ? engine.page({ id, app, win, on: listeners(me) }) : createShellPage({ id, app, win, allowed, log, WebContentsView, on: listeners(me) });
+    me.onReload = () => { if (cur === me) close(); }; // a tela recarregou ou caiu: ninguém mais fecharia a página
+    win.webContents.on('did-navigate', me.onReload);
+    win.webContents.on('render-process-gone', me.onReload);
+    keepAwake(true);
+    emit(id, 'loading');
+    if (app.server && server) {
+      const s = await server.ensure().catch(e => { log('[fork:web] servidor', e.message); return { ok: false }; });
+      if (cur !== me) { if (!cur || !cur.app.server) server.stop(); return { ok: false, closed: true }; } // fechou enquanto o servidor ligava
+      if (!s.ok && !force) { // avisa antes de abrir: por cima da página ninguém veria
+        close('note', s.missing ? t('Sem o programa do Stremio instalado neste PC, a maioria dos vídeos não toca.') : t('O servidor do Stremio não respondeu. Alguns vídeos podem não tocar.'));
+        return { ok: false, closed: true };
+      }
+    }
+    try { await me.page.start(); } catch (e) {
+      if (cur !== me) return { ok: false, closed: true };
+      log('[fork:web]', id, 'motor não abriu:', e.message);
+      close('error', e.code === 'sem-webview2' ? t('Falta o WebView2 da Microsoft neste PC. Ele vem com o Windows 11 e com o Edge.') : t('O Windows não deixou preparar esta página. Tente de novo.'));
+      return { ok: false, closed: true };
+    }
+    if (cur !== me) return { ok: false, closed: true };
+    me.started = true;
+    me.page.load(target);
+    return { ok: true, state: 'loading' };
+  }
+
+  function show(c) {
+    if (!alive(c)) return;
+    const on = c.wanted && c.state === 'ready';
+    if (c.app.edge) { if (c.shown !== on) c.page.show(on); } else c.page.show(c.wanted); // a do Edge é uma janela: só aparece pronta
+    c.shown = on;
+    if (on) c.page.focusShell();
+  }
+  /** Janela do Orbitals por cima: a página some sem fechar e sem perder o ponto do vídeo. */
+  function visible({ on } = {}) {
+    if (!cur) return { ok: false };
+    cur.wanted = !!on;
+    show(cur);
+    return { ok: true };
+  }
+
+  function press(page, name) {
+    const [key, code] = KEYS[name];
+    const ev = { key, code: key, windowsVirtualKeyCode: code, nativeVirtualKeyCode: code };
+    // Enter precisa do texto para acionar botão e formulário de página comum
+    const down = name === 'ok' ? { type: 'keyDown', text: '\r', ...ev } : { type: 'rawKeyDown', ...ev };
+    return Promise.all([page.cdp('Input.dispatchKeyEvent', down), page.cdp('Input.dispatchKeyEvent', { type: 'keyUp', ...ev })]);
+  }
+  const mouse = (page, type, at, extra) => page.cdp('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, ...extra });
+
+  /** Clique onde o cursor está. Devolve o campo de texto, se caiu num. */
+  async function clickAt(me) {
+    me.clicked = Date.now();
+    const b = { button: 'left', clickCount: 1 };
+    await mouse(me.page, 'mousePressed', me.at, { ...b, buttons: 1 });
+    await mouse(me.page, 'mouseReleased', me.at, b);
+    await new Promise(r => setTimeout(r, 120)); // a página põe o campo em foco depois do clique
+    if (cur !== me || me.page.loading()) return null;
+    const edit = await me.page.run(nav.pageTapped) && await me.page.run(nav.pageField);
+    return edit || null;
+  }
+
+  /** Devolve { edit } quando o A caiu num campo de texto: a tela abre o teclado e responde com text(). */
+  async function key({ key: k } = {}) {
+    const scroll = k === 'pgup' || k === 'pgdn';
+    if ((!scroll && !own(KEYS, k)) || !live()) return { ok: false };
+    const me = cur, { app, page } = me;
+    try {
+      if (!app.site) { if (!scroll) await press(page, k); return { ok: true }; }
+      if (k === 'back') {
+        me.pointer = false;
+        if (page.canBack()) page.back(); else close();
+        return { ok: true };
+      }
+      if (page.loading()) return { ok: true }; // a página está trocando: o comando cairia na próxima
+      if (scroll) { await page.run(nav.pageScroll, k); return { ok: true }; }
+      if (k === 'ok') {
+        const edit = me.pointer ? await clickAt(me) : await page.run(nav.pageField);
+        if (edit) return { ok: true, edit };
+        if (!me.pointer && !await page.run(nav.pageClick)) await page.run(nav.pageMedia, 'playpause'); // vídeo cheio, nada em foco
+        return { ok: true };
+      }
+      if (k !== 'playpause' && me.pointer) { me.pointer = false; await page.run(nav.pageCursor); }
+      if (k === 'playpause' || await page.run(nav.pageMove, k) === 'video') await page.run(nav.pageMedia, k);
+      return { ok: true };
+    } catch (e) {
+      log('[fork:web] comando', k, e.message);
+      return { ok: false };
+    }
+  }
+
+  /** Analógico direito: dx e dy em frações da tela. Um movimento por vez na página; o que chega no meio se soma. */
+  async function point({ dx, dy } = {}) {
+    const step = v => (Number.isFinite(v) ? Math.max(-0.2, Math.min(0.2, v)) : 0);
+    if (!live() || !cur.app.site) return { ok: false };
+    const me = cur;
+    me.dx += step(dx); me.dy += step(dy);
+    if (me.moving) return { ok: true };
+    me.moving = true;
+    try {
+      while ((me.dx || me.dy) && cur === me && me.shown && !me.page.loading()) {
+        const move = { dx: me.dx, dy: me.dy };
+        me.dx = me.dy = 0;
+        const at = await me.page.run(nav.pageCursor, move);
+        if (!at) break;
+        me.pointer = true; me.at = at;
+        await mouse(me.page, 'mouseMoved', at);
+        if (at.wheel) await mouse(me.page, 'mouseWheel', at, { deltaX: 0, deltaY: at.wheel });
+      }
+      return { ok: true };
+    } catch (e) {
+      log('[fork:web] cursor', e.message);
+      return { ok: false };
+    } finally { me.moving = false; me.dx = me.dy = 0; }
+  }
+
+  /** Texto do teclado na tela. Nunca vai para o log: pode ser senha. */
+  async function text({ text: v, submit } = {}) {
+    if (!alive(cur) || !cur.app.site || typeof v !== 'string' || v.length > 200) return { ok: false };
+    const { page } = cur;
+    try {
+      if (!await page.run(nav.pageSelect)) return { ok: false };
+      if (v) await page.insert(v); else await page.erase();
+      if (submit) await press(page, 'ok');
+      return { ok: true };
+    } catch (e) {
+      log('[fork:web] texto não entrou');
+      return { ok: false };
+    }
+  }
+
+  // ---- Navegador ----
+  const inBrowser = () => alive(cur) && cur.app.browser;
+  /** Favoritos, últimas páginas e a página aberta. */
+  async function browserState() {
+    if (!browser) return { ok: false };
+    const s = await browser.state(), now = inBrowser() ? cur.page.now() : null;
+    return { ok: true, ...s, page: now && /^https?:/.test(now.url) ? { ...now, favorite: s.favorites.some(f => f.url === now.url) } : null };
+  }
+  /** Sem endereço: a página aberta. */
+  async function favorite({ url, on } = {}) {
+    if (!browser) return { ok: false };
+    const page = url ? { url } : inBrowser() ? cur.page.now() : null;
+    if (!page || !await browser.favorite(page, !!on)) return { ok: false, error: on ? t('Não deu para guardar esta página.') : '' };
+    return browserState();
+  }
+  function go({ to } = {}) {
+    if (!inBrowser() || (to !== 'forward' && to !== 'reload')) return { ok: false };
+    cur.page.go(to);
+    return { ok: true };
+  }
+  /** Resposta a uma pergunta da página (baixar um arquivo, confirmar). Cada uma vale uma vez. */
+  function answer({ n, yes } = {}) {
+    if (!alive(cur) || !cur.asks.delete(String(n))) return { ok: false };
+    cur.page.answer(String(n), yes === true);
+    return { ok: true };
+  }
+  /** Sai das contas e apaga o que os sites do Navegador guardaram, e as últimas páginas. Os favoritos ficam. */
+  async function clear() {
+    const win = getWin();
+    if (!engine || !browser || !win || win.isDestroyed()) return { ok: false };
+    if (cur && cur.app.browser) close();
+    const idle = () => {};
+    const page = engine.page({ id: 'browser', app: APPS.browser, win, on: { load: idle, fail: idle, gone: idle, tap: idle, closed: idle, nav: idle, ask: idle } });
+    try {
+      await page.start();
+      await page.clear();
+      await browser.forget();
+      return browserState();
+    } catch (e) {
+      log('[fork:web] limpar', e.message);
+      return { ok: false, error: t('Não deu para limpar agora. Tente de novo.') };
+    } finally { page.close(); }
+  }
+
+  function close(state = 'closed', message = '') {
+    const c = cur;
+    if (!c) return { ok: true };
+    cur = null;
+    clearTimeout(c.tap);
+    keepAwake(false);
+    if (c.app.server && server) server.stop();
+    try {
+      if (!c.win.isDestroyed()) for (const ev of ['did-navigate', 'render-process-gone']) c.win.webContents.removeListener(ev, c.onReload);
+      c.page.close();
+    } catch (e) { log('[fork:web] fechar', e.message); }
+    emit(c.id, state, message ? { message } : {});
+    return { ok: true };
+  }
+
+  return { open, visible, key, point, text, answer, go, browserState, favorite, clear, close: () => close(), dispose: () => { close(); if (engine) engine.dispose(); } };
+}
+
+module.exports = { createWebApps, allowed, APPS, KEYS };

@@ -378,7 +378,7 @@ module.exports = {
   "Nenhum arquivo de atualização configurado para este jogo.": "No update file configured for this game.",
   "Arquivo de atualização não encontrado.": "Update file not found.",
 
-  // Apps do Console: Arquivos
+  // Apps do Console: Arquivos e sites
   "Escreva um nome.": "Type a name.",
   "O nome é longo demais.": "The name is too long.",
   "O nome não pode ter barra nem : * ? \" < > |": "The name can't contain slashes or : * ? \" < > |",
@@ -405,5 +405,18 @@ module.exports = {
   "Há dois itens com o mesmo nome na seleção.": "Two selected items have the same name.",
   "Pasta de rede: por aqui ela só pode ser vista.": "Network folder: here it can only be viewed.",
   "Só arquivos .zip podem ser extraídos por aqui.": "Only .zip files can be extracted here.",
-  "O arquivo zip está vazio.": "The zip file is empty."
+  "O arquivo zip está vazio.": "The zip file is empty.",
+  "App desconhecido.": "Unknown app.",
+  "Janela indisponível.": "Window unavailable.",
+  "Não abriu. Confira a internet e tente de novo.": "It didn't open. Check your internet and try again.",
+  "A página parou de responder.": "The page stopped responding.",
+  "Sem o programa do Stremio instalado neste PC, a maioria dos vídeos não toca.": "Without the Stremio program installed on this PC, most videos won't play.",
+  "O servidor do Stremio não respondeu. Alguns vídeos podem não tocar.": "The Stremio server didn't respond. Some videos may not play.",
+  "Escreva um endereço ou uma busca.": "Type an address or a search.",
+  "Falta o WebView2 da Microsoft neste PC. Ele vem com o Windows 11 e com o Edge.": "Microsoft WebView2 is missing on this PC. It comes with Windows 11 and with Edge.",
+  "O Windows não deixou preparar esta página. Tente de novo.": "Windows didn't allow this page to be prepared. Try again.",
+  "Não deu para guardar esta página.": "Couldn't save this page.",
+  "Não deu para limpar agora. Tente de novo.": "Couldn't clear it right now. Try again.",
+  "Download concluído": "Download finished",
+  "O download não terminou": "The download didn't finish"
 };
