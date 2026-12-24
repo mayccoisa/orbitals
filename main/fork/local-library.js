@@ -654,7 +654,7 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
 
     // todos os .exe das pastas monitoradas, uma vez só
     const exeIndex = new Map();
-    for (const pasta of s.pastas) {
+    for (const pasta of [...s.pastas, ...(s.pastasFanGames || [])]) {
       if (!(await fsx.isDir(pasta))) continue;
       progress({ phase: 'lost', folder: pasta });
       for (const file of await safeEnumerateExes(pasta, 5)) {
@@ -730,7 +730,7 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
       } else {
         exe = path.resolve(exe);
         dir = path.resolve(it.novoInstallDir ? String(it.novoInstallDir) : path.dirname(exe));
-        if (!exeAllowed(exe) || !s.pastas.some(p => isInside(dir, p))) { rejected++; continue; }
+        if (!exeAllowed(exe) || ![...s.pastas, ...(s.pastasFanGames || [])].some(p => isInside(dir, p))) { rejected++; continue; }
       }
       if (!/\.exe$/i.test(exe) || !isInside(exe, dir) || gameDirReason(dir)) { rejected++; continue; }
       const st = await fsx.statOrNull(exe);
@@ -952,7 +952,7 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
     const g = s.games.find(item => item.id === id);
     if (!g || g.uninstalled || gameDirReason(g.installDir) || !isInside(g.exePath, g.installDir)) return null;
     const root = path.resolve(g.installDir);
-    if (s.pastas.some(p => isSameOrInside(p, root))
+    if ([...s.pastas, ...(s.pastasFanGames || [])].some(p => isSameOrInside(p, root))
       || s.games.some(other => other !== g && isInside(other.exePath, root))) return null;
     if (measuring && measuring.id === id && measuring.root === root) return measuring.promise;
     const job = { id, root };

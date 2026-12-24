@@ -36,7 +36,8 @@ async function desinstalar(page, h, tema) {
         await page.setViewportSize({ width: w, height: a }); await page.waitForTimeout(400);
         for (const k of ['ArrowUp', 'ArrowDown']) for (let i = 0; i < 9; i++) { await page.keyboard.press(k); await page.waitForTimeout(90); }
         await page.waitForTimeout(300);
-        const v = await page.evaluate(`(() => { const e = document.querySelector('.fkgm [data-gm-act="uninstall"]'), r = e.getBoundingClientRect(), f = document.querySelector('.fkgm-foot').getBoundingClientRect(), n = document.elementFromPoint(r.left + r.width / 2, r.bottom - 6); return { foco: e.classList.contains('fx-focus'), base: r.bottom, rodape: f.top, porCima: !!n && e.contains(n) }; })()`);
+        const v = await page.evaluate(`(() => { const e = document.querySelector('.fkgm [data-gm-act="uninstall"]'), r = e.getBoundingClientRect(), f = document.querySelector('.fkgm-foot').getBoundingClientRect(), n = document.elementFromPoint(r.left + r.width / 2, r.bottom - 6); return { foco: e.classList.contains('fx-focus'), base: r.bottom, rodape: f.top, porCima: !!n && e.contains(n), emCima: n ? n.tagName + '#' + n.id + '.' + n.className : '' }; })()`);
+        if (!v.foco || v.base > v.rodape || !v.porCima) await foto('0-escondido-' + w);
         if (!v.foco || v.base > v.rodape || !v.porCima) return `Desinstalar escondido em ${w}x${a}: ${JSON.stringify(v)}`;
       }
       await foto('1-menu');

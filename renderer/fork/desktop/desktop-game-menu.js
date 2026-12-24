@@ -27,6 +27,7 @@
     }
     if (g.kind === 'rom' && shelf && shelf.hasEmulator && has.launchEmulator) out.push({ id: 'emu', label: shelf.emulatorName ? t('Abrir {emulador}', { emulador: shelf.emulatorName }) : t('Abrir emulador') });
     if (g.kind === 'rom' && g.file && has.artStudio) out.push({ id: 'studio', label: 'Art Studio' });
+    if (has.recomp) out.push({ id: 'recomp-now', label: has.recomp.now.title }, { id: 'recomp-auto', label: `${has.recomp.auto.title}: ${has.recomp.auto.sub}` });
     if (has.uninstall) out.push({ id: 'uninstall', label: t('Desinstalar da Steam') });
     return out;
   }
@@ -40,6 +41,7 @@
       openGameFolder: !!fork.openGameFolder, localOpenFolder: !!fork.localOpenFolder,
       localPickUpdater: !!fork.localPickUpdater, localClearUpdater: !!fork.localClearUpdater, localSetPlatform: !!fork.localSetPlatform,
       launchEmulator: !!app().launchEmulator, artStudio: !!app().artStudio,
+      recomp: root.FORK_RECOMP && root.FORK_RECOMP.menu ? root.FORK_RECOMP.menu(st.game) : null,
       uninstall: !!(unst() && unst().can(st.game))
     });
     const r = anchor ? anchor.getBoundingClientRect() : { right: innerWidth - 32, bottom: 120 };
@@ -113,6 +115,9 @@
         if (root.FORK_BG_ACTIVITY && root.FORK_BG_ACTIVITY.toast) root.FORK_BG_ACTIVITY.toast(msg, st.game.title || '', { kind: 'err', dedupeMs: 1500 });
         else console.warn('[fork:desktop-menu] abrir pasta:', msg);
       });
+    }
+    if (act === 'recomp-now' || act === 'recomp-auto') {
+      return root.FORK_RECOMP.menuRun(st.game, act).then(msg => { if (root.FORK_BG_ACTIVITY && root.FORK_BG_ACTIVITY.toast) root.FORK_BG_ACTIVITY.toast(msg, st.game.title || '', { dedupeMs: 1500 }); });
     }
     if (act === 'pick-updater' && fork.localPickUpdater) {
       return fork.localPickUpdater(st.game.id).then(r => {

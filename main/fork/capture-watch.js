@@ -9,7 +9,7 @@ const FRESH_MS = 20000; // arquivo antigo copiado para a pasta não é print nov
 const OWN_MS = 60000;
 
 function createCaptureWatch({
-  getFolders, isImage, onShot, log = () => {},
+  getFolders, isImage, onShot, log = () => {}, wake = null, // wake: acorda o disco fora da thread principal antes de conferir e vigiar
   watchImpl = (dir, cb) => fs.watch(dir, { persistent: false }, cb),
   stat = f => fs.promises.stat(f),
   wait = ms => new Promise(r => setTimeout(r, ms)),
@@ -39,11 +39,18 @@ function createCaptureWatch({
       last = st.size;
       await wait(120);
     }
+    if (wake) await wake();
     if (!stopped) onShot(file);
   }
 
   // Chamado ao abrir, ao começar um jogo e ao trocar as pastas: a do Windows só nasce com o primeiro print.
+  // HD em repouso segura o fs.watch e a conferência da pasta por segundos: com `wake`, a espera acontece antes, em paralelo.
   function sync() {
+    if (stopped) return;
+    if (!wake) { attach(); return; }
+    wake().then(attach).catch(e => log('[fork:capture-watch]', e.message));
+  }
+  function attach() {
     if (stopped) return;
     const wanted = new Map((getFolders() || []).filter(Boolean).map(d => [key(d), d]));
     for (const [k, w] of watchers) if (!wanted.has(k)) { watchers.delete(k); w.close(); }

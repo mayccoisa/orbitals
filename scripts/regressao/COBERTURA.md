@@ -1,7 +1,7 @@
 # Cobertura da suíte de tela do Orbitals Game
 
 Mapa das áreas do produto contra os casos de `scripts/regressao/` (input em `mapa.json`, fluxos em `fluxos*.mjs`).
-Áreas tiradas dos módulos de `renderer/`, `renderer/fork/` e `main/fork/`. Atualizado em 06/12/2026 (rodada 4).
+Áreas tiradas dos módulos de `renderer/`, `renderer/fork/` e `main/fork/`. Atualizado em 23/12/2026 (v1.39.0).
 
 Legenda: **core** é o que a suíte tem que cobrir primeiro; "sem caso" é lacuna conhecida; "aparelho real" vai para a
 lista de conferência do dono, com o motivo de não dar para automatizar.
@@ -63,18 +63,19 @@ jogo de loja (Steam, Epic, Xbox), que passa pelo launcher da loja.
 | Troca de perfil e contas | `renderer/fork/accounts/`, `main/fork/profiles.js` | `con-d11-*`, `con-perfil-*`, `con-view-perfil-rt`, `con-perfil-editorial` | parcial; trocar de conta sem caso |
 | Coleções | `renderer/fork/collections/`, `main/fork/collections.js` | `fluxo-console-colecoes-sugestoes`, `con-biblioteca-rt-aba` | parcial; Desktop sem caso |
 | Capturas | `renderer/fork/captures/`, `main/fork/captures.js`, `video-recorder.js` | `fluxo-desk-loja-capturas-sob-demanda` (abre pelo menu do Desktop, carregada sob demanda), `con-capturas-visualizador-tela-cheia`, `con-guia-capturas-abre-tela-console`, `pad-lateral-jogo-captura-*` | parcial; gravar captura é aparelho real (atalho global durante o jogo) |
-| Conquistas | `renderer/fork/achievements/`, `main/fork/achievements*.js`, `achievement-toast.js` | `pad-lateral-jogo-conquistas-filtro` | parcial; desbloqueio real é aparelho real (emulador com RetroAchievements) |
+| Conquistas | `renderer/fork/achievements/`, `main/fork/achievements*.js`, `achievement-toast.js` | `pad-lateral-jogo-conquistas-filtro`, `fluxo-console-conquista-detalhe`, `fluxo-desk-conquista-detalhe` (nível de caçador, troféus e detalhe) | parcial; desbloqueio real é aparelho real (emulador com RetroAchievements) |
 | Loja e Wishlist | `renderer/fork/store/`, `desktop-lojas.js` | `con-loja-rt-aba`, `fluxo-desk-loja-capturas-sob-demanda` (abre pelo menu do Desktop, carregada sob demanda) | parcial; ofertas vêm de feed externo, precisam de dado falso |
 | Contas das lojas (Epic e GOG) | `main/fork/lojas-contas.js`, `main/fork/lojas/`, `renderer/fork/util/lojas-contas.js`, `mesmo-jogo.js` | `fluxo-con-lojas-primeiro-uso` (login no primeiro uso), `fluxo-con-lojas-contas`, `fluxo-desk-lojas-contas` (entrar, biblioteca, página do jogo, escolha da loja no Instalar, sair) | coberto com loja falsa; login real e abrir o programa da loja são conferência do dono |
-| Notícias | `main/fork/news*.js` | `fluxo-desk-idioma-en` (só idioma) | sem caso de leitura; feed externo, precisa de dado falso |
+| Notícias | `main/fork/news*.js`, `theme/console-news.js` | `fluxo-console-noticias-foco`, `fluxo-desk-idioma-en` | coberto no Console com notícia falsa; Desktop só idioma |
 | Repacks | `main/fork/repack-hub.js` | sem caso | depende de fonte externa |
 | Memory Card e Cloud (SaveVault, Hub Sync) | `renderer/fork/memorycard/`, `renderer/fork/cloud/`, `main/fork/savevault.js`, `hub-sync.js` | `pad-lateral-jogo-saves-confirma`, `fluxo-desk-config-secoes` | parcial; sincronizar é aparelho real (conta e rede) |
-| Atualização | `renderer/fork/updater/`, `main/fork/auto-updater.js` | sem caso | próximo: release falsa servida em localhost; a semente hoje desliga a busca |
+| Tela Nuvem | `renderer/fork/cloud/cloud-storage.js`, `main/fork/cloud-storage.js` | `fluxo-console-nuvem`, `fluxo-desk-nuvem` | coberto com uma nuvem falsa: lista, busca, mods, atualizar e abrir o jogo |
+| Atualização | `renderer/fork/updater/`, `main/fork/auto-updater.js` | `fluxo-aviso-atualizacao-*`, `fluxo-console-novidades`, `fluxo-desk-novidades` | aviso e notas cobertos; baixar e trocar a versão é aparelho real |
 | Prateleira 3D e temas | `renderer/shelf*`, `renderer/fork/theme/`, `themefx.js` | `pad-prateleira-*`, `pad-tema-corrida`, `con-tema-ida-volta`, `fluxo-desk-menu-rapido` | coberto no input |
-| Notificações | `renderer/fork/notifications/`, `main/fork/notifications.js` | sem caso | |
-| Música | `renderer/fork/music/`, `main/fork/music-hub.js`, `ytmusic-local.js` | sem caso | depende de YouTube Music, aparelho real |
+| Notificações | `renderer/fork/notifications/`, `main/fork/notifications.js` | `fluxo-console-inicio-x-notificacoes`, `fluxo-console-notif-silenciar-em-jogo`, `fluxo-*-conquista-aviso`, `fluxo-console-conquista-leva`, `fluxo-console-print-de-fora` | coberto |
+| Música | `renderer/fork/music/`, `main/fork/music-hub.js`, `ytmusic-local.js` | testes de unidade (`companion-apps`) | depende de YouTube Music, aparelho real |
 | Mods, manuais e encartes | `main/fork/mods.js`, `game-manuals.js` | `pad-lateral-jogo-mods`, `pad-lateral-jogo-manual-encartes` | parcial |
-| Recompilações | `renderer/fork/recomp/`, `main/fork/recomp-*.js` | sem caso | precisa de recomp instalada |
+| Recompilações | `renderer/fork/recomp/`, `main/fork/recomp-*.js` | `fluxo-console-config-recomp`, `fluxo-desk-config-recomp`, `fluxo-console-recompilar`, `fluxo-desk-recompilar` | coberto com um RecompLauncher falso (aberto) e um compilador falso; compilar um jogo de verdade é aparelho real |
 | Desinstalar jogo da Steam | `main/fork/steam-uninstall.js`, `renderer/fork/downloads/steam-uninstall.js` | `fluxo-con-steam-desinstalar`, `fluxo-desk-steam-desinstalar` | coberto com uma Steam falsa; a janela de confirmação da Steam é aparelho real |
 | Downloads Steam e emuladores | `renderer/fork/downloads/`, `main/fork/steam-downloads.js`, `steam-content-log.js`, `steam-live.js`, `emu-download.js` | `fluxo-con-steam-estados`, `fluxo-desk-steam-estados`, `fluxo-con-steam-ao-vivo`, `fluxo-desk-steam-ao-vivo` | estados cobertos com uma pasta falsa da Steam; baixar de verdade e emuladores são aparelho real (Steam e rede) |
 | Overlay em jogo e desempenho | `renderer/fork/overlay/`, `perf-overlay.js` | sem caso | aparelho real (jogo em tela cheia) |
@@ -93,3 +94,9 @@ jogo de loja (Steam, Epic, Xbox), que passa pelo launcher da loja.
   levava ao Console. Conserto em `renderer/fork/util/modo-sessao.js` (recarga mantém o modo em uso) e o caso do idioma
   confere o tema depois da recarga. A semente grava `startMode` do tema da rodada, então o boot não precisa mais do
   contorno dos 8 s.
+
+## Modo quieto
+
+`rodar.mjs --quieto` roda com as janelas fora da tela e sem foco, para testar com alguém usando o PC. Ficam de fora os
+casos marcados com `janela` (abrem janela ou mandam tecla de verdade pelo Windows); `--listar` mostra o que vai rodar.
+Depois de uma falha o app sobe de novo, para a tela que ela deixou não reprovar os casos seguintes.

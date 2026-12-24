@@ -230,7 +230,7 @@
         if (r && r.state) snap.local = r.state;
         return t('Preferência salva.');
       }
-      if (ns === 'recomp') return root.FORK_RECOMP_SETROWS.setCompile(f, snap, t);
+      if (ns === 'recomp') return root.FORK_RECOMP_SETROWS.setGame(f, snap, key, t);
       cfg[ns] = cfg[ns] || {};
       const cur = cfg[ns][key] !== false;
       cfg[ns][key] = !cur;
@@ -247,6 +247,7 @@
       if (r && r.state) snap.local = r.state;
       return t('Pasta removida.');
     }
+    if (id.startsWith('recompFile:')) return root.FORK_RECOMP_SETROWS.pickFile(f, snap, id, t);
     if (id.startsWith('rmrecomp:')) {
       if (!f.recompRemoveDir) return '';
       const r = await f.recompRemoveDir(id.slice(9));

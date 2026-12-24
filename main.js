@@ -925,7 +925,7 @@ async function buildLibrary() {
   }
   // [FORK] the catalog cover beats the generated one (never the one the user chose); `recomp` carries version and update
   const recompGame = g => { const x = pcGame(g), c = !pccovers.cover(g.id) && fork.recompCover(g.id); if (c) x.art.front = fileUrl(c);
-    x.recomp = { version: g.version || g.tag || '', latest: g.latest || '', update: !!g.update, repo: g.repo || '', manual: !!g.manual, ...(g.catalog ? { platforms: g.catalog.platforms, genres: g.catalog.genres, released: g.catalog.released, blurb: g.catalog.blurb } : {}) }; return x; };
+    x.recomp = { version: g.version || g.tag || '', latest: g.latest || '', update: !!g.update, repo: g.repo || '', manual: !!g.manual, rebuild: g.rebuild || null, ...(g.catalog ? { platforms: g.catalog.platforms, genres: g.catalog.genres, released: g.catalog.released, blurb: g.catalog.blurb } : {}) }; return x; };
   if (recompRaw.length) shelves.push({ id: 'recomp', kind: 'steam', name: 'Recompilações', games: recompRaw.map(recompGame).sort((a, b) => String(a.title).localeCompare(String(b.title), undefined, { sensitivity: 'base' })) }); // [FORK]
   if (onCustom.length) shelves.push({ id: 'custom', kind: 'steam', name: 'Custom', games: onCustom.map(pcGame).sort((a, b) => String(a.title).localeCompare(String(b.title), undefined, { sensitivity: 'base' })) });
   const apps = [];
@@ -2188,7 +2188,7 @@ async function hydratePcGamesOnDemand() {
   for (const g of list) { const t = ownTitle(g.id); if (t) { g.fileTitle = g.title; g.title = t; } }
   if (list.length) pcgames.remember(list);
 }
-handle('launch:pc', async ({ id }) => { coversForGame(); /* (beta.14) */
+handle('launch:pc', async ({ id }) => { fork.recompBusyCheck(id); /* [FORK] */ coversForGame(); /* (beta.14) */
   let g = pcgames.byId(id);
   if (!g) { await hydratePcGamesOnDemand(); g = pcgames.byId(id); }
   if (!g) throw new Error("That game isn't on the shelf any more. The shelf is refreshing; try again in a moment.");

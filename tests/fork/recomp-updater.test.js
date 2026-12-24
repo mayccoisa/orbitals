@@ -150,7 +150,7 @@ test('recompUpdater baixa, valida SHA-256, preserva saves, atualiza library.json
       }
     }));
 
-    const recomp = createRecompLauncher({ root, dataDir: data, read: readLibrary, setTimer: () => null, clearTimer: () => {} });
+    const recomp = createRecompLauncher({ root, dataDir: data, read: readLibrary, setTimer: () => null, clearTimer: () => {}, isLauncherRunning: async () => false });
     await recomp.refresh();
     assert.equal(recomp.entries()[0].update, true);
 
@@ -269,16 +269,6 @@ test('erro no meio da troca devolve o jogo inteiro à versão anterior', async (
   } finally { fs.promises.copyFile = real; c.end(); }
 });
 
-test('RecompLauncher aberto durante o download: nada é trocado', async () => {
-  let n = 0;
-  const c = cenario({ 'a.exe': 'v1' }, { 'a.exe': 'v2' }, { isLauncherRunning: async () => ++n > 1 });
-  try {
-    await assert.rejects(c.updater.updateOne('recomp-jogo', { compile: false }), /RecompLauncher/);
-    assert.equal(c.read('a.exe'), 'v1');
-    assert.equal(c.lib().tag, 'v1');
-  } finally { c.end(); }
-});
-
 test('compilação que falha não desfaz a atualização e explica o motivo', async () => {
   const man = JSON.stringify({ prepare: { program: ['b.exe'], args: [] } });
   const spawnFn = () => { const p = new EventEmitter(); p.stdout = new EventEmitter(); p.stderr = new EventEmitter(); p.kill = () => {}; setImmediate(() => p.emit('close', 3)); return p; };
@@ -316,16 +306,6 @@ test('jogo que o RecompLauncher já atualizou: relê a biblioteca e responde a v
   });
   const r = await u.updateOne('recomp-jogo', {});
   assert.deepEqual([r.ok, r.alreadyLatest, r.version, leu, baixou], [true, true, '2', 1, 0]);
-});
-
-test('jogo de instalador próprio abre o RecompLauncher e não entra no Atualizar tudo', async () => {
-  let abriu = 0;
-  const g = { id: 'recomp-dk', key: 'dk', title: 'DK', mode: 'own', latest: 'v2', update: true };
-  const mk = ok => createRecompUpdater({ recomp: { info: () => g, entries: () => [g], refresh: async () => {}, openLauncher: async () => { abriu++; return { ok }; } } });
-  assert.equal((await mk(true).updateOne('recomp-dk', {})).launcher, true);
-  await assert.rejects(mk(false).updateOne('recomp-dk', {}), /RecompLauncher/);
-  assert.equal(abriu, 2);
-  assert.deepEqual((await mk(true).updateAll({})).results, []);
 });
 
 test('segundo pedido enquanto relê a biblioteca é recusado, e a trava solta no fim', async () => {

@@ -54,6 +54,9 @@ function dangerousRootReason(dir, { appDataDir = '', kind = 'media' } = {}) {
   const raw = String(dir).trim();
   if (DEVICE_PREFIX.test(raw)) return 'Caminho de dispositivo (\\\\?\\ ou \\\\.\\) não é permitido.';
   if (!path.isAbsolute(raw) || !/^([a-zA-Z]:[\\/]|[\\/]{2}[^\\/?.][^\\/]*[\\/][^\\/]+)/.test(raw)) return 'Use um caminho completo (ex.: D:\\Capturas).';
+  // Raiz de disco se decide pelo texto: perguntar ao Windows acorda um HD parado e segura a thread (26,7 s em 23/12/2026)
+  const lexical = path.resolve(raw);
+  if (path.parse(lexical).root.toLowerCase() === lexical.toLowerCase()) return 'Não é permitido usar a raiz de um disco.';
   // 8.3 names (C:\PROGRA~1, C:\Users\WEON-A~1) and junctions resolve to their real place before comparing
   const abs = resolveNativeRealpath(raw);
   const withSep = (abs.endsWith(path.sep) ? abs : abs + path.sep).toLowerCase();

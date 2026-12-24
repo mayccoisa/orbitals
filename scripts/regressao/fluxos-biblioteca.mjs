@@ -124,7 +124,9 @@ async function varredura(page, h, tema, botao) {
       await page.evaluate(`FORK_LAYOUT_RECOMP_HUB.render()`); // o menu lateral redesenhado não pode levar o aviso embora
       if (!(await page.evaluate(`!!document.querySelector('.rc-side .fk-bg-pill.is-click.on')`))) return 'o aviso sumiu quando o menu lateral redesenhou';
     }
-    await pill.click({ timeout: 5000 });
+    // com poucos jogos a varredura pode acabar antes do clique, e aí a janela já abriu sozinha com o resultado
+    const aberta = () => page.evaluate(`!!document.querySelector('${VB} .fkvb-body')`);
+    if (!(await aberta())) try { await pill.click({ timeout: 5000 }); } catch (e) { if (!(await aberta())) throw e; }
     if (!(await ate(page, `!!document.querySelector('${VB} .fkvb-body')`))) return 'clicar no aviso não abriu a janela';
     if (!(await ate(page, `!!document.querySelector('${VB} .fkvb-tiles')`, 60000))) return 'a janela não virou resultado';
     const r = await page.evaluate(`boxshelf.fork.localChecksList().then(l => ({ n: l.length, e: l[0], tiles: [...document.querySelectorAll('${VB} .fkvb-tile b')].map(x => +x.textContent), locais: BS_FORK_BRIDGE.getShelves().find(s => s.id === 'local').games.length }))`);
@@ -167,7 +169,9 @@ async function varredura(page, h, tema, botao) {
     if (!(await ate(page, `/Balatro/.test((document.querySelector('${VB} .fkvb-names') || {}).textContent || '')`))) return 'abrir a Steam não listou os novos';
     const p3 = await printVarredura(page, tema, 'resultado'); if (p3) return p3;
     await page.keyboard.press('Escape');
-    return (await ate(page, `!document.querySelector('#fkLibraryScan')`)) ? null : 'Voltar não fechou a janela';
+    if (!(await ate(page, `!document.querySelector('#fkLibraryScan')`))) return 'Voltar não fechou a janela';
+    await page.waitForTimeout(500); // o escudo de clique de quem acabou de fechar a janela
+    return null;
   } finally { fs.rmSync(novo, { recursive: true, force: true }); }
 }
 

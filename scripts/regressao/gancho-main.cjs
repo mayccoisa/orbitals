@@ -24,6 +24,13 @@ Module._load = function (req, parent, isMain) {
     };
     m.__e2e = true;
   }
+  // Recompilações: a biblioteca é a falsa da pasta isolada (nunca a de quem roda) e o RecompLauncher conta como aberto
+  if (m && !m.__e2e && typeof m.createRecompLauncher === 'function' && process.env.ORBITALS_DATA_DIR) {
+    const orig = m.createRecompLauncher;
+    m.defaultRoot = () => require('path').join(process.env.ORBITALS_DATA_DIR, 'rl-falso');
+    m.createRecompLauncher = opts => orig({ ...opts, isLauncherRunning: async () => true });
+    m.__e2e = true;
+  }
   return m;
 };
 global.__e2eCache = Module._cache;

@@ -3,8 +3,8 @@
 //
 // RecompLauncher (a Tauri app, like Quiver Launcher 4) keeps its library in %APPDATA%\com.recomplauncher.app\library.json
 // ("format": 4): settings.library_dir is where it installs, and "installed" has one entry per game with its GitHub repo,
-// the tag installed, the game folder ("path") and its program ("exe", relative to the folder or absolute). Read only:
-// Orbitals never writes RecompLauncher's files.
+// the tag installed, the game folder ("path") and its program ("exe", relative to the folder or absolute). This module
+// only reads it; what Orbitals updated by itself is written by recomp-own.js, never while RecompLauncher is open.
 //
 // The file is ~9 MB on the owner's PC (it also lists every ROM it found), so it is read and parsed in a worker thread,
 // with RecompLauncher's own cache (the releases it last saw, its catalog). The shelf asks for the last list
@@ -48,7 +48,7 @@ function parseLibrary(lib) {
       id, source: 'recomp', key: rawId, title: str(e.name, 120) || rawId, dir,
       repo: str(e.repo, 200), version: str(e.version, 60) || str(e.tag, 60), tag: str(e.tag, 60),
       asset: str(e.asset, 240), mode: str(e.mode, 40), setUp: str(e.set_up, 60),
-      rebuildAfterUpdate: !!e.rebuild_after_update,
+      rebuildAfterUpdate: typeof e.rebuild_after_update === 'boolean' ? e.rebuild_after_update : null, // null: never chosen there
       setupInputs: e.setup_inputs && typeof e.setup_inputs === 'object' && !Array.isArray(e.setup_inputs) ? { ...e.setup_inputs } : null,
       prepareOpts: e.prepare_opts && typeof e.prepare_opts === 'object' && !Array.isArray(e.prepare_opts) ? { ...e.prepare_opts } : null,
       playedSecs: num(e.played_secs), lastPlayed: num(e.last_played) * 1000, updatedAt: num(e.updated_at || e.installed_at) * 1000,
@@ -112,6 +112,7 @@ async function readLibrary(file) {
   }));
   games.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
   const warnings = await enrich(path.dirname(file), [...games, ...out.needsSetup]);
+  await require('./recomp-recipe').addRecipes(games, warnings);
   return { ...out, games, missing, warnings };
 }
 
@@ -131,11 +132,13 @@ function runWorker(file, timeoutMs = 30000) {
 function createRecompLauncher({
   root = '', dataDir = '', log = () => {}, onChanged = () => {}, onSessions = () => {}, notify = () => {},
   read = runWorker, fetchFn = null, isGameRunning = () => false, launch = null, now = Date.now,
-  setTimer = setInterval, clearTimer = clearInterval, env = process.env, extraExe = () => ''
+  setTimer = setInterval, clearTimer = clearInterval, env = process.env, extraExe = () => '', isLauncherRunning = undefined
 } = {}) {
   const remote = require('./recomp-remote');
   const fsx = require('./util/fsx');
   const crypto = require('crypto');
+  const own = require('./recomp-own').createRecompOwn({ dataDir, log, isLauncherRunning, now });
+  const { missingInputs } = require('./recomp-recipe');
   const file = root ? path.join(root, 'library.json') : '';
   const stateFile = dataDir ? path.join(dataDir, 'recomp-state.json') : '';
   const coverDir = dataDir ? path.join(dataDir, 'recomp-covers') : '';
@@ -166,11 +169,20 @@ function createRecompLauncher({
     return { at: (gh && gh.at) || 0, releases: [] };
   }
   function view(g) {
-    const { latest, update } = remote.compare(g.tag, g.updatedAt, releasesOf(g).releases, g.version);
+    const { releases } = releasesOf(g), out = g.outside && g.outside.kind ? g.outside : null;
+    const pkg = remote.compare(g.tag, g.updatedAt, releases, g.version);
+    // a game that runs from outside its package is as old as its own build, whatever the package's tag says
+    const { latest, update } = out ? remote.compare(out.version, out.at, releases, out.version) : pkg;
+    const missing = missingInputs(g, own.inputsOf(g.key));
+    const bare = v => String(v || '').replace(/^v/i, '');
+    const rebuild = g.recipe && (out || !g.outside) ? {
+      on: own.rebuildOn(g), missing: missing.map(i => ({ id: i.id, label: i.label })),
+      stale: !update && (out ? !!out.broken || bare(out.version) !== bare(g.tag) : !!g.setUp && g.setUp !== g.tag)
+    } : null;
     const c = state && state.covers[g.id];
     const coverFile = c && c.f && coverDir ? path.join(coverDir, c.f) : '';
     const { sessions, cached, ...rest } = g; // big and only for this module
-    return { ...rest, latest, update, coverFile };
+    return { ...rest, ...(out ? { version: out.version } : {}), latest, update, pkgUpdate: pkg.update, rebuild, played: (sessions || []).length > 0, coverFile };
   }
 
   // one grouped notification per batch of new versions, so the center isn't flooded with one per game
@@ -187,9 +199,12 @@ function createRecompLauncher({
 
   async function refresh({ force = false } = {}) {
     if (!file || stopped) return false;
-    if (busy) return busy;
+    if (busy && !force) return busy;
+    while (busy) await busy; // quem acabou de gravar precisa de uma leitura nova: a que está no meio pode ter lido antes
     busy = (async () => {
       await loadState();
+      try { await own.flush(file); } // what was updated with RecompLauncher open goes to its library once it closes
+      catch (e) { if (e.code !== 'ENOENT') log('[fork:recomp] library.json não recebeu o que o Orbitals atualizou:', e.message); }
       let st = null;
       try { st = await fsp.stat(file); }
       catch (e) {
@@ -204,6 +219,7 @@ function createRecompLauncher({
         if (stopped) return false;
         stamp = next; readAt = now();
         if (!r || !r.ok) { log('[fork:recomp] biblioteca do RecompLauncher ignorada:', r ? r.reason : 'sem resposta'); games = []; needsSetup = []; onChanged(); return true; }
+        await own.overlay([...r.games, ...r.needsSetup]);
         games = r.games; needsSetup = r.needsSetup; libraryDir = r.libraryDir;
         const ups = games.map(view).filter(g => g.update).length;
         log(`[fork:recomp] ${games.length} jogos do RecompLauncher (${needsSetup.length} aguardando configuração${r.missing && r.missing.length ? `, ${r.missing.length} sem o programa` : ''}, ${ups} com atualização)`);
@@ -317,6 +333,7 @@ function createRecompLauncher({
 
   return {
     file,
+    own,
     coverDir, // served to the screen through bsfile:// (index.js extraRoots)
     refresh,
     checkRemote,

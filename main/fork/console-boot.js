@@ -925,12 +925,18 @@ function prepareShellHostBuild(binDir) {
 
 function swapShellHost(p) {
   if (!fs.existsSync(p.newExe)) throw new Error('Falha ao gerar o guardião MeuHubShellHost.exe.');
+  let kept = '';
   if (fs.existsSync(p.exePath)) {
     const old = p.exePath + '.old';
     try { fs.rmSync(old, { force: true }); } catch { /* an older guardian may still be running */ }
-    try { fs.renameSync(p.exePath, fs.existsSync(old) ? `${old}-${Date.now()}` : old); } catch { fs.rmSync(p.exePath, { force: true }); }
+    kept = fs.existsSync(old) ? `${old}-${Date.now()}` : old;
+    fs.renameSync(p.exePath, kept);
   }
-  fs.renameSync(p.newExe, p.exePath);
+  // [FORK] o Shell do Windows aponta para este exe: se o novo não entrar, o antigo volta, senão o próximo login abre sem nada
+  try { fs.renameSync(p.newExe, p.exePath); } catch (e) {
+    if (kept) fs.renameSync(kept, p.exePath);
+    throw e;
+  }
   fs.renameSync(p.newCs, p.csPath);
   return p.exePath;
 }
@@ -1055,10 +1061,13 @@ function createConsoleBootManager(options = {}) {
   let keeperFails = 0;
   async function startVolumeKeeper() {
     const again = () => keeperTimer(() => startVolumeKeeper().catch(e => logc('volume keeper failed:', e.message)), Math.min(60000, 5000 * 2 ** keeperFails++));
-    const exe = await ensureShellHostReady();
-    // um guardião antigo não conhece --volume-keys e abriria outro Orbitals: só o desta versão serve
-    if (!exe || !shellHostIsCurrent(shellHostPaths(binDir))) { logc('volume keeper waiting for the new guardian'); again(); return; }
-    const c = spawnFn(exe, ['--volume-keys', String(process.pid)], { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+    let c;
+    try {
+      const exe = await ensureShellHostReady();
+      // um guardião antigo não conhece --volume-keys e abriria outro Orbitals: só o desta versão serve
+      if (!exe || !shellHostIsCurrent(shellHostPaths(binDir))) { logc('volume keeper waiting for the new guardian'); again(); return; }
+      c = spawnFn(exe, ['--volume-keys', String(process.pid)], { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+    } catch (e) { logc('volume keeper did not start:', e.message); again(); return; } // antivírus segurando o exe recém-compilado
     if (c.stdout) {
       let buf = '';
       c.stdout.setEncoding('utf8');
@@ -2142,6 +2151,7 @@ module.exports = {
   createConsoleBootManager,
   compileShellHostExe,
   compileShellHostExeAsync,
+  swapShellHost,
   SHELL_HOST_CS,
   HIGH_PERF_GUID,
   ULTIMATE_PERF_GUID

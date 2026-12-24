@@ -30,12 +30,15 @@
         : info(t('RecompLauncher: {n} jogos', { n: L.games }), `${L.updates ? t('{n} com atualização', { n: L.updates }) + ' · ' : ''}${t('biblioteca em {pasta}', { pasta: L.libraryDir || '?' })}${L.pending.length ? ' · ' + t('aguardando configuração lá: {jogos}', { jogos: L.pending.slice(0, 4).join(', ') + (L.pending.length > 4 ? '…' : '') }) : ''}`);
     const upd = d.updater || {};
     const updSt = upd.status || {};
-    const autoCompile = !upd.config || upd.config.autoCompileAfterUpdate !== false;
     const totalUpdates = (L ? Number(L.updates) || 0 : 0) + d.manual.filter(g => g.update).length;
     const updateAllRow = updSt.running
       ? row('upd-cancel', t('Atualizando ({i}/{tot}): {jogo}', { i: updSt.queueIndex || 1, tot: updSt.queueTotal || 1, jogo: (updSt.current && updSt.current.title) || '…' }), `${updSt.message || ''} · ${t('Clique para cancelar.')}`, ' data-rc-cancel-all="1"')
       : (totalUpdates > 0 ? row('upd-all', t({ one: 'Atualizar 1 recompilação agora', other: 'Atualizar todas as {n} recompilações agora' }, { n: totalUpdates }), t('Baixa e extrai por debaixo dos panos e inicia a compilação em fila quando disponível.'), ' data-rc-update-all="1"') : '');
-    const compileToggleRow = row('upd-compile', t('Compilar automaticamente após atualizar: {est}', { est: autoCompile ? t('Ativado') : t('Desativado') }), t('Quando a recompilação tiver receita de preparo (prepare) e o arquivo original já salvo, inicia a compilação automaticamente em fila (1 por vez).'), ' data-rc-toggle-compile="1"');
+    const rebuild = (d.rebuild || []).map(g => {
+      const need = (g.missing || [])[0];
+      return need ? row(`need:${g.id}`, g.title, t('Falta: {arquivo}', { arquivo: need.label || t('arquivo do jogo original') }), ` data-rc-need="${esc(need.id)}" data-rc-game="${esc(g.id)}"`)
+        : row(`auto:${g.id}`, `${g.title}: ${g.on ? t('Ativado') : t('Desativado')}`, g.on ? t('Recompila sozinho depois de atualizar') : t('Só atualiza os arquivos'), ` data-rc-auto="${g.on ? 0 : 1}" data-rc-game="${esc(g.id)}"`);
+    }).join('');
     const dirs = d.dirs.map(p => row(`dir:${p}`, p, t('Pasta acompanhada. A remove das Recompilações (nada é apagado).'), ` data-rc-remove="${esc(p)}"`)).join('');
     const updates = d.manual.filter(g => g.update);
     const ups = updates.map(g => row(`up:${g.id}`, `${g.title}: ${g.version || '?'} → ${g.latest}`, t('Extrair e trocar: a versão nova vai para uma pasta nova ao lado, saves e configurações vão junto, a pasta antiga fica guardada.'), ` data-rc-apply="${esc(g.id)}"`)).join('');
@@ -44,14 +47,16 @@
       : row(`undo:${s.index}`, `${s.title}: ${s.from} → ${s.to}`, `${when(s.at)}${s.carried.length ? ' · ' + t('levados: {itens}', { itens: s.carried.join(', ') }) : ''} · ${t('A desfaz (volta para a pasta antiga).')}`, ` data-rc-undo="${s.index}"`)).join('');
     host.innerHTML = `<div class="cb-wrap">
       ${banner ? `<div class="cb-row rc-info rc-banner is-${bannerTone}" role="status"><div class="cb-row-txt"><b>${bannerTone === 'err' ? t('Não deu certo') : t('Pronto')}</b><span>${esc(banner)}</span></div></div>` : ''}
-      <div class="cb-section"><div class="cb-sec-head">RecompLauncher</div>${launcher}${updateAllRow}${compileToggleRow}</div>
+      <div class="cb-section"><div class="cb-sec-head">RecompLauncher</div>${launcher}${updateAllRow}</div>
+      ${rebuild ? `<div class="cb-section"><div class="cb-sec-head">${t('Recompilar depois de atualizar')}</div>${rebuild}</div>` : ''}
       <div class="cb-section"><div class="cb-sec-head">${t('Pastas de recompilações')}</div>${dirs}${row('add', t('Adicionar pasta'), t('Escolha uma pasta onde cada jogo fica numa pasta ou num .zip com a versão no nome (ex.: Jogo-0.1.6.zip).'), ' data-rc-add="1"')}</div>
       ${ups ? `<div class="cb-section"><div class="cb-sec-head">${t('Versões novas encontradas')}</div>${ups}</div>` : ''}
       ${games ? `<div class="cb-section"><div class="cb-sec-head">${t('Jogos nas pastas')}</div>${games}</div>` : ''}
       ${swaps ? `<div class="cb-section"><div class="cb-sec-head">${t('Trocas feitas')}</div>${swaps}</div>` : ''}</div>`;
     host.querySelectorAll('[data-rc-update-all]').forEach(b => b.addEventListener('click', () => act(a => a.recompUpdateAll(), r => t('{n} atualizada(s), {c} compilada(s){e}.', { n: r.updated || 0, c: r.compiled || 0, e: r.failed ? ', ' + t({ one: '1 com erro', other: '{n} com erro' }, { n: r.failed }) : '' }), t('Atualizando recompilações em segundo plano…'))));
     host.querySelectorAll('[data-rc-cancel-all]').forEach(b => b.addEventListener('click', () => { const a = api(); if (a && a.recompUpdateCancel) a.recompUpdateCancel(); }));
-    host.querySelectorAll('[data-rc-toggle-compile]').forEach(b => b.addEventListener('click', () => act(a => a.recompUpdateConfig({ autoCompileAfterUpdate: !autoCompile }), r => r.autoCompileAfterUpdate ? t('Compilação automática ativada.') : t('Compilação automática desativada.'))));
+    host.querySelectorAll('[data-rc-auto]').forEach(b => b.addEventListener('click', () => act(a => a.recompSetRebuild(b.dataset.rcGame, b.dataset.rcAuto === '1'), () => t('Preferência salva.'))));
+    host.querySelectorAll('[data-rc-need]').forEach(b => b.addEventListener('click', () => act(a => a.recompPickInput(b.dataset.rcGame, b.dataset.rcNeed), r => (r && r.ok ? t('Arquivo guardado.') : ''))));
     host.querySelectorAll('[data-rc-add]').forEach(b => b.addEventListener('click', () => act(a => a.recompAddDir(), r => (r && r.canceled ? '' : t('Pasta adicionada.')))));
     host.querySelectorAll('[data-rc-remove]').forEach(b => b.addEventListener('click', () => act(a => a.recompRemoveDir(b.dataset.rcRemove), () => t('Pasta removida das Recompilações.'))));
     host.querySelectorAll('[data-rc-apply]').forEach(b => b.addEventListener('click', () => act(a => a.recompApplyManual(b.dataset.rcApply), r => t('{jogo} agora está na versão {v}. A pasta antiga ficou guardada.', { jogo: r.title, v: r.version }), t('Extraindo a versão nova…'))));

@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const R = require('../../renderer/fork/recomp/recomp-setrows.js');
 const t = (k, p = {}) => String(k && typeof k === 'object' ? (p.n === 1 ? k.one : k.other) : k).replace(/\{(\w+)\}/g, (_, x) => p[x]);
-const rc = () => ({ launcher: { updates: 2 }, manual: [{ update: true }, { update: false }], updater: { status: { running: false }, config: { autoCompileAfterUpdate: true } } });
+const rc = () => ({ launcher: { updates: 2 }, manual: [{ update: true }, { update: false }], updater: { status: { running: false } } });
 
 test('conta launcher e pastas, e vira Cancelar enquanto atualiza', () => {
   assert.equal(R.view(rc(), false, t).sub, '3 recompilações com versão nova');
@@ -24,9 +24,15 @@ test('atualizar: roda, diz o resultado e relê o estado mesmo quando falha', asy
   assert.equal(cancelou, 1);
 });
 
-test('compilar depois de atualizar: inverte o valor gravado', async () => {
-  const snap = { recomp: rc() }, pedidos = [];
-  const f = { recompUpdateConfig: async p => { pedidos.push(p.autoCompileAfterUpdate); return p; } };
-  await R.setCompile(f, snap, t); await R.setCompile(f, snap, t);
-  assert.deepEqual(pedidos, [false, true]);
+test('uma linha por jogo: chave para quem dá, Escolher para quem falta o arquivo, no fim da lista', async () => {
+  const snap = { recomp: { rebuild: [{ id: 'rl-a', title: 'A', on: true, missing: [{ id: 'game', label: 'ISO' }] }, { id: 'rl-c', title: 'C', on: false, missing: [] }, { id: 'rl-b', title: 'B', on: true, stale: true, missing: [] }] } };
+  const g = R.games(snap.recomp, t);
+  assert.deepEqual(g.map(x => [x.id, x.need, x.on]), [['rl-b', '', true], ['rl-c', '', false], ['rl-a', 'game', true]]);
+  assert.equal(g[2].sub, 'Falta: ISO');
+  const pedidos = [];
+  const f = { recompSetRebuild: async (id, on) => { pedidos.push([id, on]); return { id, on }; }, recompPickInput: async (id, i) => { pedidos.push([id, i]); return { ok: true }; }, recompState: async () => ({ rebuild: [] }) };
+  await R.setGame(f, snap, 'rl-c', t); await R.setGame(f, snap, 'rl-c', t);
+  assert.equal(await R.pickFile(f, snap, 'recompFile:rl-a:game', t), 'Arquivo guardado.');
+  assert.deepEqual(pedidos, [['rl-c', true], ['rl-c', false], ['rl-a', 'game']]);
+  assert.deepEqual(R.games(null, t), []);
 });

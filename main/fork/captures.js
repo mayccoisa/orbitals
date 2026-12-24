@@ -617,6 +617,11 @@ function createCapturesManager({ watchFolders = () => [], onShotFailed = null, d
   // Print de outro programa (botão do Ally, Barra de Jogos): o mesmo aviso e som do print do Orbitals
   const watch = createCaptureWatch({
     log: logf,
+    wake: () => {
+      const c = getConfig();
+      const dirs = [String(c.destinationFolder || '').trim(), ...parseSourceFolders(c.sourceFolders)].filter(Boolean);
+      return Promise.all(dirs.map(d => fsx.statOrNull(d)));
+    },
     isImage: name => mediaExts(getConfig().imageExtensions, '.png,.jpg,.jpeg,.bmp,.webp', SAFE_IMAGE_EXTS).has(path.extname(name).toLowerCase()),
     getFolders: () => {
       const known = getAllowedRoots().map(r => path.resolve(r).toLowerCase());

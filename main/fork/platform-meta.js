@@ -416,6 +416,7 @@ function getAll() {
     const merged = Object.assign({}, base, overrides[id] || {});
     // [FORK] idioma: o nome padrão da prateleira local é texto do app; o nome que o usuário editou fica como está.
     if (id === 'local' && !(overrides[id] && overrides[id].name)) merged.name = t('Jogos Locais');
+    if (id === 'recomp' && !(overrides[id] && overrides[id].name)) merged.name = t('Recompilações');
     merged.cardArt = findArt(id, 'card');
     merged.hardwareArt = findArt(id, 'hardware');
     merged.bgArt = findArt(id, 'bg');

@@ -151,6 +151,8 @@
       const isFan = h.game.platform === 'fangames' || (h.shelf && h.shelf.id === 'fangames');
       rows.push(row('toggle-fangame', isFan ? 'hard-drive' : 'heart', isFan ? t('Mover para Jogos Locais') : t('Mover para Fan Games'), isFan ? t('Voltar este jogo para a plataforma Jogos Locais') : t('Colocar este jogo na plataforma Fan Games')));
     }
+    const rm = root.FORK_RECOMP && root.FORK_RECOMP.menu ? root.FORK_RECOMP.menu(h.game) : null;
+    if (rm) rows.push(row('recomp-now', 'refresh-cw', rm.now.title, rm.now.sub), row('recomp-auto', 'list-checks', rm.auto.title, rm.auto.sub));
     if (acts.includes('uninstall')) rows.push(row('uninstall', 'trash', t('Desinstalar da Steam'), t('Liberar espaço; o jogo continua na sua conta')));
     if (!rows.length) rows.push(`<p class="fkgm-sec">${t('Este jogo não tem opções aqui.')}</p>`);
     return `${headHtml(h)}<div class="fkgm-scroll">${rows.join('')}${msg()}</div>${foot([['ok', t('Abrir')], ['back', t('Fechar')]])}`;
@@ -325,6 +327,9 @@
           .then(res => { if (!res || !res.ok) say((res && res.error) || t('Pasta local deste jogo não encontrada.')); })
           .catch(e => { console.warn('[fork:console-game-menu] abrir pasta:', e && e.message); say(t('Não foi possível abrir a pasta.')); });
       }
+    }
+    else if (a === 'recomp-now' || a === 'recomp-auto') {
+      root.FORK_RECOMP.menuRun(m.h.game, a).then(txt => { if (!m) return; showMain('gm-' + a); say(txt); });
     }
     else if (a === 'pick-updater') {
       const f = app().fork;

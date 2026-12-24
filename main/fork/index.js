@@ -26,7 +26,7 @@ const { createGameNotesManager } = require('./game-notes');
 const { createCapturesManager } = require('./captures');
 const { createLocalLibraryManager } = require('./local-library');
 const { createExeIconManager } = require('./exe-icon');
-const { createLocalWatcher } = require('./local-watch');
+const { createLocalWatcher, safeFolders } = require('./local-watch');
 const { createWeeklyCheck } = require('./local-check');
 const { createLibraryChecks } = require('./library-checks');
 const { createLibraryScan, cleanEvery, everyMs } = require('./library-scan');
@@ -983,6 +983,7 @@ const recompShelfEntries = (existing = []) => {
   return fromLauncher.concat(recompManual ? recompManual.entries([...existing, ...fromLauncher]) : []);
 };
 // the cover from RecompLauncher's catalog (P5), from memory: buildLibrary asks game by game
+let musicUserAt = 0; // última vez que a pessoa usou os botões de música do Orbitals
 const recompCover = id => (recomp ? recomp.coverFor(id) : null);
 // capa automática de um jogo de PC (pc-auto-art), da memória: o buildLibrary chama jogo a jogo
 const autoCover = id => (autoArt ? autoArt.coverFor(id) : null);
@@ -1597,10 +1598,12 @@ function registerIpc() {
   // Configurações → Recompilações: RecompLauncher's state, the manual folders, the swaps done
   handle('fork:recomp:state', async () => {
     if (recompManual) await recompManual.scan();
+    if (recomp) await recomp.refresh(); // aberta logo depois do app, a tela não pode sair vazia (só um stat quando nada mudou)
     const launcher = recomp ? { found: !!(await recomp.findLauncher()), libraryDir: recomp.libraryDir(), games: recomp.entries().length, updates: recomp.entries().filter(g => g.update).length, pending: recomp.pending().map(g => g.title) } : null;
     const manual = recompManual ? recompManual.entries() : [];
-    const updater = recompUpdater ? { status: recompUpdater.getStatus(), config: await recompUpdater.getConfig() } : null;
-    return { launcher, dirs: recompManual ? recompManual.dirs() : [], manual: manual.map(g => ({ id: g.id, title: g.title, version: g.version, latest: g.latest, update: g.update, root: g.root })), swaps: recompManual ? recompManual.swaps() : [], updater };
+    const updater = recompUpdater ? { status: recompUpdater.getStatus() } : null;
+    const rebuild = recomp ? recomp.entries().filter(g => g.rebuild).map(g => ({ id: g.id, title: g.title, ...g.rebuild })) : [];
+    return { launcher, dirs: recompManual ? recompManual.dirs() : [], manual: manual.map(g => ({ id: g.id, title: g.title, version: g.version, latest: g.latest, update: g.update, root: g.root })), swaps: recompManual ? recompManual.swaps() : [], updater, rebuild };
   });
   // a página do jogo confere na hora se o aviso de versão nova ainda vale (só um stat quando nada mudou)
   handle('fork:recomp:check', async o => {
@@ -1621,10 +1624,35 @@ function registerIpc() {
   });
   handle('fork:recomp:updateStatus', () => (recompUpdater ? recompUpdater.getStatus() : { running: false, phase: 'idle' }));
   handle('fork:recomp:updateCancel', () => (recompUpdater ? recompUpdater.cancel() : { ok: false }));
-  handle('fork:recomp:updateConfig', o => {
+  // Recompilar agora, a escolha por jogo e o arquivo original que falta (docs/RECOMP-SEM-LAUNCHER-PLAN.md): o jogo e a
+  // entrada chegam por id e são conferidos na biblioteca; o caminho só sai da janela de escolha do Windows
+  const recompGameOf = o => {
+    const g = recomp && recomp.info(str(obj(o).id, 200));
+    if (!g || !g.rebuild) throw new Error(t('Este jogo não tem o que recompilar.'));
+    return g;
+  };
+  handle('fork:recomp:rebuild', o => {
     if (!recompUpdater) throw new Error('Indisponível nesta versão.');
-    const p = obj(o);
-    return Object.keys(p).length ? recompUpdater.setConfig({ autoCompileAfterUpdate: p.autoCompileAfterUpdate }) : recompUpdater.getConfig();
+    return recompUpdater.rebuildOne(recompGameOf(o).id);
+  });
+  handle('fork:recomp:setRebuild', async o => {
+    const g = recompGameOf(o), on = obj(o).on === true;
+    await recomp.own.setRebuild(g.key, on);
+    deps.onLocalLibraryChanged();
+    return { id: g.id, on };
+  });
+  handle('fork:recomp:pickInput', async o => {
+    const g = recompGameOf(o), want = str(obj(o).input, 64), i = g.recipe.inputs.find(x => x.id === want);
+    if (!i) throw new Error(t('Este jogo não pede esse arquivo.'));
+    const r = await deps.openDialog(deps.getWin() || undefined, {
+      title: `${g.title}: ${i.label || t('arquivo do jogo original')}`.slice(0, 200), properties: [i.folder ? 'openDirectory' : 'openFile'],
+      ...(!i.folder && i.extensions.length ? { filters: [{ name: i.extensions.map(x => '.' + x).join(', '), extensions: i.extensions }] } : {})
+    });
+    const file = r && !r.canceled && r.filePaths && r.filePaths[0];
+    if (!file) return { canceled: true };
+    await recomp.own.setInput(g.key, i.id, path.resolve(file));
+    deps.onLocalLibraryChanged();
+    return { ok: true };
   });
   handle('fork:recomp:addDir', async () => {
     const dir = await pickFolder(t('Escolha uma pasta onde você guarda recompilações (cada jogo numa pasta ou .zip)'));
@@ -1952,9 +1980,11 @@ function registerIpc() {
   handle('guide:musicData', () => musicHub.getGuideMusicData({
     pearInstalled: companionInstaller ? companionInstaller.getPearStatus().installed : false
   }));
-  handle('guide:musicControl', o => musicHub.ytLocalControl({ action: str(obj(o).action, 20) }));
-  handle('guide:musicPlayIndex', o => musicHub.ytLocalPlayIndex(Number(obj(o).index)));
-  handle('guide:musicPlayVideo', o => musicHub.ytLocalPlayVideo(str(obj(o).videoId, 32)));
+  // quem mexe na música pela tela encerra a vigia que pausa o YouTube Music recém-aberto
+  const musicByUser = () => { musicUserAt = Date.now(); return musicHub; };
+  handle('guide:musicControl', o => musicByUser().ytLocalControl({ action: str(obj(o).action, 20) }));
+  handle('guide:musicPlayIndex', o => musicByUser().ytLocalPlayIndex(Number(obj(o).index)));
+  handle('guide:musicPlayVideo', o => musicByUser().ytLocalPlayVideo(str(obj(o).videoId, 32)));
   handle('guide:musicPair', () => musicHub.ytLocalPair());
   async function launchPearPaused() {
     if (!companionInstaller) return { ok: false };
@@ -1972,6 +2002,7 @@ function registerIpc() {
       pauseAfterBackgroundLaunch({
         probeFn: () => musicHub.ytLocalOverview(),
         pauseFn: () => musicHub.ytLocalControl({ action: 'pause' }),
+        userActed: since => musicUserAt >= since,
         log: logf
       }).catch(e => logf('pear post-launch pause failed:', e.message));
     }
@@ -2269,12 +2300,12 @@ function registerIpc() {
     title: str(obj(o).title, 120),
     videoId: str(obj(o).videoId, 32)
   }));
-  handle('fork:music:ytLocalControl', o => musicHub.ytLocalControl({
+  handle('fork:music:ytLocalControl', o => musicByUser().ytLocalControl({
     action: str(obj(o).action, 20),
     volume: obj(o).volume
   }));
-  handle('fork:music:ytLocalPlayIndex', o => musicHub.ytLocalPlayIndex(Number(obj(o).index)));
-  handle('fork:music:ytLocalPlayVideo', o => musicHub.ytLocalPlayVideo(str(obj(o).videoId, 32)));
+  handle('fork:music:ytLocalPlayIndex', o => musicByUser().ytLocalPlayIndex(Number(obj(o).index)));
+  handle('fork:music:ytLocalPlayVideo', o => musicByUser().ytLocalPlayVideo(str(obj(o).videoId, 32)));
   handle('fork:music:ytLocalSetConfig', o => musicHub.setYtLocalConfig({
     url: obj(o).url,
     provider: obj(o).provider,
@@ -2637,11 +2668,7 @@ function init(d) {
   if (localWatch) localWatch.stop();
   localWatch = createLocalWatcher({
     // a folder saved before D4 (a whole disk, Program Files...) is not watched: a recursive watch would see the whole drive
-    getFolders: () => localLib.getFolders().filter(p => {
-      const why = dangerousRootReason(p, { appDataDir: dataDir, kind: 'save' });
-      if (why) logf('local-watch: not watching', p, '-', why);
-      return !why;
-    }),
+    getFolders: safeFolders({ list: () => localLib.getFolders(), reason: p => dangerousRootReason(p, { appDataDir: dataDir, kind: 'save' }), log: logf }),
     scan: () => localLib.scanNow(),
     isGameRunning: () => sessionActive || !!(d.isGameRunning && d.isGameRunning()),
     log: d.log,
@@ -2784,6 +2811,7 @@ function init(d) {
     },
     notify: recompNotify
   });
+  let perfilVisto = '', escaneioVisto = ''; // onChanged vem a cada favorito e jogo aberto, não só na troca de conta
   profiles = createProfiles({
     dataDir,
     log: d.log,
@@ -2792,8 +2820,11 @@ function init(d) {
     onChanged: v => {
       send('fork:profiles:changed', v);
       send('fork:activityChanged', { profile: v.active });
-      if (lojasContas) lojasContas.conferir().catch(e => logf('lojasContas', 'troca de perfil:', e.message)); // a conta da loja é por perfil (D11)
-      if (localCheck) localCheck.reschedule(); // a frequência da varredura é por conta
+      const trocou = v.active !== perfilVisto, freq = `${v.active}|${profiles.scanEvery()}`;
+      perfilVisto = v.active;
+      if (trocou && lojasContas) lojasContas.conferir().catch(e => logf('lojasContas', 'troca de perfil:', e.message)); // a conta da loja é por perfil (D11)
+      if (freq !== escaneioVisto && localCheck) localCheck.reschedule(); // a frequência da varredura é por conta
+      escaneioVisto = freq;
       if (repackAccessStateRef) repackAccessStateRef().then(st => send('fork:repackAccessChanged', st)).catch(e => logf('repackAccess onChanged:', e.message));
     }
   });
@@ -2830,9 +2861,10 @@ function init(d) {
     fetchFn: typeof fetch === 'function' ? fetch : null,
     extract: require('./auto-updater').extractZipSafe,
     isGameRunning: () => sessionActive || !!(d.isGameRunning && d.isGameRunning()),
+    processPaths: require('./recomp-updater').windowsProcessPaths,
     onProgress: st => send('fork:recomp:updateProgress', st),
     onDone: summary => {
-      if (!notifications || !summary || (!summary.updated && !summary.failed)) return;
+      if (!notifications || !summary || (!summary.updated && !summary.compiled && !summary.failed)) return;
       const quiet = sessionActive || !!(d.isGameRunning && d.isGameRunning());
       const parts = [];
       if (summary.updated) parts.push(t({ one: '1 recompilação atualizada', other: '{n} recompilações atualizadas' }, { n: summary.updated }));
@@ -2840,8 +2872,8 @@ function init(d) {
       if (summary.failed) parts.push(t({ one: '1 com erro', other: '{n} com erro' }, { n: summary.failed }));
       notifications.push({
         category: 'system', icon: 'system', showToast: !quiet,
-        title: t('Atualização de recompilações concluída'),
-        body: parts.join(' · '),
+        title: summary.updated || summary.failed ? t('Atualização de recompilações concluída') : t('Recompilação concluída'),
+        body: summary.results && summary.results.length === 1 ? [summary.results[0].title, summary.results[0].error || summary.results[0].skippedCompile || parts.join(' · ')].join(': ') : parts.join(' · '),
         dedupeKey: `recomp:done:${Date.now()}`,
         dedupeWindowMs: 60000,
         action: { type: 'open-section', section: 'library' }
@@ -3278,7 +3310,7 @@ function startup(globalShortcut) {
     })
       .then(r => {
         if (!(r && r.launched)) return null; // the user opened Pear: what it plays is theirs
-        return pauseAfterBackgroundLaunch({ probeFn: () => musicHub.ytLocalOverview(), pauseFn: () => musicHub.ytLocalControl({ action: 'pause' }), log: logf });
+        return pauseAfterBackgroundLaunch({ probeFn: () => musicHub.ytLocalOverview(), pauseFn: () => musicHub.ytLocalControl({ action: 'pause' }), userActed: since => musicUserAt >= since, log: logf });
       })
       .catch(e => logf('pear background autostart failed:', e.message)));
   }
@@ -3480,6 +3512,7 @@ module.exports = {
   libraryScanStep,
   recompShelfEntries,
   recompCover,
+  recompBusyCheck: id => { if (recompUpdater && recompUpdater.isWorkingOn(id)) throw new Error(t('Este jogo está sendo atualizado ou recompilado. Espere terminar para jogar.')); },
   localFolderCover,
   autoCover,
   autoHero,
