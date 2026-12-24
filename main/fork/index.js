@@ -65,6 +65,7 @@ let startupFocus = null;  // D2: foco da janela na abertura, após apps de fundo
 let bootCoord = null;     // D1 & D4: fila de boot em 3 estágios + circuit-breaker do moreShotsBg
 let captures = null;
 let localLib = null;
+let pcScan = null;
 let exeIcons = null; // [FORK] Ícones extraídos de .exe + cor dominante para Jogos Locais sem capa
 let lastScannedLocalFolder = ''; // última pasta escolhida via dialog.showOpenDialog para importação com revisão
 let localWatch = null; // [FORK] Jogos Locais: monitored folders watched, new games become a notification
@@ -2844,6 +2845,7 @@ function init(d) {
     catch (e) { logf('profiles', 'aviso de volta da suspensão indisponível:', e.message); }
   }
   onboarding = createOnboarding({ dataDir, log: d.log });
+  pcScan = sobDemanda('pc-scan', () => require('./pc-scan').createPcScan({ dataDir, log: d.log }));
   fsx.readJson(path.join(dataDir, 'recomp-launcher-path.json'), null)
     .then(j => { if (j && typeof j.exe === 'string' && /recomplauncher\.exe$/i.test(j.exe)) recompExe = j.exe; })
     .catch(e => logf('recomp: caminho do RecompLauncher ilegível:', e.message));
@@ -3511,6 +3513,7 @@ module.exports = {
   ensureDesktopDetachedIfNeeded,
   extraRoots,
   localShelfEntries,
+  pcScan: pc => pcScan.scan(pc), pcStores: pc => pcScan.status(pc), pcFindQuiver: () => pcScan.findQuiver(), // jogos das lojas, numa thread
   libraryScanStep,
   recompShelfEntries,
   recompCover,

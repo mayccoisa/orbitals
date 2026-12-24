@@ -867,11 +867,11 @@ async function buildLibrary() {
   // are PC games with a source (kind 'steam' keeps every shelf feature); covers come from the Steam app their title
   // matched (pcgames.matchSteam, never an appid the screen could launch: Play goes through launch:pc by id)
   const pc = cfg.pc || {}, epic = [], mine = [];
-  if (pc.epic !== false) try { epic.push(...pcgames.epicGames()); } catch (e) { log('Epic library', e.message); }
+  const pcFound = await fork.pcScan(pc); // [FORK] fora do processo principal: um HD adormecido parava a janela por 3 a 9 s
+  epic.push(...pcFound.epic); // [FORK]
   // (beta.7) GOG Galaxy, Ubisoft Connect, the EA app and Xbox / Game Pass join the PC shelf too, like Epic (store games)
-  try { epic.push(...await pcgames.storeGames(pc)); } catch (e) { log('PC stores', e.message); }
-  if (pc.quiver !== false) try { mine.push(...pcgames.quiverGames(pc.quiverPath)); } catch (e) { log('Quiver library', e.message); }
-  try { mine.push(...pcgames.customGames(pc.custom)); } catch (e) { log('Custom games', e.message); }
+  epic.push(...pcFound.stores); // [FORK]
+  mine.push(...pcFound.quiver, ...pcFound.custom); // [FORK]
   const localRaw = fork.localShelfEntries(); // [FORK] Jogos Locais platform
   const recompRaw = fork.recompShelfEntries(mine); // [FORK] RecompLauncher's games: the Recompilações shelf
   for (const g of [...epic, ...mine, ...localRaw, ...recompRaw]) { const t = ownTitle(g.id); if (t) { g.fileTitle = g.title; g.title = t; } } // (beta.5: renamed in Details)
@@ -2178,11 +2178,7 @@ const STORE_NAME = { epic: 'Epic Games', ubisoft: 'Ubisoft', ea: 'EA', xbox: 'Xb
 // added by hand start their own program in its own folder (recomps read their files from there), with the Home menu and
 // the quit buttons like any app
 async function hydratePcGamesOnDemand() {
-  const pc = cfg.pc || {}, list = [];
-  if (pc.epic !== false) try { list.push(...pcgames.epicGames()); } catch {}
-  try { list.push(...await pcgames.storeGames(pc)); } catch {}
-  if (pc.quiver !== false) try { list.push(...pcgames.quiverGames(pc.quiverPath)); } catch {}
-  try { list.push(...pcgames.customGames(pc.custom)); } catch {}
+  const f = await fork.pcScan(cfg.pc || {}), list = [...f.epic, ...f.stores, ...f.quiver, ...f.custom]; // [FORK] fora do processo principal
   try { list.push(...fork.localShelfEntries()); } catch {}
   try { list.push(...fork.recompShelfEntries(list)); } catch (e) { log('Recomp games', e.message); } // [FORK]
   for (const g of list) { const t = ownTitle(g.id); if (t) { g.fileTitle = g.title; g.title = t; } }
@@ -2282,12 +2278,8 @@ handle('game:status', ({ id, status }) => {
   if (Object.keys(cur).length) games[key] = cur; else delete games[key];
   applyCfg({ ...cfg, games }); return { ok: true, games: cfg.games };
 });
-handle('pc:status', async () => { const pc = cfg.pc || {}; let epic = null; try { epic = pcgames.epicGames().length; } catch {}
-  // (beta.7) each store's installed games, counted whether its switch is on or not (Settings says what it would add)
-  const n = async f => { try { return (await f()).length; } catch { return null; } };
-  const [gog, ubisoft, ea, xbox] = await Promise.all([n(pcgames.gogGames), n(pcgames.ubisoftGames), n(pcgames.eaGames), n(pcgames.xboxGames)]);
-  return { quiver: pcgames.quiverRoots(pc.quiverPath)[0] || '', epic, gog, ubisoft, ea, xbox }; });
-handle('pc:findQuiver', () => { const t0 = Date.now(), d = pcgames.quiverFind(); log('Find Quiver:', d ? 'found' : 'not found', Date.now() - t0, 'ms'); return d || ''; });
+handle('pc:status', () => fork.pcStores(cfg.pc || {})); // [FORK] fora do processo principal
+handle('pc:findQuiver', async () => { const t0 = Date.now(), d = await fork.pcFindQuiver(); /* [FORK] */ log('Find Quiver:', d ? 'found' : 'not found', Date.now() - t0, 'ms'); return d || ''; });
 // the reading corner: your Magazines\ and Guides\ folders (the screen only ever names items by id)
 handle('library:list', () => { try { library.setCacheRoot(path.join(app.getPath('userData'), 'library')); return library.list().map(i => ({ id: i.id, kind: i.kind, type: i.type, title: i.title, series: i.series || '', pages: i.pages || 0 })); } catch (e) { log('library', e.message); return []; } });
 handle('library:cover', async ({ id, side }) => { const f = await library.cover(id, async (pdf, last) => { const p = await renderPdfCover(pdf, last); return p && p[0] ? Buffer.from(p[0].split(',')[1], 'base64') : null; }, side === 'back' ? 'back' : 'front').catch(e => { log('library cover', e.message); return null; }); if (!f) return null; try { return fileUrl(f) + '?v=' + Math.floor(fs.statSync(f).mtimeMs); } catch { return fileUrl(f); } });
