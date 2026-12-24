@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const vm = require('node:vm');
 const { createProfiles, RING_COLORS } = require('../../main/fork/profiles.js');
 
 const FORK = path.join(__dirname, '..', '..', 'renderer', 'fork');
@@ -121,13 +122,37 @@ test('profiles: só a cor mudou é dito a quem ouve, para a tela não ser remont
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('profiles: a cor do perfil ativo sai na hora para o Guia e acompanha a troca de perfil', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orbitals-anel-'));
+  try {
+    const p = createProfiles({ dataDir: dir });
+    assert.equal(p.ringColor(), '', 'antes de carregar, o padrão');
+    await p.update('p1', { ringColor: 'verde' });
+    assert.equal(p.ringColor(), 'verde');
+    const outro = await p.add({ name: 'Outro' });
+    await p.switchTo(outro.id);
+    assert.equal(p.ringColor(), '', 'perfil sem cor escolhida volta ao padrão');
+    await p.flush();
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('Guia: o aviso de abrir pinta o anel com a cor do perfil, e id desconhecido vira branco', () => {
+  const html = fs.readFileSync(path.join(FORK, '..', 'home.html'), 'utf8');
+  assert.ok(html.indexOf('fork/util/anel.js') > 0 && html.indexOf('fork/util/anel.js') < html.indexOf('src="home.js"'));
+  let abrir = null;
+  const pintou = [];
+  const window = { home: { onOpen: f => { abrir = f; } }, document: { documentElement: { style: { setProperty: (k, v) => pintou.push(`${k}=${v}`) } } } };
+  vm.runInNewContext(ler('util/anel.js'), { window, console });
+  for (const d of [{ ringColor: 'turquesa' }, { ringColor: 'red;}' }, {}, undefined]) abrir(d);
+  assert.deepEqual(pintou, ['#1FD6C6', '#FFFFFF', '#FFFFFF', '#FFFFFF'].map(c => `--fk-anel-tom=${c}`));
+});
+
 test('cor do seletor: nenhum arquivo do fork desenha anel de foco com cor própria', () => {
-  // Ficam fora: o Guia (fatia 3 do plano) e o visual do item escolhido, que continua creme (D3).
-  const fora = new Set(['guide/compact.css']);
+  // Fica fora o visual do item escolhido, que continua creme (D3).
   const achados = [];
   const olhar = (arquivo, texto) => {
     for (const m of texto.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-      if (!/:focus|pad-focus|fx-focus|is-focus/.test(m[1])) continue;
+      if (!/:focus|pad-focus|fx-focus|is-focus|\.sel\b/.test(m[1])) continue;
       if (/:hover/.test(m[1]) && /\.primary/.test(m[1])) continue; // .fk-mc .primary: contorno do botão principal, não do foco
       if (/outline\s*:\s*[\d.]+px\s+solid\s+(#|white|rgba?\(|var\(--(?!fk-anel))/.test(m[2])) achados.push(`${arquivo}: ${m[1].trim().slice(-70)}`);
     }
@@ -136,7 +161,7 @@ test('cor do seletor: nenhum arquivo do fork desenha anel de foco com cor própr
     for (const e of fs.readdirSync(path.join(FORK, d), { withFileTypes: true })) {
       const rel = d ? `${d}/${e.name}` : e.name;
       if (e.isDirectory()) andar(rel);
-      else if (/\.(css|js)$/.test(rel) && !fora.has(rel) && !rel.startsWith('i18n/')) olhar(rel, ler(rel));
+      else if (/\.(css|js)$/.test(rel) && !rel.startsWith('i18n/')) olhar(rel, ler(rel));
     }
   })('');
   assert.deepEqual(achados, []);

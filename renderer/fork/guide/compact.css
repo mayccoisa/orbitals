@@ -60,7 +60,7 @@
 .g-item.g-tile.is-on { background: var(--bg-row-hover); border-color: transparent; }
 .g-item.g-tile .g-tile-lbl { font-size: 13px; font-weight: 500; }
 .g-item.g-tile .g-tile-state { font-size: 12px; font-weight: 500; }
-.g-item.sel, .vol-row.sel { box-shadow: none; outline: 2px solid white; outline-offset: 2px; }
+.g-item.sel, .vol-row.sel { box-shadow: none; outline: 2px solid var(--fk-anel-cor); outline-offset: 2px; } /* cor do seletor: util/anel.css */
 .g-tile-grid { gap: 9px; }
 @media (max-width: 390px) {
   .guide-tabs-bar { flex-wrap: wrap; }
@@ -133,4 +133,3 @@ body.reduce-motion :is(.gtab,.g-item) { transition: none; }
 .g-note-when { margin-top: 10px; color: var(--muted); font-size: 11px; }
 /* a leitura não vira "linha clara" ao ganhar foco: só o contorno muda, o texto segue legível */
 .g-item.g-note-card, .g-item.g-note-card.sel { background: var(--bg-row) !important; color: var(--ink) !important; border-color: var(--line) !important; box-shadow: none; }
-.g-item.g-note-card.sel { outline-color: rgba(243, 239, 232, 0.6); }

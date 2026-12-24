@@ -3500,6 +3500,7 @@ module.exports = {
   guideAchievements: g => (achievements ? achievements.guideList(g) : null),
   onGameStart,
   onGuideClosed: () => { if (ally) ally.guideClosed(); },
+  ringColor: () => (profiles ? profiles.ringColor() : ''), // cor do seletor do perfil ativo, para o Guia
   onGameTrack,
   onGamePid,
   onGamePlaying,

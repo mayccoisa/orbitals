@@ -207,10 +207,12 @@ function createProfiles({ dataDir, log = () => {}, now = Date.now, initial = () 
 
   // the active account, synchronous, from memory ('' until load() finished)
   const activeId = () => (state ? state.active : '');
+  // the active account's focus ring color ('' = the default), for the Guide window
+  const ringColor = () => { const a = state && state.accounts.find(x => x.id === state.active); return (a && a.ringColor) || ''; };
   const scanEvery = () => { const a = state && state.accounts.find(x => x.id === state.active); return (a && a.scanEvery) || DEFAULT_EVERY; };
   const autoLoginId = () => (state && state.autoLogin ? state.autoLogin : '');
 
-  return { load, list, active, activeId, scanEvery, autoLoginId, add, update, switchTo, setAutoLogin, whoAt, flush: () => writing, file };
+  return { load, list, active, activeId, ringColor, scanEvery, autoLoginId, add, update, switchTo, setAutoLogin, whoAt, flush: () => writing, file };
 }
 
 module.exports = { createProfiles, normalize, cleanName, cleanStyle, VALID_STYLES, RING_COLORS, MAX_ACCOUNTS };

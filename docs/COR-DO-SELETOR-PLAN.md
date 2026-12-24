@@ -30,9 +30,9 @@ Consequência da D4: em "Quem vai jogar?", antes de alguém entrar, vale a cor d
 | --- | --- | --- |
 | 1 | Um lugar só para o anel (`renderer/fork/util/anel.css`), a cor gravada no perfil e o anel inteiro na tela nos dois modos | Feita, espera o teste do dono |
 | 2 | A escolha em Configurações, Aparência e som, com prévia, no Console e no Desktop | Feita, espera o teste do dono |
-| 3 | O Guia segue a cor (`renderer/fork/guide/compact.css`). Ler a skill `ally-botoes` antes, rodar `node scripts/portao-ally.mjs` depois e conferir no Ally | Por fazer |
+| 3 | O Guia segue a cor (`renderer/fork/guide/compact.css`). Ler a skill `ally-botoes` antes, rodar `node scripts/portao-ally.mjs` depois e conferir no Ally | Feita, em PR próprio. Falta apertar M1 e M2 no Ally |
 
-**Próximo passo:** o dono testa as fatias 1 e 2 com `dev-cor-seletor.bat`. Depois do aval, a fatia 3.
+**Próximo passo:** o dono testa as três fatias com `dev-cor-seletor.bat` e aperta M1 e M2 no ROG Ally, no boot console.
 
 ## Como funciona
 
@@ -44,9 +44,14 @@ Consequência da D4: em "Quem vai jogar?", antes de alguém entrar, vale a cor d
   faz a prévia e grava. Se a gravação falhar, a cor anterior volta e a tela avisa.
 - `main/fork/profiles.js` guarda `ringColor` no perfil e só aceita os ids da lista. Trocar só a cor não manda reler a
   atividade: isso remontava a tela do Desktop e o foco do controle se perdia no meio da escolha.
+- No Guia (`renderer/home.html`, outra janela), a cor chega no aviso de abrir: `main/homemenu.js` manda `ringColor` do perfil
+  ativo e o `util/anel.js` pinta. O `home.js`, os atalhos e os botões do Ally não mudaram. O traço do Guia continua o dele
+  (2 px); só a cor segue o perfil.
 
 ## Fora desta iniciativa
 
+- No Guia, as conquistas e os botões da página de uma conquista mostram o foco só pelo fundo claro, sem anel, como antes.
+- O Guia não conhece o tema raro: com um tema raro ativo, ele usa a cor do perfil.
 - Nas listas das Configurações do Console, o foco continua sendo a borda do próprio item (2 px), agora na cor escolhida.
 - As telas do Boxshelf original (Configurações avançadas e Prateleira 3D) continuam com o anel delas, na cor de destaque
   do Windows.
@@ -64,11 +69,12 @@ O que testar:
 2. Andar pelo Início, Biblioteca, Loja, página do jogo e Perfil com a cor nova.
 3. Fechar e abrir o app: a cor continua.
 4. Criar outro perfil, dar outra cor a ele e alternar entre os dois.
-5. Modo Desktop: Configurações, Aparência e som, clicar numa amostra; depois andar pela Biblioteca com o teclado ou o controle.
+5. Abrir o Guia nos dois modos, com e sem jogo: o item em foco usa a cor do perfil.
+6. Modo Desktop: Configurações, Aparência e som, clicar numa amostra; depois andar pela Biblioteca com o teclado ou o controle.
 
 ## Testes automáticos
 
 - `tests/fork/cor-do-seletor.test.js`: tons, contraste mínimo de 3:1, prévia, gravação por perfil, falha ao gravar e
   nenhum anel com cor própria no CSS do fork.
 - `scripts/regressao/fluxos-cor-seletor.mjs`: escolha com prévia no Console, anel lido no print nas telas do Console,
-  tema raro, amostras e capas do Desktop.
+  tema raro, amostras e capas do Desktop, e o Guia aberto nos dois modos.
