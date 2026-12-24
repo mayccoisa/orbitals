@@ -169,10 +169,12 @@
   // acompanha a troca de conta e grava só quando algo mudou. onChange: a lista precisa ser montada de novo.
   function createStore(fork, onChange, now) {
     const clock = now || Date.now;
-    let ready = false, active = null, prefs = {}, seen = null;
+    let ready = false, active = null, prefs = {}, seen = null, mexeu = false;
     function take(list) {
       const acc = list && (list.accounts || []).find(a => a.id === list.active);
-      if (!acc || acc.id === active) return false;
+      // ligada pelo main
+      if (!acc || acc.id === active && (mexeu || !acc.showNotInstalled)) return false;
+      mexeu = !!acc.showNotInstalled;
       active = acc.id; prefs = acc.showNotInstalled || {}; seen = acc.newSeen || null; ready = true;
       return true;
     }
@@ -184,7 +186,7 @@
       setShow(libId, on) {
         const next = setShowNotInstalled(prefs, libId, on);
         if (showNotInstalled(next, libId) === showNotInstalled(prefs, libId)) return null;
-        prefs = next; onChange();
+        prefs = next; mexeu = true; onChange();
         return save({ showNotInstalled: prefs });
       },
       // a cada varredura de estantes; antes de ler a conta não grava nada (senão todos virariam "primeira varredura")

@@ -45,7 +45,8 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
       f.allyGetState ? safe(f.allyGetState()) : null,
       f.libraryScanState ? safe(f.libraryScanState()) : null,
       f.lojasState ? safe(f.lojasState()) : null,
-      window.FORK_HUB && window.FORK_HUB.loadLibraryScan ? safe(window.FORK_HUB.loadLibraryScan()) : null
+      window.FORK_HUB && window.FORK_HUB.loadLibraryScan ? safe(window.FORK_HUB.loadLibraryScan()) : null,
+      window.FORK_HUB && window.FORK_HUB.steamConta ? safe(window.FORK_HUB.steamConta()) : null
     ]);
     const consoles = new Map(((info && Array.isArray(info.consoles)) ? info.consoles : []).filter(c => c && c.id).map(c => [c.id, c]));
     snap = { loaded: true, achSettings: (ach && ach.settings) || {}, guide: guide || {}, profiles: prof, recomp, caps: caps || {}, raEmu: Array.isArray(raEmu) ? raEmu : null, consoles, emuVal: emuVal || {}, ally, scan, contas };
@@ -91,9 +92,10 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     const sd = (env.steamDl && env.steamDl.config) || {};
     const libs = LR ? LR.settingsRows(env.lojas, LR.accountStores(sd, snap.contas)) : [];
     const swNi = (l, label) => sw('ni:' + l.id, l.on, label).replace('<button ', '<button data-cfg="lojas.notInstalled" ');
-    return sec(t('Jogos não instalados'), t('Jogos que você tem na loja e não instalou neste PC.'), card(libs.length
+    const SC = window.FORK_STEAM_CONTA, falta = SC && (getCfg().steam || {}).enabled !== false ? SC.falta(sd) : '';
+    return sec(t('Jogos não instalados'), t('Jogos que você tem na loja e não instalou neste PC.'), card((falta ? row('Steam', esc(falta), btn('steamFalta', t('Configurar'))) : '') + (libs.length
       ? libs.map(l => row(esc(l.name), esc(l.sub), `<span class="fkds-row-sub">${t('Mostrar não instalados')}</span>${swNi(l, t('Mostrar não instalados em {loja}', { loja: l.name }))}`)).join('')
-      : row(t('Nenhuma loja com conta ainda'), t('Aparece aqui quando você entra na conta de uma loja.'), '')));
+      : falta ? '' : row(t('Nenhuma loja com conta ainda'), t('Aparece aqui quando você entra na conta de uma loja.'), ''))));
   }
 
   // Contas das lojas (D7): Entrar, a conta conectada, Atualizar e Desconectar; textos em util/lojas-contas.js
@@ -201,6 +203,11 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
       + `<div class="fkds-dashed-row">${btn('raEmu', busy.raEmu ? t('Verificando…') : t('Verificar de novo'))}</div>`;
   }
 
+  function contaRow() { // STEAM-CONTAS-NUVEM D2 e D9: util/steam-conta.js
+    const SC = window.FORK_STEAM_CONTA, v = SC ? SC.view() : { on: false, title: t('Usar em todos os meus aparelhos'), sub: '' };
+    return row(esc(v.title), v.sub ? esc(v.sub) : '&nbsp;', sw('steam.conta', v.on, v.title).replace('<button ', '<button data-cfg="steam.conta" '));
+  }
+
   function renderAchievements(env) {
     const cfg = getCfg();
     const ra = cfg.ra || {};
@@ -217,6 +224,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
       + sec('Steam', t('Conquistas e lista de jogos da sua conta Steam.'), card(
         row('SteamID64', sd.accountName ? esc(t('Conta {conta}', { conta: sd.accountName })) : t('Preenchido sozinho quando a Steam é encontrada'), `<input class="fkds-input" data-dn-in="steam.id" value="${esc(sd.steamId || '')}" placeholder="76561198000000000" aria-label="SteamID64">`)
         + row(t('Chave da Web API'), sd.hasApiKey ? t('Salva e criptografada') : t('Opcional, lista também os jogos não instalados'), `<input class="fkds-input" type="password" data-dn-in="steam.key" value="" placeholder="${keyPh(sd.hasApiKey)}" aria-label="${t('Chave da Web API da Steam')}">`)
+        + contaRow()
         + `<div class="fkds-dashed-row">${btn('steamSave', t('Salvar conta'))}${btn('steamTest', busy.steamTest ? t('Testando…') : t('Testar conexão'))}${btn('achImport', busy.achImport ? t('Importando…') : t('Importar histórico'))}</div>`))
       + sec(t('Login nos emuladores'), t('O aviso dentro do jogo depende do login no próprio emulador.'), card(raEmuRows()))
       + sec(t('Avisos de conquista'), '', card(
@@ -321,6 +329,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
       env.lojas.setShowNotInstalled(id.slice(3), next);
       return next ? t('Jogos não instalados à mostra.') : t('Jogos não instalados escondidos.');
     }
+    if (id === 'steam.conta') return (await window.FORK_HUB.steamConta()).alternar();
     const [ns, key] = id.split('.');
     if (ns === 'recomp') return window.FORK_RECOMP_SETROWS.setGame(f, snap, key, t);
     if (ns === 'ui') {
@@ -420,6 +429,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
         busy.raMsg = r && r.state === 'ok' ? t('Conectado') : r && r.state === 'none' ? t('Preencha usuário e chave primeiro') : (r && r.msg ? t('Não conectou: {erro}', { erro: r.msg }) : t('Não conectou'));
         return busy.raMsg;
       }
+      case 'steamFalta': window.FORK_STEAM_CONTA.configurar(); return '';
       case 'steamSave': case 'steamTest': {
         if (!f.steamDownloadsSetConfig) return '';
         const patch = { steamId: val(host, 'steam.id') };
@@ -428,19 +438,13 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
         const saved = await f.steamDownloadsSetConfig(patch);
         const st = f.steamDownloadsState ? await f.steamDownloadsState({ force: true }).catch(() => null) : null;
         env.set('steamDl', saved && typeof saved === 'object' ? Object.assign({}, st, { config: saved }) : st);
-        if (act === 'steamSave') {
-          if (window.FORK_BG_ACTIVITY && window.FORK_BG_ACTIVITY.toast) {
-            window.FORK_BG_ACTIVITY.toast(t('Conta Steam sincronizada'), t('Sua conta Steam foi salva e conectada.'), { dedupeKey: 'steam:cfg:ok' });
-          }
-          return t('Conta da Steam salva.');
-        }
         if (!f.steamDownloadsRefreshOwned) return '';
         const r = await step('steamTest', () => f.steamDownloadsRefreshOwned({ force: true }).catch(e => ({ error: e && e.message })));
-        if (window.FORK_BG_ACTIVITY && window.FORK_BG_ACTIVITY.toast) {
-          if (r && r.error) window.FORK_BG_ACTIVITY.toast(t('Falha ao sincronizar Steam'), String(r.error), { kind: 'err', dedupeKey: 'steam:sync:err' });
-          else window.FORK_BG_ACTIVITY.toast(t('Conta Steam sincronizada'), t('Conexão com a Steam confirmada.'), { dedupeKey: 'steam:sync:ok' });
-        }
-        return r && r.error ? t('Não conectou: {erro}', { erro: r.error }) : t('Steam conectada.');
+        const salvar = act === 'steamSave', erro = r && r.error && !(salvar && r.reason === 'missing_api_key') ? String(r.error) : ''; // salvou só o SteamID
+        const B = window.FORK_BG_ACTIVITY, toast = B && B.toast ? B.toast : () => {};
+        if (erro) { toast(t('Falha ao sincronizar Steam'), erro, { kind: 'err', dedupeKey: 'steam:sync:err' }); return t('Não conectou: {erro}', { erro }); }
+        toast(t('Conta Steam sincronizada'), salvar ? t('Sua conta Steam foi salva e conectada.') : t('Conexão com a Steam confirmada.'), { dedupeKey: 'steam:sync:ok' });
+        return (await (await window.FORK_HUB.steamConta()).perguntar()) || (salvar ? t('Conta da Steam salva.') : t('Steam conectada.'));
       }
       case 'achImport': {
         if (!f.achievementsImport) return '';

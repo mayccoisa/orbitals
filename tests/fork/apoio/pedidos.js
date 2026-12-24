@@ -8,7 +8,7 @@ const path = require('node:path');
 const ARQUIVO = path.join(__dirname, '..', '..', '..', 'main', 'fork', 'index.js');
 // módulos que o index importa pronto (os outros nascem de um createX e moram numa variável)
 const IMPORTADOS = { './activity': 'activity', './playnite-import': 'playnite', './platform-meta': 'platformMeta', './news': 'news', './savevault': 'saveVault', './emu-hotkeys': 'emuHotkeys', './hub-sync': 'hubSyncMod', './desktop-shortcut': 'desktopShortcut', './game-folder': 'gameFolder', './steam-friends': 'steamFriendsMod', './companion-apps': 'companionApps' };
-const VARIAVEIS = ['achievements', 'achievementToast', 'ally', 'bootCoord', 'captures', 'collections', 'companionInstaller', 'consoleBoot', 'diagnostics', 'discordHub', 'emuDownload', 'exeIcons', 'gameManuals', 'gameNotes', 'guide', 'hubSync', 'imageSearch', 'libChecks', 'libScan', 'localCheck', 'localLib', 'localWatch', 'lojasContas', 'mods', 'musicHub', 'newsReader', 'notifications', 'onboarding', 'perfOverlay', 'profiles', 'recomp', 'recompManual', 'recompUpdater', 'repackHub', 'steamDownloads', 'steamFriends', 'steamUninstall', 'store', 'updater', 'videoRecorder', 'volumeOsd'];
+const VARIAVEIS = ['achievements', 'achievementToast', 'ally', 'bootCoord', 'captures', 'collections', 'companionInstaller', 'consoleBoot', 'diagnostics', 'discordHub', 'emuDownload', 'exeIcons', 'gameManuals', 'gameNotes', 'guide', 'hubSync', 'imageSearch', 'libChecks', 'libScan', 'localCheck', 'localLib', 'localWatch', 'lojasContas', 'mods', 'musicHub', 'newsReader', 'notifications', 'onboarding', 'perfOverlay', 'profiles', 'recomp', 'recompManual', 'recompUpdater', 'repackHub', 'steamConta', 'steamDownloads', 'steamFriends', 'steamUninstall', 'store', 'updater', 'videoRecorder', 'volumeOsd'];
 const FABRICAS = ['cloudStorage', 'modsCloud', 'modsImport'];
 
 // o que um módulo devolve quando a tabela não diz outra coisa: serve para quem usa na hora e para quem espera promessa
@@ -43,7 +43,7 @@ function montar(respostas = {}) {
   const fixos = {
     handle: (canal, fn) => { if (canais.has(canal)) throw new Error('pedido registrado duas vezes: ' + canal); canais.set(canal, fn); },
     shell: gravador('shell'), pcgames: gravador('pcgames'), homemenu: gravador('homemenu'), padwatch: gravador('padwatch'), app: Object.assign(Object.create(gravador('app')), { isPackaged: false }),
-    getWin: () => janela, log: () => {}, fileUrl: f => 'bsfile:' + f, getCfg: () => ({ ui: {}, systems: {}, steam: {} }), isGameRunning: () => false
+    getWin: () => janela, log: () => {}, fileUrl: f => 'bsfile:' + f, getCfg: () => ({ ui: {}, systems: {}, steam: {} }), isGameRunning: () => respostas['deps.isGameRunning'] === true
   };
   m.exports.__por('deps', new Proxy(fixos, { get: (o, k) => (k in o ? o[k] : deps[k]) }));
   const falta = [];
@@ -51,7 +51,7 @@ function montar(respostas = {}) {
   for (const f of FABRICAS) { const g = gravador(f); try { m.exports.__por(f, () => g); } catch (e) { falta.push(`${f}: ${e.message}`); } }
   m.exports.__registrar();
   chamadas.length = 0;
-  return { canais, chamadas, falta, responder: r => { respostas = r; },
+  return { canais, chamadas, falta, fork: m.exports, responder: r => { respostas = r; },
     async pedir(canal, ...args) { chamadas.length = 0; const volta = await canais.get(canal)(...args); return { volta: limpo(volta), chamou: chamadas.slice() }; } };
 }
 

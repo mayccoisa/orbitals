@@ -101,3 +101,10 @@ jogo de loja (Steam, Epic, Xbox), que passa pelo launcher da loja.
 `rodar.mjs --quieto` roda com as janelas fora da tela e sem foco, para testar com alguém usando o PC. Ficam de fora os
 casos marcados com `janela` (abrem janela ou mandam tecla de verdade pelo Windows); `--listar` mostra o que vai rodar.
 Depois de uma falha o app sobe de novo, para a tela que ela deixou não reprovar os casos seguintes.
+
+### Steam na conta do Orbitals (roteiro próprio, 24/12/2026)
+
+`scripts/regressao/steam-conta.mjs [console|padrao] [--so pc|ally|outros] [--prints pasta]`: fica fora do `rodar.mjs` porque
+abre três aparelhos por modo. Cobre `renderer/fork/util/steam-conta.js`, `main/fork/steam-conta-nuvem.js`, a chave salva por
+Downloads, Configurações e onboarding, e Instalar pela Biblioteca. Sem caso: servidor de verdade, programa da Steam de
+verdade, controle físico.

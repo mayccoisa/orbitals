@@ -24,8 +24,10 @@
       // Jogos não instalados (IMPORTAR-LOJAS-PLAN D15): mesmo valor do controle de dentro da biblioteca (ctx do Console).
       const LR = root.FORK_LOJAS_RULES;
       const libs = LR ? LR.settingsRows(lojasCtx(), LR.accountStores((snap.steamDl && snap.steamDl.config) || {}, snap.contas)) : [];
-      if (libs.length) libs.forEach((l, i) => out.push({ section: i === 0 ? t('Jogos não instalados') : '', id: `ni:${l.id}`, cfg: 'lojas.notInstalled', type: 'toggle', title: l.name, sub: t('Mostrar não instalados · {loja}', { loja: l.sub }), on: l.on }));
-      else out.push({ section: t('Jogos não instalados'), id: 'niVazio', cfg: 'lojas.notInstalled', type: 'note', title: t('Nenhuma loja com conta ainda'), sub: t('Aparece aqui quando você entra na conta de uma loja.') });
+      const SC = root.FORK_STEAM_CONTA, falta = SC && st.enabled !== false ? SC.falta((snap.steamDl && snap.steamDl.config) || {}) : '';
+      if (falta) out.push({ section: t('Jogos não instalados'), id: 'steamFalta', type: 'action', title: 'Steam', sub: falta, btn: t('Configurar') });
+      if (libs.length) libs.forEach((l, i) => out.push({ section: i === 0 && !falta ? t('Jogos não instalados') : '', id: `ni:${l.id}`, cfg: 'lojas.notInstalled', type: 'toggle', title: l.name, sub: t('Mostrar não instalados · {loja}', { loja: l.sub }), on: l.on }));
+      else if (!falta) out.push({ section: t('Jogos não instalados'), id: 'niVazio', cfg: 'lojas.notInstalled', type: 'note', title: t('Nenhuma loja com conta ainda'), sub: t('Aparece aqui quando você entra na conta de uma loja.') });
       return out;
     }
     if (page === 'local') {
@@ -62,6 +64,7 @@
     }
     if (page === 'ach') {
       const ra = cfg.ra || {};
+      const sc = root.FORK_STEAM_CONTA ? root.FORK_STEAM_CONTA.view() : { on: false, sub: '' }; // STEAM-CONTAS-NUVEM D2 e D9
       const sd = (snap.steamDl && snap.steamDl.config) || {};
       const out = [
         { section: 'RetroAchievements', id: 'sw:ra.enabled', cfg: 'ra.enabled', type: 'toggle', title: t('Conquistas do RetroAchievements'), sub: t('Desbloqueia conquistas nos jogos retrô'), on: ra.enabled !== false },
@@ -70,6 +73,7 @@
         { id: 'raTest', cfg: 'ra.test', type: 'action', title: t('Testar conexão'), sub: busy.raMsg || 'Confere usuário e chave no site', btn: busy.raTest ? t('Testando…') : t('Testar') },
         { section: 'Steam', id: 'txt:steam.id', cfg: 'steam.id', type: 'link', title: 'SteamID64', sub: t('Número de 17 dígitos do seu perfil'), val: sd.steamId || t('Não preenchido') },
         { id: 'txt:steam.key', cfg: 'steam.key', type: 'link', title: t('Chave da Web API da Steam'), sub: t('Fica guardada e nunca volta para a tela'), val: sd.hasApiKey || sd.apiKey ? t('Salva') : t('Não preenchida') },
+        { id: 'sw:steam.conta', cfg: 'steam.conta', type: 'toggle', title: t('Usar em todos os meus aparelhos'), sub: sc.sub, on: sc.on },
         { id: 'steamTest', cfg: 'steam.test', type: 'action', title: t('Testar conexão'), sub: busy.steamMsg || 'Busca seus jogos na Steam', btn: busy.steamTest ? t('Testando…') : t('Testar') },
         { id: 'achImport', cfg: 'ach.import', type: 'action', title: t('Importar histórico'), sub: t('Traz as conquistas que você já tinha'), btn: busy.achImport ? t('Importando…') : t('Importar') }
       ];

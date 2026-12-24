@@ -1,5 +1,7 @@
 /* [FORK] Onboarding v2 (docs/ONBOARDING-V2-PLAN.md): carregado sob demanda por onboarding-ui.js */
 .fko-backdrop { z-index: 9850; background: #0b0c10; display: block; }
+/* pergunta ou login aberto por cima dele: sem isto nasce atrás e a tela parece travada */
+.fko-backdrop ~ .fk-modal-backdrop:not(.fko-tour-backdrop) { z-index: 9855; }
 .fko { --ink: #f3efe8; --ink2: #b9b4ab; --surface: #17191e; --surface2: #20232a; --line: rgba(243, 239, 232, .12);
   --sel-bg: #f3efe8; --sel-ink: #14151a; --warn: #ffb4a8; --ok: #9fe3c4;
   position: fixed; inset: 0; display: grid; grid-template-columns: minmax(220px, 270px) 1fr; color: var(--ink);

@@ -223,3 +223,9 @@ cd C:\proj\producthub\produtos\meu-hub; node scripts/regressao/rodar.mjs --tema 
 `scripts/regressao/mods-nuvem.mjs` roda fora do `mapa.json`, nos dois modos: precisa de dois aparelhos e do servidor de teste
 (`ORBITALS_MODS_SERVIDOR_ARQUIVO`). Na aba Mods, o direcional chega à área "Na nuvem" e A aciona; durante a operação o foco fica em
 Cancelar; a janela de conflito abre com o foco em Cancelar e B fecha só ela. O que cobre está em `scripts/regressao/COBERTURA.md`.
+
+## Steam na conta do Orbitals (roteiro próprio)
+
+`scripts/regressao/steam-conta.mjs` roda fora do `mapa.json`, nos dois modos: precisa de três aparelhos e do servidor de
+mentira (`scripts/dev-steam-contas-hub.mjs`). Cobre a pergunta única, o interruptor, a chave recusada, o aviso do que falta
+na Biblioteca, a Steam ausente e o aparelho novo que recebe tudo. Um só: `--so pc|ally|outros`.
