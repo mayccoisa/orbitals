@@ -78,7 +78,7 @@
     + ".fkgm-anchor { position: relative; display: block; }.fkgm-anchor .fksm { top: 0; }" // o dropdown abre sobre a linha e cabe na altura até 1280x800
     + ".fkgm-oi { appearance: none; border: 0; background: transparent; color: var(--fkc-ink); font: inherit; width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: max(14px, calc(18 * var(--fku))); min-height: max(62px, calc(88 * var(--fku))); padding: max(8px, calc(12 * var(--fku))) max(14px, calc(18 * var(--fku))); border-radius: var(--fkgm-r); text-align: start; cursor: pointer; }"
     + ".fkgm-oi:hover { background: rgba(243,239,232,.08); }"
-    + ".fkgm-oi.fx-focus { background: var(--fkc-sel-bg); color: var(--fkc-sel-ink); outline: 2px solid #fff; outline-offset: 3px; }"
+    + ".fkgm-oi.fx-focus { background: var(--fkc-sel-bg); color: var(--fkc-sel-ink); outline: var(--fk-anel-linha); outline-offset: var(--fk-anel-vao); box-shadow: var(--fk-anel-faixa); }"
     + ".fkgm-ib { display: flex; align-items: center; justify-content: center; flex: none; width: max(42px, calc(56 * var(--fku))); aspect-ratio: 1; border-radius: calc(var(--fkgm-r) * .8); background: rgba(243,239,232,.08); }"
     + ".fkgm-oi.fx-focus .fkgm-ib { background: rgba(20,21,26,.1); }"
     + ".fkgm-ic { width: max(20px, calc(28 * var(--fku))); height: max(20px, calc(28 * var(--fku))); flex: none; }"

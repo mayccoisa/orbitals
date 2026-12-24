@@ -9,7 +9,7 @@
 .dkl-tg.on .dkl-sw { background: #14151a; }
 .dkl-tg.on .dkl-sw::after { transform: translateX(10px); background: #f3efe8; }
 .dkl-tg.on .dkl-n { color: rgba(20, 21, 26, .6); }
-.dkl-tg:focus-visible { outline: 2px solid #f3efe8; outline-offset: 2px; }
+.dkl-tg:focus-visible { outline: var(--fk-anel-linha); outline-offset: var(--fk-anel-vao); box-shadow: var(--fk-anel-faixa); }
 .dkl-hint { color: #7f7b74; font-size: 12.5px; margin-left: 6px; }
 .rcd-chips .dkl-sep { width: 1px; height: 22px; background: rgba(243, 239, 232, .08); margin: 0 6px; flex: none; }
 

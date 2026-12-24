@@ -115,7 +115,7 @@
   "fork:recomp:undoManual": {"pede":[{"index":3}],"chama":[["recompManual.undo",3]],"volta":{"ok":true,"de":"recompManual.undo"}},
   "fork:profiles:list": {"pede":[],"chama":[["profiles.list"]],"volta":[{"id":"p1","name":"Um"}]},
   "fork:profiles:add": {"pede":[{"name":"name","avatar":"avatar"}],"chama":[["profiles.add",{"name":"name","avatar":"avatar"}]],"volta":{"ok":true,"de":"profiles.add"}},
-  "fork:profiles:update": {"pede":[{"id":"p1","name":"Novo","avatar":"a","favorites":["g1"],"hidden":[]}],"chama":[["profiles.update","p1",{"name":"Novo","avatar":"a","favorites":["g1"],"hidden":[],"showNotInstalled":null,"newSeen":null}]],"volta":{"ok":true,"de":"profiles.update"}},
+  "fork:profiles:update": {"pede":[{"id":"p1","name":"Novo","avatar":"a","favorites":["g1"],"hidden":[],"ringColor":"verde"}],"chama":[["profiles.update","p1",{"name":"Novo","avatar":"a","favorites":["g1"],"hidden":[],"showNotInstalled":null,"newSeen":null,"ringColor":"verde"}]],"volta":{"ok":true,"de":"profiles.update"}},
   "fork:profiles:switch": {"pede":[{"id":"id"}],"chama":[["profiles.switchTo","id"],["bootCoord.markProfileReady","switch"]],"volta":{"ok":true,"de":"profiles.switchTo"}},
   "fork:profiles:setAutoLogin": {"pede":[{"id":"id"}],"chama":[["profiles.setAutoLogin","id"]],"volta":{"ok":true,"de":"profiles.setAutoLogin"}},
   "fork:boot:profileReady": {"pede":[],"chama":[["bootCoord.markProfileReady","picker"]],"volta":{"ok":true}},

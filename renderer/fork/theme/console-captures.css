@@ -471,8 +471,9 @@
 .fkcap-lb-icon-btn.fx-focus {
   background: rgba(243, 239, 232, 0.2);
   border-color: var(--fkc-sel-bg);
-  outline: 2px solid var(--fkc-sel-bg);
-  outline-offset: 2px;
+  outline: var(--fk-anel-linha);
+  outline-offset: var(--fk-anel-vao);
+  box-shadow: var(--fk-anel-faixa);
 }
 .fkcap-lb-icon-btn.primary {
   background: var(--fkc-sel-bg);

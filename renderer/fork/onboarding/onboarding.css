@@ -35,7 +35,7 @@
 .fko-input, .fko-select { width: 100%; max-width: 420px; box-sizing: border-box; font: inherit; font-size: 15px; color: var(--ink); background: var(--surface);
   border: 1px solid var(--line); border-radius: 11px; padding: 9px 13px; }
 .fko-select { width: auto; min-width: 200px; background: var(--surface2); cursor: pointer; }
-.fko-input:focus, .fko-select:focus { outline: 2px solid #fff; outline-offset: 2px; }
+.fko-input:focus, .fko-select:focus { outline: var(--fk-anel-linha); outline-offset: var(--fk-anel-vao); box-shadow: var(--fk-anel-faixa); }
 .fko-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .fko-av { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 8px; margin: 14px 0 0; max-width: 780px; }
 .fko-av button { padding: 3px; border-radius: 999px; border: 2px solid transparent; background: none; cursor: pointer; }
@@ -59,7 +59,7 @@
 .fko-btn.primary:hover { background: #fff; }
 .fko-btn.hint-accent { border-color: var(--sel-bg); }
 .fko-btn[disabled] { opacity: .5; cursor: default; }
-.fko-btn.fx-focus, .fko-btn.fk-pad-focus, .fko-av button.fx-focus, .fko-av button.fk-pad-focus, .fko-mode.fx-focus, .fko-mode.fk-pad-focus, .fko-btn:focus-visible, .fko-av button:focus-visible, .fko-mode:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.fko-btn.fx-focus, .fko-btn.fk-pad-focus, .fko-av button.fx-focus, .fko-av button.fk-pad-focus, .fko-mode.fx-focus, .fko-mode.fk-pad-focus, .fko-btn:focus-visible, .fko-av button:focus-visible, .fko-mode:focus-visible { outline: var(--fk-anel-linha); outline-offset: var(--fk-anel-vao); box-shadow: var(--fk-anel-faixa); }
 .fko-foot { display: flex; align-items: center; gap: 12px; padding: 16px max(44px, calc((100% - 780px) / 2)); border-top: 1px solid var(--line); background: #0e0f14; }
 .fko-foot .grow { flex: 1; }
 .fko-msg { color: var(--warn); min-height: 1.4em; margin: 12px 0 0; font-size: 14px; }
@@ -84,7 +84,7 @@
 .fko .fko-tg[aria-checked="true"]::after { transform: translateX(16px); background: var(--sel-ink); }
 .fko .fko-tg:hover { background: #2a2e37; }
 .fko .fko-tg[aria-checked="true"]:hover { background: #fff; }
-.fko .fko-tg.fx-focus, .fko .fko-tg.fk-pad-focus, .fko .fko-tg:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.fko .fko-tg.fx-focus, .fko .fko-tg.fk-pad-focus, .fko .fko-tg:focus-visible { outline: var(--fk-anel-linha); outline-offset: var(--fk-anel-vao); box-shadow: var(--fk-anel-faixa); }
 .fko-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; margin: 0 0 14px; }
 .fko-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
 .fko-card-head b { font-size: 16px; }

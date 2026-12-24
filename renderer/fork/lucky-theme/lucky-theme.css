@@ -140,10 +140,6 @@ html[data-lucky-theme] #forkHub.fkc-root .fkl-tab.sel,
 html[data-lucky-theme] #forkHub.fkc-root .fkg-tab.sel {
   color: var(--fk-lucky-focus) !important;
 }
-html[data-lucky-theme] #forkHub.fkc-root .fx-focus {
-  outline-color: var(--fk-lucky-focus) !important;
-  box-shadow: 0 0 0 2px var(--fk-lucky-focus) !important;
-}
 html[data-lucky-theme] #forkHub.fkc-root .fkc-btn,
 html[data-lucky-theme] #forkHub.fkc-root .fks-row,
 html[data-lucky-theme] #forkHub.fkc-root .fks-card,

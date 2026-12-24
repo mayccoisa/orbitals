@@ -70,7 +70,7 @@ test('paridade: cada opção do Desktop está na mesma categoria do Console', ()
     library: ['openConsoles', 'sw:steam.enabled', 'steamPath', 'sw:steam.hideTools', 'sw:pc.epic', 'sw:pc.gog', 'sw:pc.xbox', 'sw:pc.ubisoft', 'sw:pc.ea', 'localAdd', 'localScan', 'localExe', 'sw:local.tagDriveAsFeature', 'openLocalScan', 'openLibLogs', 'recompOpen', 'recompPick', 'recompUpdAll', 'recompAdd', 'toggleLib3d', 'toggleRepackTab'],
     achievements: ['sw:ra.enabled', 'txt:ra.user', 'txt:ra.key', 'raTest', 'txt:steam.id', 'txt:steam.key', 'steamTest', 'achImport', 'raEmu', 'ach:toastEnabled', 'achStyle', 'achPosition', 'ach:toastSound', 'achPreview', 'ach:screenshotOnAchievement', 'openAchNotify', 'ach:friendsOnline', 'ach:friendsPlaying', 'ach:friendsFavoritesOnly'],
     profiles: ['switchAccount', 'autoLoginProfile', 'openHubCloud', 'cloudSyncNow', 'toggleDiscord', 'openMusic'],
-    appearance: ['switchToDesktop', 'openShelf3d', 'padButtons', 'toggleReducedMotion', 'toggleLuckyTheme', 'luckyThemeSession', 'toggleSound'],
+    appearance: ['switchToDesktop', 'openShelf3d', 'ringColor', 'padButtons', 'toggleReducedMotion', 'toggleLuckyTheme', 'luckyThemeSession', 'toggleSound'],
     pad: ['padButtons', 'padConfirm', 'padScroll', 'padRumble', 'configGuideBtn', 'toggleR3Guide', 'padHomeMenu', 'padQuitCombo', 'toggleBoost', 'sw:emuSetup.auto', 'openEmuHotkeys'],
     ingame: ['testGuide'],
     saves: ['openMemCard', 'capDest', 'toggleCapOrganize'],

@@ -105,6 +105,7 @@
   }
   const optionBadgeHtml = (rowId, key, sm) => (PS5() && PS5().badgeHtml ? PS5().badgeHtml(rowId, key, sm) : '');
   const ROWS = () => window.FORK_CONSOLE_SETTINGS_ROWS;
+  const ANEL = window.FORK_ANEL; // cor do seletor: util/anel.js
   let openPanel = null;
   function open(opts = {}) {
     if (!window.FORK_MODAL || !window.FORK_MODAL.open) {
@@ -182,6 +183,7 @@
       if (rowId === 'achStyle') return { opts: TOAST_STYLE, cur: (snap.achSettings || {}).toastStyle || 'card', def: 'card' };
       if (rowId === 'achPosition') return { opts: TOAST_POS, cur: (snap.achSettings || {}).toastPosition || 'bottom-right', def: 'bottom-right' };
       if (rowId === 'startMode') return { opts: START_MODES, cur: ui.startModeFromDesktop === 'console' ? 'console' : 'desktop', def: 'desktop' };
+      if (rowId === 'ringColor') return { opts: ANEL.opcoes(), cur: ANEL.atual(), def: ANEL.PADRAO };
       if (rowId === 'padButtons') return { opts: PAD_BUTTONS, cur: ui.buttons || 'auto', def: 'auto' };
       if (rowId === 'padConfirm') return { opts: PAD_CONFIRM, cur: ui.confirmButton || 'auto', def: 'auto' };
       if (rowId === 'padScroll') return { opts: PAD_SCROLL, cur: ui.scrollSpeed || 'normal', def: 'normal' };
@@ -235,7 +237,10 @@
         else saveUiPatch({ startModeFromDesktop: next, startFullscreen: next === 'console' });
         statusMsg = t('Na próxima abertura, o Orbitals inicia em {modo}.', { modo: optLabel(START_MODES, next) });
       } else if (rowId === 'scanEvery') statusMsg = snap.scan.apply(next);
-      else if (rowId === 'padButtons') {
+      else if (rowId === 'ringColor') {
+        statusMsg = t('Cor do seletor: {cor}.', { cor: ANEL.nome(next) });
+        ANEL.salvar(next).catch(e => { console.warn('[fork:console-settings] ringColor:', e && e.message); statusMsg = t('Não foi possível salvar a cor do seletor.'); if (back) paint(); });
+      } else if (rowId === 'padButtons') {
         saveUiPatch({ buttons: next });
         shelfCall('setButtons', next);
         if (window.FORK_CONSOLE && window.FORK_CONSOLE.setPadStyle) window.FORK_CONSOLE.setPadStyle(next);
@@ -323,6 +328,7 @@
     }
     function closePicker() {
       picker = null;
+      ANEL.desfazer(); // B devolve a cor de antes da prévia
       paint();
     }
     async function runRowAction(rowId) {
@@ -668,6 +674,7 @@
         const optsEls = [...back.querySelectorAll('[data-cs-opt]')];
         picker.idx = Math.max(0, Math.min(optsEls.length - 1, picker.idx));
         optsEls.forEach((el, i) => el.classList.toggle('fk-pad-focus', i === picker.idx));
+        if (picker.rowId === 'ringColor') ANEL.experimentar(picker.opts[picker.idx][0]);
         if (scroll && optsEls[picker.idx]) { try { optsEls[picker.idx].scrollIntoView({ block: 'nearest' }); } catch { /* ignore */ } }
         const foot = back.querySelector('[data-cs-foot]');
         if (foot) setFoot(foot, footHtml(null));
@@ -813,7 +820,7 @@
       ariaLabel: t('Configurações'),
       html: '<div class="fkcs-shell fkcs-panel"></div>',
       onAction: handleAction,
-      onClose: () => { clearTimeout(statusTimer); back = null; }
+      onClose: () => { clearTimeout(statusTimer); ANEL.desfazer(); back = null; }
     });
     paint();
     loadSnapshot();

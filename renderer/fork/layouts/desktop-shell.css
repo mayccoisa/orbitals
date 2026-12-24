@@ -42,9 +42,9 @@ body:not(.fkc-console-theme) {
 /* Foco único (teclado e motor de controle) */
 .rc-shell :focus-visible,
 .rc-shell .fk-pad-focus {
-  outline: 2px solid var(--rcd-ink) !important;
-  outline-offset: 2px !important;
-  box-shadow: none !important;
+  outline: var(--fk-anel-linha) !important;
+  outline-offset: var(--fk-anel-vao) !important;
+  box-shadow: var(--fk-anel-faixa) !important;
 }
 
 /* Cabeçalho de página */
@@ -122,8 +122,9 @@ body:not(.fkc-console-theme) {
 .rc-shell .rcd-plat:hover { background: var(--rcd-hov); }
 .rc-shell .rcd-plat:focus-visible,
 .rc-shell .rcd-plat.fk-pad-focus {
-  outline: 2px solid var(--rcd-ink) !important;
-  outline-offset: 3px !important;
+  outline: var(--fk-anel-linha) !important;
+  outline-offset: var(--fk-anel-vao) !important;
+  box-shadow: var(--fk-anel-faixa) !important;
 }
 .rc-shell .rcd-plat-art {
   height: max(120px, calc(150 * var(--rcd-u)));
@@ -227,8 +228,9 @@ body:not(.fkc-console-theme) .fk-back:focus-visible,
 body:not(.fkc-console-theme) .fk-back.fk-pad-focus {
   background: var(--rcd-ink, #f3efe8);
   color: var(--rcd-on-ink, #14151a);
-  outline: 2px solid var(--rcd-ink, #f3efe8) !important;
-  outline-offset: 2px !important;
+  outline: var(--fk-anel-linha) !important;
+  outline-offset: var(--fk-anel-vao) !important;
+  box-shadow: var(--fk-anel-faixa) !important;
 }
 body:not(.fkc-console-theme) .fk-back:active { transform: scale(0.96); }
 
@@ -432,12 +434,26 @@ body[data-rcd-cols="15"] .rc-shell .rc-featured-grid > .rc-card:nth-child(n+16) 
 .rc-shell .rc-card-art { padding-top: 0; aspect-ratio: var(--rcd-cover-ratio); border-radius: var(--rcd-r); background: var(--rcd-card); }
 .rc-shell .rc-card:hover .rc-card-art img { transform: none; }
 .rc-shell .rc-card.fk-pad-focus,
-.rc-shell .rc-card:focus-visible { outline: none !important; }
+.rc-shell .rc-card:focus-visible { outline: none !important; box-shadow: none !important; }
+/* o cartão recorta o que passa da borda (contain/content-visibility do fork.css): só o que está em foco solta o recorte,
+   senão do anel sobra a linha de baixo. Um cartão por vez, então a grade grande continua leve. */
+.rc-shell .rc-card.fk-pad-focus,
+.rc-shell .rc-card.selected,
+.rc-shell .rc-card:focus-visible,
+.rc-shell .fk-store-card.fk-pad-focus,
+.rc-shell .fk-store-card:focus-visible { contain: layout style; content-visibility: visible; z-index: 1; }
 .rc-shell .rc-card.fk-pad-focus .rc-card-art,
 .rc-shell .rc-card.selected .rc-card-art,
 .rc-shell .rc-card:focus-visible .rc-card-art {
-  outline: 2px solid var(--rcd-ink);
-  outline-offset: 3px;
+  outline: var(--fk-anel-linha);
+  outline-offset: var(--fk-anel-vao);
+  box-shadow: var(--fk-anel-faixa) !important; /* a sombra da capa na Biblioteca é mais específica e apagava a faixa */
+}
+/* busca dentro de pílula: o campo não tem borda, então quem recebe o anel do controle é a pílula */
+.rc-shell :is(.fkdl-search-pill, .rcd-sv-search):has(> input.fk-pad-focus) {
+  outline: var(--fk-anel-linha);
+  outline-offset: var(--fk-anel-vao);
+  box-shadow: var(--fk-anel-faixa);
 }
 .rc-shell .rc-card-plat {
   background: rgba(13, 14, 17, 0.82);
@@ -652,13 +668,14 @@ body[data-rcd-cols="15"] .rc-shell .rc-featured-grid > .rc-card:nth-child(n+16) 
   background: var(--rcd-card);
 }
 .rc-shell .fk-store-card:hover .fk-store-thumb { background: var(--rcd-hov); }
-.rc-shell .fk-store-card:focus-visible { outline: none !important; }
+.rc-shell .fk-store-card:focus-visible { outline: none !important; box-shadow: none !important; }
 .rc-shell .fk-store-card:focus-visible .fk-store-thumb,
 .rc-shell .fk-store-card.fk-pad-focus .fk-store-thumb {
-  outline: 2px solid var(--rcd-ink);
-  outline-offset: 3px;
+  outline: var(--fk-anel-linha);
+  outline-offset: var(--fk-anel-vao);
+  box-shadow: var(--fk-anel-faixa);
 }
-.rc-shell .fk-store-card.fk-pad-focus { outline: none !important; }
+.rc-shell .fk-store-card.fk-pad-focus { outline: none !important; box-shadow: none !important; }
 .rc-shell .fk-deal-badge,
 .rc-shell .fk-wl-badge {
   background: rgba(13, 14, 17, 0.82);
@@ -688,7 +705,7 @@ body:not(.fkc-console-theme) :is(
   .fk-lb-thumb.active, .fk-loc-card:hover, .fk-loc-card.fk-pad-focus, .fk-loc-card.selected,
   .mc-block.selected, .cb-row:hover, .cb-row.fk-pad-focus
 ) { box-shadow: 0 0 0 2px #f3efe8; }
-body:not(.fkc-console-theme) .mc-shell.mc-focused .mc-cur { box-shadow: 0 0 0 2px #f3efe8 !important; }
+body:not(.fkc-console-theme) .mc-shell.mc-focused .mc-cur { box-shadow: var(--fk-anel-faixa) !important; }
 body:not(.fkc-console-theme) .fk-game-card.selected { box-shadow: 0 0 0 2px #f3efe8; }
 
 /* Jogos Locais (janela sobre a casca): mesma capa das outras telas; +2px é a borda do cartão */

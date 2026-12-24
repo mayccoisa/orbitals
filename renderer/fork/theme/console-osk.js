@@ -74,13 +74,13 @@
 .fkosk-chip svg{width:1em;height:1em;flex:none}
 .fkosk-use{display:inline-flex;align-items:center;gap:6px;padding:max(4px,calc(6 * var(--fku))) max(10px,calc(14 * var(--fku)));border-radius:999px;background:rgba(243,239,232,.1);font-size:max(15px,calc(19 * var(--fku)))}
 .fkosk-chip:hover{background:rgba(243,239,232,.16)}
-.fkosk-chip.fx-focus{background:var(--fkc-sel-bg);color:var(--fkc-sel-ink);outline:2px solid #fff;outline-offset:3px}
+.fkosk-chip.fx-focus{background:var(--fkc-sel-bg);color:var(--fkc-sel-ink);outline:var(--fk-anel-linha);outline-offset:var(--fk-anel-vao);box-shadow:var(--fk-anel-faixa)}
 .fkosk-chip.fx-focus .fkosk-use{background:rgba(20,21,26,.1)}
 .fkosk-keys{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:max(8px,calc(12 * var(--fku)))}
 .fkosk-key{appearance:none;font:inherit;height:max(52px,calc(84 * var(--fku)));min-width:0;padding:0 max(6px,calc(10 * var(--fku)));display:flex;align-items:center;justify-content:center;gap:max(8px,calc(12 * var(--fku)));border:1px solid rgba(243,239,232,.08);border-radius:max(10px,calc(14 * var(--fku)));background:rgba(20,21,26,.82);color:var(--fkc-ink);font-size:max(18px,calc(27 * var(--fku)));font-weight:500;cursor:pointer;white-space:nowrap;transition-property:background-color,color,transform;transition-duration:.12s}
 .fkosk-key:hover{background:rgba(243,239,232,.12)}
 .fkosk-key:active{transform:scale(.96)}
-.fkosk-key.fx-focus{background:var(--fkc-sel-bg);color:var(--fkc-sel-ink);border-color:transparent;outline:2px solid #fff;outline-offset:3px}
+.fkosk-key.fx-focus{background:var(--fkc-sel-bg);color:var(--fkc-sel-ink);border-color:transparent;outline:var(--fk-anel-linha);outline-offset:var(--fk-anel-vao);box-shadow:var(--fk-anel-faixa)}
 .fkosk-key.w2{grid-column:span 2;font-size:max(16px,calc(23 * var(--fku)))}.fkosk-key.w3{grid-column:span 3;font-size:max(16px,calc(23 * var(--fku)))}
 .fkosk-key svg{width:1.05em;height:1.05em;flex:none}
 .fkosk-key.is-on{background:rgba(243,239,232,.22)}

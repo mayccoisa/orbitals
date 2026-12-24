@@ -186,7 +186,7 @@
 .dcs-pimg{flex:1;min-height:120px;display:grid;place-items:center;border-radius:8px;overflow:hidden}.dcs-pimg img{max-width:100%;max-height:100%;object-fit:contain;display:block}
 .dcs-pt{margin:0;font-weight:600}.dcs-pl{margin:0;color:var(--rcd-ink2);font-size:var(--rcd-fs-cap);line-height:1.4}
 .dcs-foot{display:flex;align-items:center;gap:8px}.dcs-foot .dcs-msg{flex:1;min-width:0;margin:0;color:var(--rcd-ink2);font-size:var(--rcd-fs-cap)}.dcs-msg.is-err{color:#f0a39a}
-.dcs-x:focus-visible,.dcs-btn:focus-visible,.dcs-tab:focus-visible,.dcs-item:focus-visible{outline:2px solid var(--rcd-ink);outline-offset:2px}
+.dcs-x:focus-visible,.dcs-btn:focus-visible,.dcs-tab:focus-visible,.dcs-item:focus-visible{outline:var(--fk-anel-linha);outline-offset:var(--fk-anel-vao);box-shadow:var(--fk-anel-faixa)}
 @media (max-width:900px){.dcs-body{grid-template-columns:minmax(0,1fr)}.dcs-prev{display:none}.dcs-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}`;
   const X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 

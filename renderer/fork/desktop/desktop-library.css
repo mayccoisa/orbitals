@@ -74,6 +74,8 @@ body:not(.fkc-console-theme) .rc-shell .fkdl-tabs {
   scrollbar-width: none;
   min-width: 0;
   flex: 1 1 auto;
+  padding: var(--fk-anel-folga); /* o anel cabe dentro da área que rola, sem mudar nada de lugar */
+  margin: calc(-1 * var(--fk-anel-folga));
 }
 body:not(.fkc-console-theme) .rc-shell .fkdl-tabs::-webkit-scrollbar { display: none; }
 body:not(.fkc-console-theme) .rc-shell .fkdl-tab {
@@ -91,6 +93,7 @@ body:not(.fkc-console-theme) .rc-shell .fkdl-tab {
   align-items: center;
   gap: 5px;
   padding: 8px 2px 12px;
+  border-radius: 6px;
   white-space: nowrap;
   transition: color 0.14s;
 }
@@ -238,11 +241,13 @@ body:not(.fkc-console-theme) .rc-shell .rcd-plat.fkdl-spine:active { transform: 
 body:not(.fkc-console-theme) .rc-shell .rcd-plat.fkdl-spine:focus-visible,
 body:not(.fkc-console-theme) .rc-shell .rcd-plat.fkdl-spine.fk-pad-focus {
   outline: none !important;
+  box-shadow: none !important;
 }
 body:not(.fkc-console-theme) .rc-shell .rcd-plat.fkdl-spine:focus-visible .fkdl-plat-cover,
 body:not(.fkc-console-theme) .rc-shell .rcd-plat.fkdl-spine.fk-pad-focus .fkdl-plat-cover {
-  outline: 2px solid var(--rcd-ink);
-  outline-offset: 3px;
+  outline: var(--fk-anel-linha);
+  outline-offset: var(--fk-anel-vao);
+  box-shadow: var(--fk-anel-faixa);
 }
 
 body:not(.fkc-console-theme) .rc-shell .fkdl-plat-cover {
@@ -1019,6 +1024,7 @@ body:not(.fkc-console-theme) .rc-shell .fkdl-search-pill input.fk-search {
   padding: 0;
   height: 100%;
   outline: none !important;
+  box-shadow: none !important; /* o anel é da pílula */
 }
 body:not(.fkc-console-theme) .rc-shell .fkdl-search-pill input.fk-search::placeholder {
   color: var(--rcd-ink3);

@@ -144,7 +144,7 @@
 .fkd-tab:disabled { color: var(--fkd-ink-3); cursor: default; }
 
 /* foco de teclado em tudo que é clicável */
-.fkd-game button:focus-visible { outline: 2px solid #f3efe8; outline-offset: 3px; }
+.fkd-game button:focus-visible { outline: var(--fk-anel-linha); outline-offset: var(--fk-anel-vao); box-shadow: var(--fk-anel-faixa); }
 
 /* ---------- painel ---------- */
 .fkd-panel { position: relative; z-index: 1; margin-top: 20px; display: flex; flex-direction: column; gap: 20px; }
@@ -298,7 +298,7 @@ body.perf-low .fkd-game *, body.perf-handheld .fkd-game *, body.reduce-motion .f
 .fkd-viewer .fkd-sq { width: 44px; min-height: 44px; border: 1px solid var(--fkd-line); border-radius: 12px; background: rgba(255, 255, 255, 0.06); color: var(--fkd-ink); cursor: pointer; display: grid; place-items: center; }
 .fkd-viewer .fkd-sq:hover { background: rgba(255, 255, 255, 0.12); }
 .fkd-viewer .fkd-ico { width: 20px; height: 20px; }
-.fkd-viewer button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.fkd-viewer button:focus-visible { outline: var(--fk-anel-linha); outline-offset: var(--fk-anel-vao); box-shadow: var(--fk-anel-faixa); }
 
 @media (max-width: 1360px) {
   .fkd-ach-list { grid-template-columns: minmax(0, 1fr); }
@@ -403,6 +403,6 @@ body.perf-low .fkd-man-page, body.perf-handheld .fkd-man-page, body.reduce-motio
   min-height: 42px; padding: 0 14px; border: 1px solid var(--fkd-line); border-radius: var(--fkd-radius-sm);
   background: rgba(255, 255, 255, 0.04); color: var(--fkd-ink); font: inherit; font-size: 15px;
 }
-.fkd-input:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.fkd-input:focus-visible { outline: var(--fk-anel-linha); outline-offset: var(--fk-anel-vao); box-shadow: var(--fk-anel-faixa); }
 .fkd-dialog-acts { justify-content: flex-end; margin-top: 4px; }
-.fkd-menu button:focus-visible, .fkd-dialog button:focus-visible, .fkd-sess-item:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.fkd-menu button:focus-visible, .fkd-dialog button:focus-visible, .fkd-sess-item:focus-visible { outline: var(--fk-anel-linha); outline-offset: var(--fk-anel-vao); box-shadow: var(--fk-anel-faixa); }
