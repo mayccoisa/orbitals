@@ -28,11 +28,26 @@ test('print limpo: foto que falha ou trava não segura o aviso, e ele sai uma ve
   assert.equal(avisos, 2);
 });
 
-test('sem print pedido, o aviso sai na hora e nenhuma foto é tirada', () => {
+test('sem print pedido, o aviso sai na hora e nenhuma foto é tirada', async () => {
   let fotos = 0, avisos = 0;
   const s = createAchievementShot({ shouldShot: () => false, captureNow: async () => { fotos++; } });
   s.antes(ev(), () => avisos++); s.depois(ev(), 0);
+  await Promise.resolve(); // só o tempo de a leva terminar
   assert.deepEqual([fotos, avisos], [0, 1]);
+});
+
+test('print só de platina: o bronze da mesma leva não aparece na foto, venha antes ou depois dela', async () => {
+  for (const leva of [['bronze', 'platina'], ['platina', 'bronze']]) {
+    const ordem = []; let pronta;
+    const s = createAchievementShot({ shouldShot: e => e.tier === 'platina', captureNow: () => new Promise(r => { pronta = () => { ordem.push('foto'); r(); }; }) });
+    for (const tier of leva) s.antes({ ...ev(), tier }, () => ordem.push(tier));
+    await volta();
+    assert.deepEqual(ordem, [], leva.join());
+    pronta(); await volta();
+    assert.equal(ordem[0], 'foto'); assert.deepEqual(ordem.slice(1).sort(), ['bronze', 'platina']);
+    s.antes({ ...ev(), tier: 'bronze' }, () => ordem.push('outro')); await volta();
+    assert.equal(ordem.at(-1), 'outro'); // foto já pronta não segura mais ninguém
+  }
 });
 
 test('conquistas do mesmo instante dividem a foto; outro jogo ou outro momento tira a sua', async () => {

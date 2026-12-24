@@ -176,6 +176,7 @@
       loading: false,
       loadingMore: false,
       statusMsg: '',
+      moreMsg: '', // resposta do Carregar mais, ao lado do botão: no topo ninguém veria
       items: [],
       vg: null,
       token: {}
@@ -231,28 +232,50 @@
     notifyRender();
   }
 
+  // redesenha sem sair do lugar: a grade nova começa do topo e o foco ficaria fora da tela
+  function renderNoLugar(focusId) {
+    const antes = st.host && st.host.querySelector('.fkl');
+    const topo = antes ? antes.scrollTop : 0;
+    notifyRender(focusId);
+    const sc = st.host && st.host.querySelector('.fkl');
+    if (sc && topo) { sc.scrollTop = topo; if (st.vg) st.vg.sync(); }
+  }
+
+  function focarCartao(i) {
+    if (i < 0 || !st.engine || !st.host) return;
+    const card = st.vg ? st.vg.tile(i) : st.host.querySelector(`.fkr-card[data-rpidx="${i}"]`);
+    if (card) st.engine.focus(card);
+  }
+
   async function loadMore() {
     const api = forkApi();
     if (!st || !api || !api.repackLoadMore || st.loadingMore) return;
     const token = st.token;
+    const jaTinha = new Set(st.items.map(it => it.id));
     st.loadingMore = true;
-    notifyRender('rp-more');
+    st.moreMsg = '';
+    renderNoLugar('rp-more');
     try {
       const res = await api.repackLoadMore({ source: st.source });
       if (!st || st.token !== token) return;
       if (res && res.ok) {
         st.data = res;
-        st.statusMsg = res.addedCount > 0
+        st.moreMsg = res.addedCount > 0
           ? t({ one: '+1 lançamento carregado.', other: '+{n} lançamentos carregados.' }, { n: res.addedCount })
           : t('Nenhum título inédito adicional nas páginas seguintes.');
       }
     } catch (err) {
       if (!st || st.token !== token) return;
-      st.statusMsg = err && err.message ? err.message : t('Falha ao carregar mais lançamentos.');
+      st.moreMsg = err && err.message ? err.message : t('Falha ao carregar mais lançamentos.');
     }
     if (!st || st.token !== token) return;
     st.loadingMore = false;
-    notifyRender('rp-more');
+    // no botão, o foco vai para o primeiro lançamento que chegou (o botão desceu junto com a lista);
+    // quem já tinha saído dele enquanto carregava continua no mesmo cartão, que a grade nova pode não ter desenhado ainda
+    const f = st.engine && st.engine.focused();
+    const id = f ? f.getAttribute('data-fx-id') : 'rp-more';
+    renderNoLugar(id === 'rp-more' ? id : null);
+    focarCartao(st.items.findIndex(it => (id === 'rp-more' ? !jaTinha.has(it.id) : `rp-${it.id}` === id)));
   }
 
   function renderHtml(tabsBar) {
@@ -324,7 +347,7 @@
       st.vgNeed = !!VG && list.length >= VG.MIN;
       const cardsHtml = st.vgNeed ? '' : list.map((_, i) => tileHtml(i)).join('');
       bodyHtml = `<div class="fkr-grid" role="list" aria-label="${esc(t('Lançamentos Repacks'))}">${cardsHtml}</div>
-        <div class="fkr-more"><button type="button" class="fkc-btn" data-rpact="loadMore" data-fx data-fx-group="content" data-fx-id="rp-more"${st.loadingMore ? ' disabled' : ''} data-fx-hints="ok:${t('Carregar mais páginas')};back:${t('Início')}">${st.loadingMore ? t('Carregando…') : t('Carregar mais lançamentos')}</button></div>`;
+        <div class="fkr-more">${st.moreMsg ? `<p class="fkr-status" role="status">${esc(st.moreMsg)}</p>` : ''}<button type="button" class="fkc-btn" data-rpact="loadMore" data-fx data-fx-group="content" data-fx-id="rp-more"${st.loadingMore ? ' disabled' : ''} data-fx-hints="ok:${t('Carregar mais páginas')};back:${t('Início')}">${st.loadingMore ? t('Carregando…') : t('Carregar mais lançamentos')}</button></div>`;
     }
 
     return `${tabsBar}<div class="fkr-wrap">${toolbar}${statusHtml}${bodyHtml}</div>`;

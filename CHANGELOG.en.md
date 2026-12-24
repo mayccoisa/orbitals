@@ -2,6 +2,15 @@
 
 What's new in each official **Orbitals Game** release (`mayccoisa/orbitals`), shown inside the app when a new version is available. Versions before 1.28.0 are only in Portuguese.
 
+## [1.39.1] · 2026-12-24
+
+### Highlights
+- **Clean achievement picture:** the automatic capture is taken before the notice shows, so it has only the game.
+- **Repacks, Load more:** the button now brings the next releases. The list stays where you were, on the first one that arrived, and tells you next to the button when there is nothing new.
+
+### Quality
+- **Every action checked in each version:** a new version only comes out after the tests go through every request the screens make to Orbitals.
+
 ## [1.39.0] · 2026-12-23
 
 ### Highlights

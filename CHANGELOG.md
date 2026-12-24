@@ -2,6 +2,15 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.39.1] - 2026-12-24
+
+### Destaques
+- **Foto limpa da conquista:** a captura automática é tirada antes de o aviso aparecer, então mostra só o jogo.
+- **Repacks, Carregar mais:** o botão agora traz os próximos lançamentos. A lista fica onde você estava, já no primeiro que chegou, e avisa ao lado do botão quando não há mais nada novo.
+
+### Qualidade
+- **Todas as ações conferidas a cada versão:** uma versão nova só sai depois que os testes passam por todos os pedidos que as telas fazem ao Orbitals.
+
 ## [1.39.0] - 2026-12-23
 
 ### Destaques

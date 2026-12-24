@@ -18,7 +18,7 @@
 .fkr-badge.is-lib { background: rgba(243, 239, 232, 0.92); color: #111318; }
 .fkr-title { font-size: var(--fkc-body); font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.6em; }
 .fkr-meta { display: flex; justify-content: space-between; gap: calc(8 * var(--fkc-u)); font-size: var(--fkc-caption); color: var(--fkc-ink-2); }
-.fkr-more { display: flex; justify-content: center; padding: calc(8 * var(--fkc-u)) 0; }
+.fkr-more { display: flex; flex-direction: column; align-items: center; gap: calc(12 * var(--fkc-u)); padding: calc(8 * var(--fkc-u)) 0; }
 
 /* Modais do Repacks no Console */
 .fkr-layer { position: fixed; inset: 0; z-index: 42; display: grid; place-items: center; }
