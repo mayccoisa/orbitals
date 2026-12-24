@@ -1207,7 +1207,7 @@ function createRepackHubManager({
       }
     }));
 
-    return { ...buildFeedResponse(results, errors), addedCount };
+    return { ...(await buildFeedResponse(results, errors)), addedCount };
   }
 
   async function buildFeedResponse(resultsBySource, errors) {
