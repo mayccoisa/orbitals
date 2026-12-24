@@ -3220,6 +3220,14 @@ function init(d) {
         if (on && awake == null) awake = powerSaveBlocker.start('prevent-display-sleep');
         else if (!on && awake != null) { powerSaveBlocker.stop(awake); awake = null; }
       },
+      edge: process.platform === 'win32' ? require('./web-edge').createEdge({
+        binDir: path.join(dataDir, 'fork-bin'), userDir: path.join(dataDir, 'fork-web-edge'), log: d.log,
+        lang: () => { const c = d.getCfg(); return (c && c.ui && c.ui.language) || 'pt'; },
+        onDownload: r => notifications && notifications.push({
+          category: 'system', icon: 'system', showToast: !sessionActive,
+          title: r.ok ? t('Download concluído') : t('O download não terminou'), body: r.name
+        })
+      }) : null,
       browser: require('./web-browser').createBrowserStore({ dataDir, log: d.log }),
       log: d.log
     });
