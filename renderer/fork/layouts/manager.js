@@ -1598,7 +1598,8 @@ window.FORK_HUB = (() => {
     'fork/theme/console-saves.css',
     'fork/cloud/cloud-storage.css',
     'fork/theme/console-settings.css',
-    'fork/theme/console-friends.css'
+    'fork/theme/console-friends.css',
+    'fork/theme/console-apps.css'
   ];
   const CONSOLE_JS = [
     'fork/util/arte-fundo.js',
@@ -1644,6 +1645,11 @@ window.FORK_HUB = (() => {
     'fork/theme/console-settings-rows.js',
     'fork/theme/console-settings.js',
     'fork/accounts/accounts-ui.js',
+    'fork/theme/apps-rules.js',
+    'fork/theme/files-rules.js',
+    'fork/theme/console-files.js',
+    'fork/theme/console-browser.js',
+    'fork/theme/console-apps.js',
     'fork/theme/console.js'
   ];
 

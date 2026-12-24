@@ -117,7 +117,7 @@ Versão legível de `scripts/regressao/mapa.json`. Cada linha é um caso do rote
 | Caso | Preparo | Tecla (botão) | O que acontece | Observação |
 |---|---|---|---|---|
 | `con-partida-fria-biblioteca` | tela inicial | nenhuma | jogos aparecem sem trocar o tema após a varredura | Uma pasta temporária nova começa diretamente no Console. A casca deve receber a biblioteca depois da varredura inicial. |
-| `con-rb-proxima-secao` | tela inicial | e (RB) | RB vai para a Biblioteca; foco no conteúdo, abaixo das abas | LB/RB percorrem home, library, news e store. O Perfil abre pelo Start ou pelo avatar. |
+| `con-rb-proxima-secao` | tela inicial | e (RB) | RB vai para a Biblioteca; foco no conteúdo, abaixo das abas | LB/RB percorrem home, library, apps, news e store. O Perfil abre pelo Start ou pelo avatar. |
 | `con-lb-ciclo` | tela inicial | q (LB) | LB no Início dá a volta até a Loja | |
 | `con-seta-barra` | tela inicial | ArrowRight (D-pad direita) | a seta anda nos jogos e nunca para na aba; seção não muda só com a seta | Dono, 22/12/2026: aba só troca por LB/RB ou clique; a seta age sempre abaixo dela. |
 | `con-baixo-conteudo` | tela inicial | ArrowDown (D-pad baixo) | foco no conteúdo; algum item focado | |
@@ -173,7 +173,7 @@ Versão legível de `scripts/regressao/mapa.json`. Cada linha é um caso do rote
 
 | Caso | Preparo | Tecla (botão) | O que acontece | Observação |
 |---|---|---|---|---|
-| `con-loja-rt-aba` | e (RB), e (RB), e (RB) | c (RT) | seção Loja nativa montada e RT troca para Lista de desejos | Seção Loja nativa no tema Console com quatro abas navegáveis por LT/RT. |
+| `con-loja-rt-aba` | e (RB), e (RB), e (RB), e (RB) | c (RT) | seção Loja nativa montada e RT troca para Lista de desejos | Seção Loja nativa no tema Console com quatro abas navegáveis por LT/RT. |
 
 ### Perfil › Capturas
 

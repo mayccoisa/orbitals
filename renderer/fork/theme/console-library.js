@@ -74,9 +74,9 @@
 
   function visibleLibTabs(showRepacks) {
     const base = showRepacks ? [...LIB_TABS, { id: 'repacks', label: 'Repacks', icon: 'download' }] : [...LIB_TABS];
-    return [...base, { id: 'downloads', label: 'Downloads', icon: 'download' }, { id: 'apps', label: 'Apps', icon: 'music' }];
+    return [...base, { id: 'downloads', label: 'Downloads', icon: 'download' }];
   }
-  const hostMod = id => (id === 'apps' ? root.FORK_MUSIC_HUB : root.FORK_STEAM_DOWNLOADS) || null;
+  const hostMod = () => root.FORK_STEAM_DOWNLOADS || null;
 
   const GRID_SORTS = [
     { id: 'name', label: t('Nome (A–Z)') },
@@ -509,7 +509,6 @@
     if (st.view === 'collections') return 'collections';
     if (st.view === 'repacks') return 'repacks';
     if (st.view === 'downloads') return 'downloads';
-    if (st.view === 'apps') return 'apps';
     if (st.view === 'favorites') return 'favorites';
     if (st.view === 'grid' && st.platId === 'all') return 'all';
     return 'spines';
@@ -517,15 +516,15 @@
 
   function setLibTab(tabId) {
     if (!st) return;
-    if ((st.view === 'downloads' || st.view === 'apps') && tabId !== st.view) {
-      const m = hostMod(st.view);
+    if (st.view === 'downloads' && tabId !== st.view) {
+      const m = hostMod();
       if (m && m.unmount) m.unmount();
     }
     if (tabId !== 'collections' && colsMod() && colsMod().isDeep()) {
       st.view = 'spines';
       colsMod().backToOverview();
     }
-    if (tabId === 'downloads' || tabId === 'apps') {
+    if (tabId === 'downloads') {
       st.view = tabId;
       st.platId = '';
       render();
@@ -594,14 +593,13 @@
       if (st.vg) { st.vg.destroy(); st.vg = null; }
       wrap.innerHTML = repackMod().renderHtml(tabsBar);
       repackMod().bind(wrap);
-    } else if (st.view === 'downloads' || st.view === 'apps') {
+    } else if (st.view === 'downloads') {
       if (st.io) { st.io.disconnect(); st.io = null; }
       if (st.vg) { st.vg.destroy(); st.vg = null; }
-      const cls = st.view === 'apps' ? 'fkl-apps-host' : 'fkl-dl-host';
-      wrap.innerHTML = tabsBar + `<div class="${cls}"></div>`;
-      const h = wrap.querySelector('.' + cls);
-      const m = hostMod(st.view);
-      if (h && m && m.mount) m.mount(h, { engine: st.engine, consoleMode: true, tab: st.view === 'apps' ? st.appsTab : st.dlTab });
+      wrap.innerHTML = tabsBar + '<div class="fkl-dl-host"></div>';
+      const h = wrap.querySelector('.fkl-dl-host');
+      const m = hostMod();
+      if (h && m && m.mount) m.mount(h, { engine: st.engine, consoleMode: true, tab: st.dlTab });
     } else if (st.view === 'favorites') {
       wrap.innerHTML = tabsBar + gridHtml({ id: 'favorites', games: [] }, true);
       watchCovers();
@@ -979,7 +977,7 @@
     if (st.unsubRepack) { st.unsubRepack(); st.unsubRepack = null; }
     if (colsMod()) colsMod().unmount();
     if (st.repackReady && repackMod()) repackMod().unmount();
-    if (st.view === 'downloads' || st.view === 'apps') { const m = hostMod(st.view); if (m && m.unmount) m.unmount(); }
+    if (st.view === 'downloads') { const m = hostMod(); if (m && m.unmount) m.unmount(); }
     st.token = null;
     if (st.host) st.host.innerHTML = '';
     st = null;
@@ -1012,11 +1010,11 @@
       }
       return repackMod().handleAction(act);
     }
-    if ((st.view === 'downloads' || st.view === 'apps') && hostMod(st.view)) {
+    if (st.view === 'downloads' && hostMod()) {
       const f = st.engine && st.engine.focused();
       if (act === 'ok' && f && f.hasAttribute('data-ltab')) { setLibTab(f.getAttribute('data-ltab')); return true; }
-      if (st.view === 'downloads' && act === 'back') return 'bar';
-      const m = hostMod(st.view);
+      if (act === 'back') return 'bar';
+      const m = hostMod();
       const r = m.handleAction ? m.handleAction(act, st.engine) : false;
       if (r === 'bar') return 'bar';
       if (r) return true;
@@ -1067,11 +1065,6 @@
       if (!st) return;
       st.dlTab = req && req.tab;
       setLibTab('downloads');
-    },
-    openApps: req => {
-      if (!st) return;
-      st.appsTab = req && req.tab;
-      setLibTab('apps');
     },
     // Y na Biblioteca (console.js): false quando não cabe aqui, e o Y busca como em todo lugar
     keepTab: id => { if (st && id !== currentLibTab()) setLibTab(id); }, // a varredura redesenhou a tela: segue na mesma aba

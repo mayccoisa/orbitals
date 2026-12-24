@@ -8,6 +8,7 @@ open-source software, each under its own licence:
 | [three.js](https://threejs.org/) (`renderer/vendor/three.bundle.js`) | MIT | `renderer/vendor/three-LICENSE` |
 | [PDF.js](https://mozilla.github.io/pdf.js/) (`renderer/vendor/pdf.min.js`, `pdf.worker.min.js`) | Apache 2.0 | `renderer/vendor/pdfjs-LICENSE` |
 | [meshoptimizer](https://github.com/zeux/meshoptimizer) (in `renderer/vendor/modelopt.worker.js`) | MIT | `renderer/vendor/meshoptimizer-LICENSE.md` |
+| [Microsoft Edge WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2) 1.0.4443.33 (`main/fork/vendor/webview2/*.dll`) | BSD 3-Clause (Microsoft) | `main/fork/vendor/webview2/LICENSE.txt` |
 | Fonts from [Fontsource](https://fontsource.org/): Audiowide, Bungee, Chakra Petch, DM Serif Display, IBM Plex Mono, Lexend, Lilita One, Michroma, Syne, Unbounded | SIL Open Font License 1.1 | `renderer/fonts/LICENSES/` |
 
 Built with [Electron](https://www.electronjs.org/) (MIT, plus Chromium's licences) on Windows and

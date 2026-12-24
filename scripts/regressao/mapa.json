@@ -89,7 +89,7 @@
           "tentativas": 10
         }
       ],
-      "observacao": "LB/RB percorrem home, library, news e store. O Perfil abre pelo Start ou pelo avatar."
+      "observacao": "LB/RB percorrem home, library, apps, news e store. O Perfil abre pelo Start ou pelo avatar."
     },
     {
       "tema": "console",
@@ -2021,6 +2021,10 @@
       "id": "con-loja-rt-aba",
       "tela": "Loja",
       "preparo": [
+        {
+          "tecla": "e",
+          "botao": "RB"
+        },
         {
           "tecla": "e",
           "botao": "RB"

@@ -1,0 +1,87 @@
+'use strict';
+// [FORK] Página no motor do próprio Orbitals (YouTube de TV, YouTube Music, Stremio), usada pelo web-apps.js.
+// Tem os mesmos comandos da página do motor do Edge (web-edge.js); quem decide o que fazer com eles é o web-apps.js.
+const nav = require('./web-nav');
+
+const WORLD = 1733; // mundo isolado das funções do web-nav.js
+
+/** O Chrome puro, sem o nome do Electron nem do app. */
+function siteUa(ua) {
+  const m = /Chrome\/(\d+)/.exec(String(ua || ''));
+  return `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${m ? m[1] : '142'}.0.0.0 Safari/537.36`;
+}
+
+const guarded = new WeakSet();
+function guardSession(ses, app, allowed) {
+  if (!ses || guarded.has(ses)) return;
+  guarded.add(ses);
+  // o Stremio precisa falar com o servidor dele neste PC; todo o resto é negado
+  const ok = (perm, origin) => !!app.server && /^(local-network-access|local-network|loopback-network)$/.test(perm) && allowed(app, origin);
+  ses.setPermissionRequestHandler((wc, perm, done, d) => done(ok(perm, (d && d.requestingUrl) || wc.getURL())));
+  ses.setPermissionCheckHandler((_wc, perm, origin) => ok(perm, origin));
+  ses.on('will-download', ev => ev.preventDefault());
+  // o controle é lido pelo Orbitals: sem isto cada botão valeria duas vezes na página
+  ses.webRequest.onHeadersReceived({ urls: ['https://*/*'], types: ['mainFrame', 'subFrame'] }, (d, done) => {
+    done({ responseHeaders: { ...d.responseHeaders, 'Permissions-Policy': ['gamepad=(), camera=(), microphone=(), geolocation=()'] } });
+  });
+}
+
+/** on: { load, fail(código), gone, tap, closed }. */
+function createShellPage({ id, app, win, allowed, on, log, WebContentsView }) {
+  const View = WebContentsView || require('electron').WebContentsView;
+  const view = new View({ webPreferences: { partition: 'persist:orbitals-' + id, nodeIntegration: false, contextIsolation: true, sandbox: true, backgroundThrottling: false, spellcheck: false } });
+  const wc = view.webContents;
+  let added = false, painted = false;
+  const alive = () => !wc.isDestroyed();
+  const load = url => wc.loadURL(url).catch(e => { if (e.code !== 'ERR_ABORTED') log('[fork:web]', id, e.code || e.message); });
+  function fit() {
+    if (!alive() || win.isDestroyed()) return;
+    const { width, height } = win.getContentBounds();
+    view.setBounds({ x: 0, y: 0, width, height });
+  }
+
+  guardSession(wc.session, app, allowed);
+  wc.setUserAgent(app.ua || siteUa(wc.getUserAgent()));
+  // No lugar e visível desde o começo: escondida ou fora da janela, a página do Stremio não calcula o que está na tela
+  // e nunca pede os cartazes. Transparente até ela pintar, para a tela de espera do Orbitals aparecer por baixo.
+  view.setBackgroundColor('#00000000');
+  wc.setWindowOpenHandler(({ url }) => {
+    if (app.site && allowed(app, url)) load(url); // "nova aba" do próprio site: abre aqui
+    return { action: 'deny' };
+  });
+  const guard = (ev, url) => { if (!allowed(app, url)) { ev.preventDefault(); log('[fork:web]', id, 'endereço barrado'); } };
+  wc.on('will-navigate', guard);
+  wc.on('will-redirect', (ev, url, _inPlace, isMainFrame) => { if (isMainFrame !== false) guard(ev, url); });
+  wc.on('did-finish-load', () => {
+    if (!alive()) return;
+    if (app.spatial) Promise.all([wc.insertCSS(nav.FOCUS_CSS), wc.executeJavaScriptInIsolatedWorld(WORLD, [{ code: nav.call(nav.pageKeep) }])]).catch(e => log('[fork:web] css', e.message));
+    if (!painted) { painted = true; view.setBackgroundColor('#0d0e11'); }
+    on.load();
+  });
+  wc.on('did-fail-load', (_ev, code, _desc, _url, isMainFrame) => { if (isMainFrame && code !== -3) on.fail(code); }); // -3: navegação trocada por outra
+  wc.on('render-process-gone', () => on.gone());
+  wc.on('input-event', (_ev, i) => { if (/^(mouseUp|gestureTap|touchEnd)$/.test(i.type)) on.tap(); });
+  if (!app.site) wc.on('focus', () => { if (!win.isDestroyed()) win.webContents.focus(); });
+  wc.on('destroyed', () => on.closed()); // a própria página se fechou ("Sair do YouTube")
+
+  return {
+    start: async () => { win.contentView.addChildView(view); added = true; win.on('resize', fit); fit(); },
+    load, alive,
+    show(on) { if (on) fit(); view.setVisible(on); },
+    focusShell: () => { if (!win.isDestroyed()) win.webContents.focus(); },
+    loading: () => wc.isLoadingMainFrame(),
+    canBack: () => wc.navigationHistory.canGoBack(),
+    back: () => wc.navigationHistory.goBack(),
+    // true = gesto do usuário: sem ele o Chromium não conta a página nova no histórico (o B fecharia) nem deixa tocar
+    run: (fn, arg) => wc.executeJavaScriptInIsolatedWorld(WORLD, [{ code: nav.call(fn, arg) }], true),
+    cdp(method, params) { if (!wc.debugger.isAttached()) wc.debugger.attach('1.3'); return wc.debugger.sendCommand(method, params); },
+    insert: v => wc.insertText(v),
+    erase: async () => wc.delete(),
+    close() {
+      if (!win.isDestroyed()) { win.removeListener('resize', fit); if (added) win.contentView.removeChildView(view); }
+      if (alive()) wc.close();
+    }
+  };
+}
+
+module.exports = { createShellPage, siteUa };

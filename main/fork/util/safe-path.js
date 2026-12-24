@@ -9,7 +9,7 @@ const os = require('os');
 function isInside(child, root) {
   if (!child || !root) return false;
   const rel = path.relative(path.resolve(String(root)), path.resolve(String(child)));
-  return !!rel && !rel.startsWith('..') && !path.isAbsolute(rel);
+  return !!rel && rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel); // uma pasta chamada "..x" está dentro
 }
 
 function isSameOrInside(child, root) {

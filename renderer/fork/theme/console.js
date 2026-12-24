@@ -35,6 +35,7 @@
   ICONS.music = '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
   ICONS.manual = '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6c-2.2-1.5-5.2-2-8.5-1.4v14c3.3-.6 6.3-.1 8.5 1.4 2.2-1.5 5.2-2 8.5-1.4v-14C17.2 4 14.2 4.5 12 6z"/><path d="M12 6v14"/></svg>';
   ICONS.mods = '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5a3 3 0 0 0-3.7 3.7l-6.3 6.3a1.8 1.8 0 0 0 2.5 2.5l6.3-6.3a3 3 0 0 0 3.7-3.7l-1.9 1.9-2.5-.4-.4-2.5z"/><path d="M16 14l4 4m-2-5 3 3"/></svg>';
+  ICONS.apps = '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="currentColor">' + [5.5, 12, 18.5].map(y => [5.5, 12, 18.5].map(x => `<circle cx="${x}" cy="${y}" r="2.1"/>`).join('')).join('') + '</svg>';
   ICONS.none = '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M6 18 18 6"/></svg>';
 
   // [FORK] Standard empty state of the Console theme: centered in the space left on the screen, a gamepad on an
@@ -85,11 +86,12 @@
   const SECTIONS = [
     { id: 'home', label: t('Início'), mod: 'home', icon: ICONS.home },
     { id: 'library', label: t('Biblioteca'), mod: 'platforms', icon: ICONS.library },
+    { id: 'apps', label: t('Apps'), mod: 'platforms', icon: ICONS.apps },
     { id: 'news', label: t('Notícias'), mod: 'news', icon: ICONS.news },
     { id: 'store', label: t('Loja'), mod: 'store', icon: ICONS.store }
   ];
-  // LB/RB percorre estas cinco paradas em ciclo; o Perfil é a quinta, no avatar da ponta direita.
-  const STOPS = ['home', 'library', 'news', 'store', 'profile'];
+  // LB/RB percorre estas paradas em ciclo; o Perfil é a última, no avatar da ponta direita.
+  const STOPS = ['home', 'library', 'apps', 'news', 'store', 'profile'];
   const PROFILE_TABS = [
     { id: 'overview', label: t('Perfil'), mod: null, icon: ICONS.user },
     { id: 'achievements', label: t('Conquistas'), mod: 'achievements', icon: ICONS.trophy },
@@ -212,7 +214,9 @@
   const music = () => root.FORK_MUSIC_HUB || null;
   let pendingDownloadsReq = null;
   let pendingMusicReq = null;
+  let pendingAppsReq = null;
   const lib = () => root.FORK_CONSOLE_LIBRARY || null;
+  const apps = () => root.FORK_CONSOLE_APPS || null;
   const game = () => root.FORK_CONSOLE_GAME || null;
   const profile = () => root.FORK_CONSOLE_PROFILE || null;
   const achievements = () => root.FORK_CONSOLE_ACHIEVEMENTS || null;
@@ -300,13 +304,14 @@
   }
 
   function openMusic(req) {
+    const o = req && typeof req === 'object' ? req : {};
+    openApps({ ...o, app: o.tab === 'discord' ? 'discord' : 'music' });
+  }
+  // req: { app } abre direto um app da seção (apps-rules.js); vazio mostra os quadros
+  function openApps(req) {
     if (!rootEl || !engine) return;
-    setSection('library');
-    if (lib() && typeof lib().openApps === 'function') {
-      lib().openApps(req && typeof req === 'object' ? req : null);
-      zone = 'content';
-      paintFooter(engine && engine.context());
-    }
+    pendingAppsReq = req && typeof req === 'object' ? req : null;
+    setSection('apps');
   }
 
   const homeShell = {
@@ -324,7 +329,7 @@
     setSolid: on => { const f = $('.fkc'); if (f) f.classList.toggle('fkc-solid', !!on); }
   };
   const $ = sel => rootEl && rootEl.querySelector(sel);
-  // H11: LB/RB circula só entre as quatro seções; o Perfil abre pelo avatar ou pelo Start.
+  // H11: LB/RB circula só entre as seções; o Perfil abre pelo avatar ou pelo Start.
   const LB_STOPS = STOPS.filter(s => s !== 'profile');
 
   function syncAvatar() {
@@ -396,13 +401,13 @@
     } else {
       if (section === 'library' && lib()) libDeep = lib().isDeep();
       if (zone === 'content') {
-        const backWord = section === 'library' && libDeep ? ((lib() && lib().backLabel && lib().backLabel()) || t('Plataformas')) : section === 'home' ? t('Ir para a barra') : t('Início');
+        const backWord = section === 'library' && libDeep ? ((lib() && lib().backLabel && lib().backLabel()) || t('Plataformas')) : section === 'apps' && apps() && apps().inside() ? apps().backLabel() : section === 'home' ? t('Ir para a barra') : t('Início');
         add('ok', t('Selecionar'));
         add('back', backWord);
       } else if (section !== 'home' || zone !== 'bar') add('back', t('Início'));
       if (section === 'profile') add('lbrb', t('Aba')); // H11
       else add('lbrb', t('Seções'));
-      if ((section === 'profile' && tab === 'activity') || section === 'library' || section === 'news' || section === 'store' || section === 'downloads' || section === 'music') add('ltrt', t('Aba'));
+      if ((section === 'profile' && tab === 'activity') || section === 'library' || section === 'news' || section === 'store' || section === 'downloads' || section === 'music' || (section === 'apps' && apps() && apps().hasTabs())) add('ltrt', t('Aba'));
       add('menu', t('Perfil')); add('view', t('Configurações'));
       add('y', t('Buscar'));
       add('home', t('Guia'));
@@ -448,6 +453,7 @@
       return;
     }
     if (section === 'home' && home()) {
+      if (apps()) apps().unmount();
       if (mod) mod.unmount();
       if (lib()) lib().unmount();
       if (news()) news().unmount();
@@ -460,6 +466,14 @@
       return;
     }
     if (home()) home().unmount();
+    if (section !== 'apps' && apps()) apps().unmount();
+    if (section === 'apps' && apps()) {
+      for (const m of [mod, lib(), news(), store(), profile(), achievements(), captures(), saves()]) if (m) m.unmount();
+      const req = pendingAppsReq;
+      pendingAppsReq = null;
+      apps().mount(host, ctx, engine, { backdrop: homeShell.backdrop, modalHost: () => $('.fkc') }, req);
+      return;
+    }
     if (section === 'library' && lib()) {
       if (mod) mod.unmount();
       if (news()) news().unmount();
@@ -663,6 +677,12 @@
         paintFooter(engine.context());
         return true;
       }
+      if (section === 'apps' && apps()) {
+        zone = 'content';
+        apps().handleAction(act, engine);
+        paintFooter(engine.context());
+        return true;
+      }
       if (section === 'news' && news()) {
         zone = 'content';
         news().handleAction(act, engine);
@@ -701,7 +721,7 @@
     if (zone === 'content') {
       if (/^(up|down|left|right|ok)$/.test(act) && !ensureContent() && $('.fkc-host').querySelector('[data-fx]')) return true; // nada para focar ainda
       const mod = hosted();
-      if (act === 'back' && !(section === 'library' && lib()) && !(section === 'news' && news()) && !(section === 'store' && store()) && !(section === 'profile' && tab === 'overview' && profile()) && !(section === 'profile' && tab === 'achievements' && achievements()) && !(section === 'profile' && tab === 'captures' && captures()) && !(section === 'profile' && tab === 'saves' && saves()) && !(section === 'profile' && tab === 'cloud' && cloudStorage())) {
+      if (act === 'back' && !(section === 'apps' && apps()) && !(section === 'library' && lib()) && !(section === 'news' && news()) && !(section === 'store' && store()) && !(section === 'profile' && tab === 'overview' && profile()) && !(section === 'profile' && tab === 'achievements' && achievements()) && !(section === 'profile' && tab === 'captures' && captures()) && !(section === 'profile' && tab === 'saves' && saves()) && !(section === 'profile' && tab === 'cloud' && cloudStorage())) {
         if (section === 'library' && libDeep && mod) { libDeep = false; mod.setMod('platforms'); paintFooter(engine.context()); return true; }
         toBar();
         return true;
@@ -709,6 +729,12 @@
       if (section === 'library' && lib()) {
         const r = lib().handleAction(act, engine);
         if (r === 'bar' && act !== 'up') toBar();
+        else paintFooter(engine.context());
+        return true;
+      }
+      if (section === 'apps' && apps()) {
+        const r = apps().handleAction(act, engine);
+        if (r === 'bar') toBar();
         else paintFooter(engine.context());
         return true;
       }
@@ -840,10 +866,11 @@
     }
     libraryDirty = false;
     if (section === 'library' && lib() && lib().isDeep() && lib().refreshGrid) { lib().refreshGrid(); return; }
+    if (section === 'apps' && apps()) { apps().refresh(); return; }
     if (section !== 'home' && (section !== 'library' || (lib() && lib().isDeep()))) return;
     // a varredura terminou com a Biblioteca aberta: a aba em uso continua (antes voltava sozinha para Plataformas)
     const aba = section === 'library' && lib() ? lib().getTab() : '';
-    if (aba === 'downloads' || aba === 'apps' || aba === 'repacks') return; // não mostram a lista de jogos
+    if (aba === 'downloads' || aba === 'repacks') return; // não mostram a lista de jogos
     // na abertura o Início monta antes da varredura, só com o cartão Biblioteca: quando os jogos chegam, o foco é do primeiro
     const semJogos = section === 'home' && zone === 'content' && !$('.fkh-tile[data-row]');
     const focused = engine.focused();
@@ -914,6 +941,7 @@
     }
     if (root.FORK_CONSOLE_NOTIFICATIONS && root.FORK_CONSOLE_NOTIFICATIONS.isOpen()) root.FORK_CONSOLE_NOTIFICATIONS.close();
     if (searchLayer() && searchLayer().isOpen()) searchLayer().close();
+    if (apps()) apps().unmount();
     if (lib()) lib().unmount();
     if (news()) news().unmount();
     if (store()) store().unmount();
@@ -935,7 +963,7 @@
     getInputMode: () => inputMode,
     mount, unmount, handle, openProfile, refreshLibrary,
     refreshIfDirty: () => { if (libraryDirty) refreshLibrary(); }, // [FORK] CONSOLE-AJUSTES 4: o perfil fechou depois de uma arte nova
-    openSearch, openNews, openStore, openDownloads, openMusic, openLibraryPlatform, openSessionSummary,
+    openSearch, openNews, openStore, openDownloads, openMusic, openApps, openLibraryPlatform, openSessionSummary,
     goSection: id => setSection(id),
     openGame: (g, shelf) => ctx && ctx.openDetails && ctx.openDetails(g, shelf),
     isMounted: () => !!rootEl,

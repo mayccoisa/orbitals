@@ -14,7 +14,9 @@ Leia `docs/NIGHTLING.md` (referência) e `docs/NIGHTLING-PLAN.md` (decisões). R
 ## Gerar uma Nightling
 1. Esteja na branch `nightling`, limpa. Mudanças entram por merge de branch de feature, com aval do dono.
 2. `node scripts/fork-release.js nightling --dry-run` e confira versão e tag.
-3. Regressão Playwright padrão em Sonnet (`node scripts/regressao/rodar.mjs`, ler só o resumo).
+3. Regressão Playwright padrão em Sonnet (`node scripts/regressao/rodar.mjs --nightling`, ler só o resumo).
+   O `--nightling` deixa de fora os roteiros marcados `soEstavel`: hoje, a seção Apps, que na Nightling fica só com os testes
+   unitários (pedido do dono, 24/12/2026). Não rode esses roteiros à parte; eles valem no Portão da estável e na fatia que mexer em Apps.
 4. Com aval do dono: `node scripts/fork-release.js nightling` (portão rápido, commit, tag, push só de `nightling` e da tag, release `--prerelease`).
    O `portao-ally` roda junto e barra a versão; se reprovar, leia `ally-botoes`, nunca afrouxe o teste.
    Depois de instalada no Ally: a "Conferência no Ally" da skill `ally-botoes`. Até lá, diga ao dono que falta apertar M1 e M2.
