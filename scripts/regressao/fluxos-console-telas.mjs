@@ -235,7 +235,7 @@ export const FLUXOS_CONSOLE_TELAS = [
       if (!(await ate2(v))) return `a seta não chegou na versão escolhida: ${await page.evaluate(linha)}, na frente ${await page.evaluate(`(m => m ? m.id + '.' + m.className : '')(FORK_MODAL.top())`)}`;
       await page.keyboard.press('Enter');
       if (!(await ate(page, `(e => !!e && !!e.closest('.fk-upd-notes-modal'))(document.elementFromPoint(innerWidth / 2, innerHeight / 2))`, 4000))) return 'as notas da versão não abriram na frente';
-      if ((await page.evaluate(`document.querySelector('.fk-upd-notes-title').textContent`)).trim() !== `Nightling ${v.split('.').pop()}`) return 'abriu as notas de outra versão';
+      if ((await page.evaluate(`document.querySelector('.fk-upd-notes-title').textContent`)).trim() !== (v.includes('-nightling.') ? `Nightling ${v.split('.').pop()}` : `Versão ${v.slice(4).replace(/\.0$/, '')}`)) return `abriu as notas de outra versão: esperava ${v}, veio ${await page.evaluate(`document.querySelector('.fk-upd-notes-title').textContent`)}`;
       await print(page, 'config-notas');
       const notas = await page.evaluate(`(() => {
         const m = document.querySelector('.fk-upd-notes-modal'), b = m.querySelector('.fk-upd-body');
