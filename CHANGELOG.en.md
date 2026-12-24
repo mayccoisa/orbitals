@@ -2,6 +2,19 @@
 
 What's new in each official **Orbitals Game** release (`mayccoisa/orbitals`), shown inside the app when a new version is available. Versions before 1.28.0 are only in Portuguese.
 
+## [1.39.0-nightling.8] · 2026-12-23
+
+### What's new
+- **Recompilations without RecompLauncher:** Update and Recompile run in the background inside Orbitals, even with RecompLauncher open. This includes Donkey Kong, which used to open that program on screen.
+- **Choose game by game:** pick which games recompile again as soon as they are updated, in Settings, Library, Recompilations or in the game menu, in both modes.
+- **Recompile now:** the button shows when the game was built by an older version than the package. If the original game file is missing, Orbitals asks for it right there.
+
+### Improvements and fixes
+- **Saves protected when recompiling:** for a game that runs from its own folder, the saves are copied first. If the compilation fails, the good copy is kept and Orbitals shows where it is.
+- **Disk space:** for Donkey Kong, Orbitals checks the free space before starting and says how much is missing.
+- **Game in use:** the game does not open from Orbitals while it is being updated or recompiled, and recompiling does not start while it is open.
+- **Music at startup:** YouTube Music opens with the first song paused, instead of starting to play by itself along with Orbitals.
+
 ## [1.39.0-nightling.7] · 2026-12-23
 
 ### What's new

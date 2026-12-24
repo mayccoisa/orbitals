@@ -2,6 +2,19 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.39.0-nightling.8] - 2026-12-23
+
+### Novidades
+- **Recompilações sem o RecompLauncher:** Atualizar e Recompilar rodam por trás, dentro do Orbitals, mesmo com o RecompLauncher aberto. Vale também para o Donkey Kong, que antes abria o programa na tela.
+- **Escolha jogo por jogo:** marque quais jogos recompilam de novo assim que são atualizados, em Configurações, Biblioteca, Recompilações ou no menu do jogo, nos dois modos.
+- **Recompilar agora:** o botão aparece quando o jogo foi construído por uma versão mais velha que a do pacote. Se faltar o arquivo do jogo original, o Orbitals pede ali mesmo.
+
+### Melhorias e Correções
+- **Saves protegidos ao recompilar:** no jogo que roda de uma pasta própria, os saves são copiados antes. Se a compilação falhar, a cópia boa fica guardada e o Orbitals mostra onde ela está.
+- **Espaço em disco:** no Donkey Kong, o Orbitals confere o espaço livre antes de começar e diz quanto falta.
+- **Jogo em uso:** o jogo não abre pelo Orbitals enquanto é atualizado ou recompilado, e a recompilação não começa com ele aberto.
+- **Música ao iniciar:** o YouTube Music abre com a primeira música pausada, em vez de começar a tocar sozinho junto com o Orbitals.
+
 ## [1.39.0-nightling.7] - 2026-12-23
 
 ### Novidades
