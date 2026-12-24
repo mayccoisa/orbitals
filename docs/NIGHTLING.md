@@ -58,7 +58,8 @@ node scripts/fork-release.js nightling             # gera de verdade
 6. empacota, confere o `SHA256SUMS.txt` e cria a release no GitHub com `--prerelease`.
 
 Ele **não** publica o site e **não** reabre o app. Antes de gerar, rode também a regressão Playwright padrão
-(`node scripts/regressao/rodar.mjs`, em Sonnet, lendo só o resumo).
+(`node scripts/regressao/rodar.mjs --nightling`, em Sonnet, lendo só o resumo). O `--nightling` pula os roteiros de Apps, que
+na Nightling ficam só com os testes unitários; na estável eles rodam.
 
 ### Site (para quem não tem login no GitHub)
 

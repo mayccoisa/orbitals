@@ -64,7 +64,7 @@ Pedido do dono em 12/12/2026. A `main` é a **estável** (`vX.Y.Z`): só sai com
 A branch `nightling` recebe as melhorias do dia a dia e gera versões `vX.Y.Z-nightling.N`, pré-lançamentos que só
 chegam a quem liga "Participar das versões Nightling" em Configurações, Atualizações (por aparelho, **desligada por
 padrão**). A Nightling passa só pelo portão rápido (`node --test tests/fork`, `checar` rápido e a regressão Playwright
-padrão); o teste gigante é da estável. Gerar com `node scripts/fork-release.js nightling` (só na branch `nightling`,
+padrão, `rodar.mjs --nightling`, sem os roteiros de Apps); o teste gigante é da estável. Gerar com `node scripts/fork-release.js nightling` (só na branch `nightling`,
 nunca move a `main`). Geração e deploy do site só com aval do dono. Detalhes: `docs/NIGHTLING.md`, plano em
 `docs/NIGHTLING-PLAN.md` e skill `.claude/skills/nightling/SKILL.md`. Quem abrir este repositório em outro PC segue o
 mesmo fluxo.
