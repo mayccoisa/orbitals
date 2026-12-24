@@ -151,7 +151,129 @@ async function barraDeVolume(page, h) {
   } finally { await app.evaluate(() => { global.__e2eOsd.dispose(); }); }
 }
 
+// Prints automáticos: com o jogo aberto, a foto sai sozinha, vira um PNG de verdade e aparece em Capturas. A imagem é a tela
+// deste PC, então fica só na pasta temporária da suíte e é apagada no fim do caso, sem ninguém abrir.
+async function comPrintReal(page, h, fazer) {
+  const { app, sleep } = h;
+  // como no uso real: a foto nasce numa pasta e vai organizada para outra, que é a da galeria
+  await app.evaluate(async () => {
+    const fsp = process.getBuiltinModule('fs/promises'), path = process.getBuiltinModule('path'), os = process.getBuiltinModule('os');
+    const raiz = await fsp.mkdtemp(path.join(os.tmpdir(), 'orbitals-regressao-prints-')), cfg = global.__e2eCap.getConfig();
+    global.__e2ePrints = { raiz, antes: { ...cfg } };
+    Object.assign(cfg, { sourceFolders: path.join(raiz, 'nasce'), destinationFolder: path.join(raiz, 'galeria'), moveFiles: true, writeLog: false, autoCaptureEnabled: false });
+    await fsp.mkdir(cfg.sourceFolders); await fsp.mkdir(cfg.destinationFolder);
+  });
+  const galeria = () => page.evaluate(`boxshelf.fork.capturesGallery({}).then(g => (g.items || []).map(i => i.path || i.file || i.full || ''))`);
+  const inicio = new Set(await galeria());
+  await app.evaluate(() => {
+    global.__e2ePrintReal = true;
+    global.__e2eTocou = []; // [quando, aviso] das janelas de aviso que apareceram
+    const { BrowserWindow } = process.getBuiltinModule('module').createRequire(Object.values(global.__e2eCache).find(m => /main[\\/]fork[\\/]index\.js$/.test(m.id)).id)('electron');
+    global.__e2eVigia = setInterval(() => { for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed() && !w.__visto && /toast\.html/.test(w.webContents.getURL()) && w.isVisible()) { w.__visto = true; global.__e2eTocou.push(Date.now()); } }, 10);
+  });
+  const novas = async () => (await galeria()).filter(f => !inicio.has(f));
+  const esperar = async (n, ms) => { const t0 = Date.now(); let l = []; while (Date.now() - t0 < ms) { l = await novas(); if (l.length >= n) break; await sleep(150); } return l; };
+  const foto = f => app.evaluate(async ({ nativeImage }, file) => {
+    const fsp = process.getBuiltinModule('fs/promises'); const st = await fsp.stat(file); const s = nativeImage.createFromBuffer(await fsp.readFile(file)).getSize();
+    return { quando: st.mtimeMs, w: s.width, h: s.height };
+  }, f);
+  try { return await fazer({ novas, esperar, foto }); } finally {
+    await app.evaluate(() => {
+      clearInterval(global.__e2eVigia); if (global.__e2eRelogio) { global.setInterval = global.__e2eRelogio; global.__e2eRelogio = null; }
+      const i = Object.values(global.__e2eCache).find(m => /main[\\/]fork[\\/]index\.js$/.test(m.id)); if (i.exports.onGameUndo) i.exports.onGameUndo();
+    });
+    await sleep(1200); // print que ainda estivesse saindo
+    // o próximo caso não pode herdar um aviso daqui: só segue com nenhum aberto por meio segundo
+    for (let livre = 0, t0 = Date.now(); livre < 5 && Date.now() - t0 < 12000;) { livre = app.windows().some(w => /toast\.html/.test(w.url())) ? 0 : livre + 1; await sleep(100); }
+    await app.evaluate(async () => {
+      global.__e2ePrintReal = false;
+      const cfg = global.__e2eCap.getConfig(), p = global.__e2ePrints, path = process.getBuiltinModule('path'), fsp = process.getBuiltinModule('fs/promises');
+      Object.assign(cfg, p.antes); // volta sem salvar pela tela: a pasta da semente mora nos dados do app, que ela recusa
+      await fsp.writeFile(path.join(process.env.ORBITALS_DATA_DIR, 'captures-config.json'), JSON.stringify(cfg, null, 2));
+      await fsp.rm(p.raiz, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    });
+  }
+}
+
+// De tempos em tempos: o relógio do app é o de verdade, só que 1 minuto passa em 2 segundos
+async function printPorTempo(page, h) {
+  const { app, sleep } = h;
+  return comPrintReal(page, h, async ({ novas, esperar, foto }) => {
+    await app.evaluate(() => { const real = global.setInterval; global.__e2eRelogio = real; global.setInterval = (f, ms, ...a) => real(f, ms === 60000 ? 2000 : ms, ...a); });
+    await page.evaluate(`boxshelf.fork.capturesSaveConfig({ autoCaptureEnabled: true, screenshotIntervalMinutes: 1 })`);
+    await sleep(2600);
+    if ((await novas()).length) return 'tirou print sem jogo aberto';
+    await app.evaluate(() => { Object.values(global.__e2eCache).find(m => /main[\\/]fork[\\/]index\.js$/.test(m.id)).exports.onGameStart('e2e-print-tempo'); });
+    const l = await esperar(2, 12000);
+    if (l.length < 2) return `com o jogo aberto saíram ${l.length} print(s) em 12 s, esperados 2`;
+    const f = await foto(l[0]);
+    if (f.w < 640 || f.h < 360) return `o print saiu com ${f.w}x${f.h}`;
+    await page.evaluate(`boxshelf.fork.capturesSaveConfig({ autoCaptureEnabled: false })`);
+    await sleep(1200);
+    const parado = (await novas()).length;
+    await sleep(2800);
+    if ((await novas()).length !== parado) return 'continuou tirando print depois de desligar com o jogo aberto';
+    await page.evaluate(`boxshelf.fork.capturesSaveConfig({ autoCaptureEnabled: true })`);
+    await app.evaluate(() => { Object.values(global.__e2eCache).find(m => /main[\\/]fork[\\/]index\.js$/.test(m.id)).exports.onGameUndo(); });
+    await sleep(1200);
+    const fim = (await novas()).length;
+    await sleep(2800);
+    return (await novas()).length !== fim ? 'continuou tirando print depois de fechar o jogo' : null;
+  });
+}
+
+const desbloquear = (app, settings, conquistas) => app.evaluate(async (_, d) => {
+  const ach = global.__e2eAch;
+  const cfg = { ...(await ach.inst.getSettings()), toastEnabled: true, toastSeconds: 3, toastVolume: 0, toastVibrate: false, clipOnAchievement: false, screenshotOnAchievement: true, screenshotTrophies: 'all', ...d.settings };
+  global.__e2eTocou.length = 0;
+  for (const [id, rarity] of d.conquistas) ach.onEvent({ type: 'unlock', game: { id: 'e2e-print-conquista', title: 'E2E Alfa', total: 12, provider: 'Steam' }, settings: cfg, achievement: { id, name: id, description: '', rarity, icon: '' } });
+}, { settings, conquistas });
+
+async function printNaConquista(page, h) {
+  const { app, sleep } = h;
+  const avisosFora = async () => { const t0 = Date.now(); while (Date.now() - t0 < 9000 && app.windows().some(w => /toast\.html/.test(w.url()))) await sleep(100); await sleep(1100); };
+  return comPrintReal(page, h, async ({ novas, esperar, foto }) => {
+    await app.evaluate(() => { Object.values(global.__e2eCache).find(m => /main[\\/]fork[\\/]index\.js$/.test(m.id)).exports.onGameStart('e2e-print-conquista'); });
+    const rodada = async (nome, settings, conquistas) => {
+      const ja = new Set(await novas());
+      await desbloquear(app, settings, conquistas);
+      const t0 = Date.now(); while (Date.now() - t0 < 7000 && (await novas()).length === ja.size) await sleep(100);
+      await avisosFora();
+      const l = (await novas()).filter(f => !ja.has(f));
+      return { nome, l, aviso: await app.evaluate(() => global.__e2eTocou[0] || 0), foto: l[0] ? await foto(l[0]) : null };
+    };
+    const com = await rodada('com o aviso', { screenshotKind: 'toast' }, [['Com aviso', 50]]);
+    if (com.l.length !== 1 || !com.aviso) return `com o aviso: ${com.l.length} print(s), aviso ${com.aviso ? 'abriu' : 'não abriu'}`;
+    if (com.foto.w < 640) return 'o print da conquista saiu vazio';
+    if (com.foto.quando < com.aviso + 450) return 'o print com o aviso saiu antes de o aviso entrar';
+    const limpo = await rodada('limpo', { screenshotKind: 'clean' }, [['Limpo', 50]]);
+    if (limpo.l.length !== 1 || !limpo.aviso) return `limpo: ${limpo.l.length} print(s), aviso ${limpo.aviso ? 'abriu' : 'não abriu'}`;
+    if (limpo.foto.quando > limpo.aviso) return `o print limpo ficou pronto ${Math.round(limpo.foto.quando - limpo.aviso)} ms depois de o aviso aparecer: sai com o aviso na imagem`;
+    const sem = await rodada('sem aviso', { toastEnabled: false }, [['Sem aviso', 50]]);
+    if (sem.l.length !== 1) return `com o aviso desligado: ${sem.l.length} print(s), esperado 1`;
+    const baixo = await rodada('troféu abaixo', { screenshotTrophies: 'gold', toastEnabled: false }, [['Bronze', 80]]);
+    if (baixo.l.length) return 'bronze gerou print com o mínimo em ouro';
+    const desl = await rodada('desligado', { screenshotOnAchievement: false, toastEnabled: false }, [['Desligado', 1]]);
+    if (desl.l.length) return 'gerou print com a opção desligada';
+    await page.evaluate(`(() => { window.__fotos = 0; window.__fotosFim = boxshelf.fork.onCapturesChanged(i => { if (i && i.captured) window.__fotos++; }); })()`);
+    const leva = await rodada('três juntas', { screenshotKind: 'clean', toastMaxVisible: 3 }, [['Um', 50], ['Dois', 50], ['Três', 50]]);
+    const avisos = await page.evaluate('(() => { window.__fotosFim(); return window.__fotos; })()');
+    if (!leva.l.length) return 'três conquistas juntas não geraram print';
+    return avisos !== leva.l.length ? `três conquistas juntas: ${leva.l.length} arquivo(s), mas o app contou ${avisos} print(s)` : null;
+  });
+}
+
 export const FLUXOS_NOTIFICACOES = [
+  {
+    id: 'fluxo-console-print-por-tempo', tema: 'console', toca: ['main/fork/captures', 'main/fork/index'],
+    descricao: 'Console: o print de tempos em tempos sai sozinho com o jogo aberto, aparece em Capturas e para ao desligar ou fechar o jogo',
+    rodar: printPorTempo
+  },
+  {
+    id: 'fluxo-console-print-conquista', tema: 'console', toca: ['main/fork/captures', ...TOCA],
+    descricao: 'Console: a conquista gera o print com o aviso, limpo ou sem aviso, respeita o troféu mínimo e não repete numa leva',
+    rodar: printNaConquista
+  },
   {
     id: 'fluxo-console-print-de-fora', tema: 'console', toca: ['main/fork/capture', 'main/fork/notifications', 'main/fork/achievement-toast', 'renderer/fork/captures/capture-sound', 'main/fork/index'],
     descricao: 'Console: print feito por outro programa com o jogo aberto toca o som e mostra o aviso na hora, uma vez só',

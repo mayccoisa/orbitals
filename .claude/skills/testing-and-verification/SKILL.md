@@ -28,6 +28,17 @@ O dono quer que teste de unidade e automatizado cubra a maior parte, para valida
 Origem: na nightling.16 a mesclagem de anotações tinha duas perdas de dado que só a revisão de código achou, e a aba
 Memory Card do Desktop ficou três versões dizendo "não vinculado" por um `shelf` indefinido engolido num `catch`.
 
+## Pedido novo da tela (handler IPC): a linha na tabela (24/12/2026)
+
+Todo `handle('canal', …)` novo entra na tabela do simulador, senão a suíte e a etapa **interações com teste** reprovam:
+
+- `main/fork/index.js`: `tests/fork/apoio/pedidos-da-tela.json`. `main.js` e `main/updateflow.js`: `tests/fork/apoio/pedidos-do-main.json`.
+- A linha tem `pede` (o que a tela manda), `chama` (módulo.função e os dados que chegam nela) e `volta` (o que a tela recebe).
+  `respostas` diz o que um módulo devolve e `antes` é o pedido que precisa rodar primeiro.
+- A tabela prova o pedido. A ação por dentro (a função do módulo) tem teste próprio, com pasta temporária, sem rede e sem janela.
+- Nunca copie para a tabela dado deste PC: caminho pessoal, nome, chave ou variável de ambiente.
+- `node scripts/cobertura-interacoes.mjs --lista` mostra o que falta; `--gravar` baixa a dívida depois de testar.
+
 ## Checagem rápida: o caminho padrão
 
 Um comando roda tudo que dá para rodar junto e mostra só o nome do que falhou e o tempo de cada etapa. A verificação

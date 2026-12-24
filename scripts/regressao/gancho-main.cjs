@@ -14,6 +14,12 @@ Module._load = function (req, parent, isMain) {
     };
     m.__e2e = true;
   }
+  // Capturas: o caso do print automático aponta a configuração para pastas temporárias e devolve como estava
+  if (m && !m.__e2e && typeof m.createCapturesManager === 'function') {
+    const orig = m.createCapturesManager;
+    m.createCapturesManager = opts => (global.__e2eCap = orig(opts));
+    m.__e2e = true;
+  }
   // Contas da Epic e da GOG: com global.__e2eLojas ligado, as lojas e a janela de login são as falsas do caso
   if (m && !m.__e2e && typeof m.createLojasContas === 'function') {
     const orig = m.createLojasContas;

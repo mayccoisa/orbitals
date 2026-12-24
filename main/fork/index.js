@@ -24,6 +24,7 @@ const { createCollectionsManager } = require('./collections');
 const { createGameManualsManager } = require('./game-manuals');
 const { createGameNotesManager } = require('./game-notes');
 const { createCapturesManager } = require('./captures');
+const { createAchievementShot } = require('./achievement-shot');
 const { createLocalLibraryManager } = require('./local-library');
 const { createExeIconManager } = require('./exe-icon');
 const { createLocalWatcher, safeFolders } = require('./local-watch');
@@ -516,14 +517,11 @@ function raceTimeout(promise, ms) {
 
 // [FORK] troféu, vibração e print por troféu (docs/GUIA-NOTIFICACOES-PLAN.md, fatia 3)
 const achEventTrophy = event => event.type === 'complete' ? 'platinum' : achTrophyOf(event.achievement || {});
-function achievementShot(event, delayMs) {
-  if (!captures || !achShouldShot(event.settings || {}, achEventTrophy(event))) return;
-  const timer = setTimeout(() => {
-    captures.captureNow({ reason: 'conquista', gameName: event.game && event.game.title || '' })
-      .catch(e => logf('achievement screenshot failed:', e.message));
-  }, delayMs);
-  if (timer.unref) timer.unref();
-}
+const achievementShot = createAchievementShot({
+  captureNow: o => (captures ? captures.captureNow(o) : null),
+  shouldShot: event => !!captures && achShouldShot(event.settings || {}, achEventTrophy(event)),
+  log: logf
+});
 function achievementEffects(d, event) {
   const cfg = event.settings || {};
   const platinum = achEventTrophy(event) === 'platinum';
@@ -531,7 +529,7 @@ function achievementEffects(d, event) {
     const strength = Number(cfg.toastVibrateStrength) || 60;
     try { d.padwatch.rumblePad(-1, platinum ? 650 : 320, platinum ? Math.min(100, strength + 30) : strength); } catch (e) { logf('achievement rumble failed:', e.message); }
   }
-  if (cfg.screenshotKind !== 'clean') achievementShot(event, 700); // o cartão já terminou de entrar (0,45 s)
+  if (cfg.screenshotKind !== 'clean') achievementShot.depois(event, 700); // o cartão já terminou de entrar (0,45 s)
 }
 
 function onGameStart(id) {
@@ -2528,20 +2526,23 @@ function init(d) {
         const gameTitle = event.game && event.game.title || '';
         const achSettings = event.settings || {};
         const achGameId = event.game && (event.game.id || event.game.libraryId) || '';
-        notifications.push({
-          category: 'achievement',
-          title: event.type === 'complete' ? t('Jogo 100% concluído') : t('Conquista desbloqueada'),
-          body: gameTitle ? `${achName} · ${gameTitle}` : achName,
-          gameId: achGameId,
-          icon: 'achievement',
-          thumb: event.achievement && event.achievement.icon || '',
-          showToast: true,
-          toastPayload: { ...event, live: true },
-          action: achGameId ? { type: 'open-game-tab', gameId: achGameId, tab: 'achievements' } : null
-        });
-        // print limpo sai no desbloqueio, antes do aviso; vibração e print com o aviso esperam ele aparecer (onShown)
-        if (achSettings.screenshotKind === 'clean') achievementShot(event, 0);
-        if (!achSettings.toastEnabled) achievementEffects(d, event);
+        const avisar = () => {
+          notifications.push({
+            category: 'achievement',
+            title: event.type === 'complete' ? t('Jogo 100% concluído') : t('Conquista desbloqueada'),
+            body: gameTitle ? `${achName} · ${gameTitle}` : achName,
+            gameId: achGameId,
+            icon: 'achievement',
+            thumb: event.achievement && event.achievement.icon || '',
+            showToast: true,
+            toastPayload: { ...event, live: true },
+            action: achGameId ? { type: 'open-game-tab', gameId: achGameId, tab: 'achievements' } : null
+          });
+          if (!achSettings.toastEnabled) achievementEffects(d, event);
+        };
+        // print limpo: o aviso espera a foto; vibração e print com o aviso esperam ele aparecer (onShown)
+        if (achSettings.screenshotKind === 'clean') achievementShot.antes(event, avisar);
+        else avisar();
         if (achSettings.clipOnAchievement && videoRecorder) {
           videoRecorder.saveReplayClip({ gameName: gameTitle })
             .then(r => {
@@ -3385,7 +3386,8 @@ function startup(globalShortcut) {
   runStage3('sob-demanda', () => aquecerSobDemanda());
   // Por último: na primeira abertura isto baixa o ffmpeg, e a fila é uma tarefa por vez. No meio dela, internet lenta
   // segurava os ícones dos jogos locais e o resto do boot por minutos (22/12/2026).
-  if (videoRecorder) {
+  // Ambiente de teste não baixa: cada caso da suíte deixava um zip pela metade na pasta temporária (152, 4,3 GB, em 24/12/2026)
+  if (videoRecorder && !process.env.ORBITALS_DATA_DIR) {
     runStage3('ffmpeg-ensure', () => {
       if (!videoRecorder.getState().available) {
         return videoRecorder.ensureFfmpeg().catch(e => logf('ffmpeg background ensure failed:', e.message));
