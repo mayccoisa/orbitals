@@ -2,6 +2,16 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.40.0-nightling.1] - 2026-12-24
+
+### Novidades
+- **Apps no modo Console:** uma seção nova no topo, com YouTube de TV, YouTube Music, Stremio, Netflix, Prime Video, Disney+, Crunchyroll e um Navegador, tudo dentro do Orbitals e pelo controle. No YouTube, o login é pelo QR code.
+- **Arquivos:** veja, copie, mova, renomeie e extraia arquivos pelo controle. O que você apaga vai para a Lixeira, e o Orbitals pergunta antes de substituir.
+- **Cor do seletor:** escolha entre onze tons para a borda que mostra onde você está, em Configurações, Aparência e som, nos dois modos. Cada perfil tem a sua.
+
+### Melhorias e Correções
+- **Fim da travada ao abrir:** com um HD externo adormecido, a janela e o controle paravam de 3 a 9 segundos enquanto o Orbitals procurava jogos. Agora a procura roda por trás.
+
 ## [1.39.1] - 2026-12-24
 
 ### Destaques
