@@ -186,7 +186,7 @@
 /* ---- Início (fatia 2, theme/console-home.js) ---- */
 /* [FORK] Layers appended to .fkc keep their own position: this rule outranks a single class, so a layer missing
    here fell into the page flow (Captures viewer under the top bar, cut at the bottom, 28/11/2026). */
-.fkc > :not(.fkc-bar):not(.fkc-backdrop):not(.fkc-notif-layer):not(.fkf-layer):not(.fkc-search-layer):not(.fkcol-layer):not(.fkc-session-layer):not(.fks-layer):not(.fkc-foot):not(.fkg):not(.fkcap-lb-layer):not(.fkcap-cfg-layer):not(.fkcap-toast):not(.fkmc-modal-layer):not(.fkmc-toast):not(.fka-detail-layer) { position: relative; z-index: 1; }
+.fkc > :not(.fkc-bar):not(.fkc-backdrop):not(.fkc-notif-layer):not(.fkf-layer):not(.fkc-search-layer):not(.fkcol-layer):not(.fkc-session-layer):not(.fks-layer):not(.fkc-foot):not(.fkg):not(.fkcap-lb-layer):not(.fkcap-cfg-layer):not(.fkcap-toast):not(.fkmc-modal-layer):not(.fkmc-toast):not(.fka-detail-layer):not(.fkap-web) { position: relative; z-index: 1; }
 .fkc-backdrop { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
 .fkh-bg-layer { position: absolute; inset: 0; opacity: 0; transition-property: opacity; transition-duration: 420ms; transition-timing-function: ease-out; }
 .fkh-bg-layer.on { opacity: 1; }

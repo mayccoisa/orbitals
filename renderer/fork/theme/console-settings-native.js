@@ -154,7 +154,7 @@
       const focus = () => { const ks = keys(); idx = Math.max(0, Math.min(ks.length - 1, idx)); ks.forEach((k, i) => k.classList.toggle('fk-pad-focus', i === idx)); };
       const md = root.FORK_MODAL.open({
         id: 'fkConsoleSettingsOsk', className: 'fkcs-backdrop', ariaLabel: o.title,
-        html: `<div class="fkcs-shell fkcs-osk">${osk.html({ idp: 'cs-k', group: 'cs-osk', title: o.title, sub: o.sub, label: o.title, action: t('Salvar') })}</div>`,
+        html: `<div class="fkcs-shell fkcs-osk">${osk.html({ idp: 'cs-k', group: 'cs-osk', title: o.title, sub: o.sub, label: o.title, action: o.action || t('Salvar') })}</div>`,
         onAction: act => {
           if (act === 'back') { finish(null); return true; }
           if (m && m.onAction(act)) return true;

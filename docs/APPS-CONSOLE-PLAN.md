@@ -78,7 +78,7 @@ temporárias. O app instalado e a pasta de dados dele não são tocados.
 
 ## Estado
 
-24/12/2026: fatias 1 a 5 escritas, nada commitado. Unidade em `tests/fork/file-manager.test.js`, `web-apps.test.js`,
+24/12/2026: fatias 1 a 5 prontas na branch, com PR para a `nightling`. Unidade em `tests/fork/file-manager.test.js`, `web-apps.test.js`,
 `web-edge.test.js`, `thumb-helper.test.js` e `apps-console.test.js`; fluxos em `scripts/regressao/fluxos-apps.mjs`.
 
 Medido no app com internet (fatias 4 e 5): Netflix pronta em 2,2 s, Prime 1,6 s, Disney+ 0,8 s, Crunchyroll 1,1 s; maior
@@ -104,4 +104,4 @@ Não testado: entrar com conta (o Google pode recusar login em página embutida)
 uma música até o fim,
 toque e controle de verdade no ROG Ally, item maior que a cota da Lixeira do Windows.
 
-Próximo passo: o dono testa no `dev-apps.bat` as cinco fatias, entrando com as contas dele, e decide o commit.
+Próximo passo: o dono testa no `dev-apps.bat` com as contas dele e no ROG Ally, e decide o merge da PR.

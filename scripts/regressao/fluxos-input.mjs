@@ -153,7 +153,7 @@ export const FLUXOS_INPUT = [
       };
       let r = await confere('Início'); if (r) return r;
       const vistos = [];
-      for (const [secao, abas] of [['library', 5], ['news', 2], ['store', 3]]) {
+      for (const [secao, abas] of [['library', 5], ['apps', 0], ['news', 2], ['store', 3]]) {
         await aperta(page, 'e', 700);
         if ((await page.evaluate(SECAO)) !== secao) return `RB não chegou em ${secao}: ${await page.evaluate(SECAO)}`;
         for (let i = 0; i < abas; i++) {

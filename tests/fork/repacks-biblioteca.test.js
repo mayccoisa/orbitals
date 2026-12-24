@@ -100,11 +100,11 @@ test('console-repack: filtros, ordenação e correspondência "Na biblioteca"', 
   assert.deepEqual(consoleRepack.filterAndSortRepacks(items, { sort: 'name' }).map(x => x.id), ['sr1', 'sr2', 'fg1']);
 });
 
-test('console-library: visibleLibTabs inclui Repacks só quando permitido, Downloads e Apps', () => {
+test('console-library: visibleLibTabs inclui Repacks só quando permitido e Downloads; Apps virou seção', () => {
   const base = consoleLibrary.visibleLibTabs(false).map(t => t.id);
   const withRepacks = consoleLibrary.visibleLibTabs(true).map(t => t.id);
-  assert.deepEqual(base, ['spines', 'collections', 'favorites', 'all', 'downloads', 'apps']);
-  assert.deepEqual(withRepacks, ['spines', 'collections', 'favorites', 'all', 'repacks', 'downloads', 'apps']);
+  assert.deepEqual(base, ['spines', 'collections', 'favorites', 'all', 'downloads']);
+  assert.deepEqual(withRepacks, ['spines', 'collections', 'favorites', 'all', 'repacks', 'downloads']);
 });
 
 test('repack-hub: isSafePublicImageUrl bloqueia endereços locais/SSRF e detectImageExt identifica formatos', () => {
