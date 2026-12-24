@@ -150,7 +150,7 @@ test('recompUpdater baixa, valida SHA-256, preserva saves, atualiza library.json
       }
     }));
 
-    const recomp = createRecompLauncher({ root, dataDir: data, read: readLibrary, setTimer: () => null, clearTimer: () => {} });
+    const recomp = createRecompLauncher({ root, dataDir: data, read: readLibrary, setTimer: () => null, clearTimer: () => {}, isLauncherRunning: async () => false });
     await recomp.refresh();
     assert.equal(recomp.entries()[0].update, true);
 
