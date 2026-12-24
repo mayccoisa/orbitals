@@ -580,7 +580,7 @@ test('in-game Guide (homemenu.js + home.js): takes focus over fullscreen games, 
       padwatch: mockPadwatch,
       log: () => {},
       shouldAutoPause: () => true,
-      getUi: () => ({ confirmButton: 'a' }),
+      getUi: () => ({ confirmButton: 'a', ringColor: 'turquesa' }),
       onQuit: () => { quitCalled = true; order.push('onQuit'); }
     });
 
@@ -596,6 +596,7 @@ test('in-game Guide (homemenu.js + home.js): takes focus over fullscreen games, 
     assert.equal(winFocused, true, 'Guide window took foreground focus');
     assert.equal(ignoreMouse, false, 'Guide window captures mouse clicks while open');
     assert.ok(sentToGuide.some(m => m.ch === 'home:open' && m.payload.inGame === true && m.payload.title === 'Dressmaker'));
+    assert.equal(sentToGuide.find(m => m.ch === 'home:open').payload.ringColor, 'turquesa', 'o Guia abre com a cor do seletor do perfil');
 
     // 3. Manual pause + Resume game from Guide: must resume suspended process BEFORE returning focus to the game!
     assert.equal(order.includes('pad:suspend'), false, 'PC/Steam game is NOT auto-suspended via NtSuspendProcess on Guide open');

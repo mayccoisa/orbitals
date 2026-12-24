@@ -942,7 +942,7 @@ padwatch.init(log, app.getPath('userData'));
 // (beta.6) the last Orbitals Game ended with the taskbar hidden (a crash, a power cut, ended from Task Manager): put it back
 try { if (fs.existsSync(tbMark())) { fs.unlinkSync(tbMark()); padwatch.taskbar(true).then(() => log('Taskbar back (left hidden by the last session)')); } } catch {}
 customThemes.init({ root: path.join(paths.appRoot(), 'Custom themes'), cache: path.join(app.getPath('userData'), 'custom-theme-cache'), nativeImage, systems: CONSOLES.map(c => c.id).concat('home', 'media'), log });
-homemenu.init({ padwatch, log, getWin: () => (alive() ? win : null), getUi: () => cfg.ui, shouldAutoPause: () => fork.guideConfig().autoPauseOnGuide !== false, onClosed: () => fork.onGuideClosed(), /* [FORK] */ getSound: () => ({ enabled: cfg.ui.sound !== false, theme: cfg.ui.soundTheme || 'aero', volume: cfg.ui.volume == null ? .7 : cfg.ui.volume, boot: cfg.ui.bootSound || 'chime' }),
+homemenu.init({ padwatch, log, getWin: () => (alive() ? win : null), getUi: () => ({ ...cfg.ui, ringColor: fork.ringColor() }), /* [FORK] */ shouldAutoPause: () => fork.guideConfig().autoPauseOnGuide !== false, onClosed: () => fork.onGuideClosed(), /* [FORK] */ getSound: () => ({ enabled: cfg.ui.sound !== false, theme: cfg.ui.soundTheme || 'aero', volume: cfg.ui.volume == null ? .7 : cfg.ui.volume, boot: cfg.ui.bootSound || 'chime' }),
   // quit the game; with a power action, run it once the emulator has really exited (onExit)
   onQuit: then => {
     if (then === 'forceQuit') { forceEscapeFrozenGame(-1); return; } // [FORK]

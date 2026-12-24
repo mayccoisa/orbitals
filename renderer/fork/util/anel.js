@@ -70,6 +70,8 @@
   };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   root.FORK_ANEL = api;
+  // a janela do Guia não conhece os perfis: a cor chega junto com o aviso de abrir (main/homemenu.js)
+  if (root.home && root.home.onOpen) root.home.onOpen(d => { atual = tom(d && d.ringColor)[0]; pintar(); });
   const f = root.boxshelf && root.boxshelf.fork;
   if (!f || !f.profilesList) return;
   f.profilesList().then(ler).catch(e => console.warn('[fork:anel] perfil não lido:', e && e.message));

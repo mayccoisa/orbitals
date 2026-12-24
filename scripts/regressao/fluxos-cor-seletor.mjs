@@ -35,7 +35,41 @@ async function linhaDoConsole(page) {
   return (await page.evaluate(`!!document.querySelector('.fkcs-row[data-cfg="ringColor"].fk-pad-focus')`)) ? null : 'a seta não chegou na linha Cor do seletor';
 }
 
+// O Guia é outra janela: abre pelo mesmo pedido do controle e a cor vem do perfil, no aviso de abrir
+async function guiaNaCor(page, app, id, rgb, nome) {
+  await usar(page, id);
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find(x => /renderer[\\/]index\.html/.test(x.webContents.getURL())).webContents.send('shelf:menuRequest'));
+  if (!(await ate(page, `BS_FORK_BRIDGE.isGuideBlocked()`, 4000))) return 'o Guia não abriu';
+  let guia = null;
+  for (let i = 0; i < 25 && !guia; i++) { guia = app.windows().find(w => /home\.html/.test(w.url())); if (!guia) await page.waitForTimeout(200); }
+  if (!guia) return 'a janela do Guia não apareceu';
+  try {
+    if (!(await ate(guia, `!!document.querySelector('body.open .g-item.sel')`, 5000))) return 'o Guia abriu sem item em foco';
+    await guia.waitForTimeout(600);
+    const erros = [];
+    // o foco anda por todas as linhas da aba: cada uma precisa do contorno na cor, inteiro na tela e sem mudar de traço
+    for (let i = 0; i < 6; i++) {
+      const a = await anelDe(guia, '.g-item.sel');
+      if (!a || a.cor !== rgb || a.traco !== 'solid 2px' || a.vao !== '2px') { erros.push(`passo ${i}: ${JSON.stringify(a)}`); break; }
+      const f = faltando(await ladosPintados(guia, '.g-item.sel', rgb)); if (f.length) erros.push(`passo ${i} sem o anel em: ${f.join(', ')}`);
+      if (!i && process.env.TMP_PRINT_COR) await guia.screenshot({ path: process.env.TMP_PRINT_COR + nome + '.png' });
+      await guia.keyboard.press('ArrowDown'); await guia.waitForTimeout(220);
+    }
+    return erros.join(' · ') || null;
+  } finally { await guia.keyboard.press('Escape'); await ate(page, `!BS_FORK_BRIDGE.isGuideBlocked()`, 4000); await page.waitForTimeout(500); }
+}
+const casoGuia = (id, tema) => ({
+  id, tema, toca: ['renderer/fork/util/anel', 'renderer/fork/guide/compact', 'renderer/home', 'main/homemenu', 'main/fork/profiles'],
+  descricao: 'Guia: o item em foco usa o tom do perfil ativo, muda na abertura seguinte e volta ao branco',
+  async rodar(page, { app }) {
+    try { return (await guiaNaCor(page, app, 'turquesa', TURQUESA, `guia-${tema}`)) || (await guiaNaCor(page, app, 'branco', 'rgb(255, 255, 255)', `guia-${tema}-branco`)); }
+    finally { await usar(page, 'branco'); }
+  }
+});
+
 export const FLUXOS_COR_SELETOR = [
+  casoGuia('cor-seletor-guia-console', 'console'),
+  casoGuia('cor-seletor-guia-desktop', 'padrao'),
   {
     id: 'cor-seletor-console-previa-e-gravar', tema: 'console', toca: TOCA,
     descricao: 'Configurações do Console: a lista de tons mostra a prévia ao andar, B devolve a cor e A grava no perfil',
