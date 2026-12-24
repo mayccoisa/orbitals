@@ -403,7 +403,9 @@ contextBridge.exposeInMainWorld('boxshelf', {
     recompUpdateAll: opts => call('fork:recomp:updateAll', opts && typeof opts.compile === 'boolean' ? { compile: opts.compile } : {}),
     recompUpdateStatus: () => call('fork:recomp:updateStatus'),
     recompUpdateCancel: () => call('fork:recomp:updateCancel'),
-    recompUpdateConfig: patch => call('fork:recomp:updateConfig', patch && typeof patch === 'object' ? patch : {}),
+    recompRebuild: id => call('fork:recomp:rebuild', { id: String(id || '') }),
+    recompSetRebuild: (id, on) => call('fork:recomp:setRebuild', { id: String(id || ''), on: !!on }),
+    recompPickInput: (id, input) => call('fork:recomp:pickInput', { id: String(id || ''), input: String(input || '') }),
     onRecompUpdateProgress: fn => { const h = (_e, d) => fn(d); ipcRenderer.on('fork:recomp:updateProgress', h); return () => ipcRenderer.removeListener('fork:recomp:updateProgress', h); },
     profilesList: () => call('fork:profiles:list'), // [FORK] Multi conta
     profilesAdd: o => call('fork:profiles:add', o || {}),

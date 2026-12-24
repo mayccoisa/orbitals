@@ -1,5 +1,5 @@
 // Roteiro de regressão de input do Orbitals Game, percorrendo scripts/regressao/mapa.json por CDP.
-// Uso: node scripts/regressao/rodar.mjs [--tema padrao|console|todos] [--caso id[,id...]] [--telas pasta] [--diag] [--so-fluxos|--sem-fluxos]
+// Uso: node scripts/regressao/rodar.mjs [--tema padrao|console|todos] [--caso id[,id...]] [--telas pasta] [--diag] [--so-fluxos|--sem-fluxos] [--quieto]
 // Casos: os de input do mapa.json (dados) e os fluxos de tela de fluxos.mjs (código Playwright), na mesma rodada.
 // --caso aceita uma lista separada por vírgula e roda na ordem do mapa; --diag imprime o estado do foco depois do zerar.
 // Sobe o app pelo Playwright (_electron.launch) com dados isolados (pasta em os.tmpdir, via ORBITALS_DATA_DIR,
@@ -47,6 +47,8 @@ const { FLUXOS_STEAM_DESINSTALAR } = await import('./fluxos-steam-desinstalar.mj
 const { FLUXOS_ICONES } = await import('./fluxos-icones.mjs'); // ícones no tamanho certo, na tela do Ally
 const { FLUXOS_STEAM_DOWNLOADS } = await import('./fluxos-steam-downloads.mjs'); // estados dos downloads da Steam
 const { FLUXOS_ATUALIZAR } = await import('./fluxos-atualizar-jogo.mjs'); // Fan Games e botão Atualizar
+const { FLUXOS_RECOMPILAR } = await import('./fluxos-recompilar.mjs'); // recompilar sem o RecompLauncher
+const { semearRecomp } = await import('./semente-recomp.mjs');
 const { FLUXOS_BOOT } = await import('./fluxos-boot.mjs'); // boot console: volume sem Explorer e versão antiga
 const { semearLocais, limparCompilado } = await import('./semente-local.mjs');
 const mapa = JSON.parse(fs.readFileSync(path.join(AQUI, 'mapa.json'), 'utf8'));
@@ -54,11 +56,12 @@ const docDesatualizado = !docEmDia();
 if (docDesatualizado) console.warn('AVISO: docs/MAPA-INTERACOES.md está desatualizado em relação ao mapa.json. Rode: node scripts/regressao/gerar-doc.mjs');
 const casoIds = casoArg ? casoArg.split(',').map(x => x.trim()).filter(Boolean) : [];
 const diag = args.includes('--diag');
+const quieto = args.includes('--quieto'); // janelas fora da tela e sem foco: dá para rodar com alguém jogando (gancho-quieto.cjs)
 const fluxosArg = args.includes('--so-fluxos') ? 'so' : args.includes('--sem-fluxos') ? 'sem' : 'com';
-const todosCasos = [...(fluxosArg === 'so' ? [] : mapa.casos), ...(fluxosArg === 'sem' ? [] : [...FLUXOS, ...FLUXOS_BIBLIOTECA, ...FLUXOS_JOGAR, ...FLUXOS_PAGINA, ...FLUXOS_INPUT, ...FLUXOS_POLIMENTO, ...FLUXOS_NOTIFICACOES, ...FLUXOS_BOOT, ...FLUXOS_CAPAS, ...FLUXOS_ICONES, ...FLUXOS_FUNDO, ...FLUXOS_STEAM_DOWNLOADS, ...FLUXOS_CONSOLE_TELAS, ...FLUXOS_STEAM_DESINSTALAR, ...FLUXOS_LOJAS_CONTAS, ...FLUXOS_ATUALIZAR])];
+const todosCasos = [...(fluxosArg === 'so' ? [] : mapa.casos), ...(fluxosArg === 'sem' ? [] : [...FLUXOS, ...FLUXOS_BIBLIOTECA, ...FLUXOS_JOGAR, ...FLUXOS_PAGINA, ...FLUXOS_INPUT, ...FLUXOS_POLIMENTO, ...FLUXOS_NOTIFICACOES, ...FLUXOS_BOOT, ...FLUXOS_CAPAS, ...FLUXOS_ICONES, ...FLUXOS_FUNDO, ...FLUXOS_STEAM_DOWNLOADS, ...FLUXOS_CONSOLE_TELAS, ...FLUXOS_STEAM_DESINSTALAR, ...FLUXOS_LOJAS_CONTAS, ...FLUXOS_ATUALIZAR, ...FLUXOS_RECOMPILAR])];
 // Caso sem passo nenhum passaria sem testar nada (os casos de Tema Raro e Perfil ficaram assim com `run` no lugar de `rodar` até 20/12/2026).
 for (const c of todosCasos) if (!(c.rodar || (c.entrada && c.entrada.length) || (c.espera && c.espera.length))) throw new Error(`caso ${c.id} não tem rodar, entrada nem espera: não testaria nada`);
-const casos = todosCasos.filter(c => (temaArg === 'todos' || c.tema === temaArg) && (!casoIds.length || casoIds.includes(c.id)));
+const casos = todosCasos.filter(c => (temaArg === 'todos' || c.tema === temaArg) && (!casoIds.length || casoIds.includes(c.id)) && !(quieto && c.janela)); // o que abre janela de propósito não roda com alguém jogando
 if (!casos.length) { console.error('Nenhum caso para esse filtro.'); process.exit(2); }
 fs.mkdirSync(telas, { recursive: true });
 
@@ -71,6 +74,8 @@ function novaPasta() {
   dados = fs.mkdtempSync(path.join(os.tmpdir(), 'orbitals-regressao-'));
   if (/[\\/](dev-)?data$/i.test(dados) || dados.startsWith(REPO)) { console.error('Pasta isolada inválida:', dados); process.exit(2); }
   pastas.push(dados);
+  process.env.ORBITALS_E2E_DADOS = dados; // os casos conferem arquivos desta pasta
+  semearRecomp(dados);
   if (fs.existsSync(seed)) execFileSync(process.execPath, [seed, dados], { stdio: 'ignore' });
   try { if (!semearLocais(dados)) console.warn('[regressao] sem csc do .NET: Jogos Locais falsos não semeados'); }
   catch (e) { console.warn('[regressao] semente dos Jogos Locais:', e.message); }
@@ -199,7 +204,7 @@ async function subir(tema) {
   const env = { ...process.env, ORBITALS_DATA_DIR: dados, ORBITALS_SEM_CHIP: '1' }; // rodada no Ally não grava no controle de verdade
   delete env.ELECTRON_RUN_AS_NODE; // o runner pode rodar no Node do Electron; o app não
   // --mute-audio: o som do app (cue do Guia, trilha) não sai na máquina de quem roda a suíte
-  app = await _electron.launch({ executablePath: EXE, args: ['-r', path.join(AQUI, 'gancho-main.cjs'), '.', '--windowed', '--mute-audio'], cwd: REPO, env, timeout: 45000 });
+  app = await _electron.launch({ executablePath: EXE, args: ['-r', path.join(AQUI, 'gancho-main.cjs'), ...(quieto ? ['-r', path.join(AQUI, 'gancho-quieto.cjs')] : []), '.', '--windowed', '--mute-audio', ...(quieto ? ['--disable-backgrounding-occluded-windows', '--disable-features=CalculateNativeWinOcclusion'] : [])], cwd: REPO, env, timeout: 45000 });
   const pronto = tema === 'console'
     ? `!!(window.FORK_HUB && FORK_HUB.getTheme()==='console' && window.FORK_CONSOLE && FORK_CONSOLE.isMounted() && document.querySelector('.fx-focus') && document.querySelector('.fkh-tile[data-row]') && window.BS_FORK_BRIDGE && (BS_FORK_BRIDGE.getShelves() || []).some(x => x.games && x.games.length))`
     : `!!(window.FORK_HUB && FORK_HUB.getTheme()==='padrao' && !!window.BS_FORK_BRIDGE && document.readyState==='complete' && (BS_FORK_BRIDGE.getShelves() || []).some(x => x.games && x.games.length))`; // as estantes chegam ~3 s depois do resto

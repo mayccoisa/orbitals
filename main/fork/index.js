@@ -1597,10 +1597,12 @@ function registerIpc() {
   // Configurações → Recompilações: RecompLauncher's state, the manual folders, the swaps done
   handle('fork:recomp:state', async () => {
     if (recompManual) await recompManual.scan();
+    if (recomp) await recomp.refresh(); // aberta logo depois do app, a tela não pode sair vazia (só um stat quando nada mudou)
     const launcher = recomp ? { found: !!(await recomp.findLauncher()), libraryDir: recomp.libraryDir(), games: recomp.entries().length, updates: recomp.entries().filter(g => g.update).length, pending: recomp.pending().map(g => g.title) } : null;
     const manual = recompManual ? recompManual.entries() : [];
-    const updater = recompUpdater ? { status: recompUpdater.getStatus(), config: await recompUpdater.getConfig() } : null;
-    return { launcher, dirs: recompManual ? recompManual.dirs() : [], manual: manual.map(g => ({ id: g.id, title: g.title, version: g.version, latest: g.latest, update: g.update, root: g.root })), swaps: recompManual ? recompManual.swaps() : [], updater };
+    const updater = recompUpdater ? { status: recompUpdater.getStatus() } : null;
+    const rebuild = recomp ? recomp.entries().filter(g => g.rebuild).map(g => ({ id: g.id, title: g.title, ...g.rebuild })) : [];
+    return { launcher, dirs: recompManual ? recompManual.dirs() : [], manual: manual.map(g => ({ id: g.id, title: g.title, version: g.version, latest: g.latest, update: g.update, root: g.root })), swaps: recompManual ? recompManual.swaps() : [], updater, rebuild };
   });
   // a página do jogo confere na hora se o aviso de versão nova ainda vale (só um stat quando nada mudou)
   handle('fork:recomp:check', async o => {
@@ -1621,10 +1623,35 @@ function registerIpc() {
   });
   handle('fork:recomp:updateStatus', () => (recompUpdater ? recompUpdater.getStatus() : { running: false, phase: 'idle' }));
   handle('fork:recomp:updateCancel', () => (recompUpdater ? recompUpdater.cancel() : { ok: false }));
-  handle('fork:recomp:updateConfig', o => {
+  // Recompilar agora, a escolha por jogo e o arquivo original que falta (docs/RECOMP-SEM-LAUNCHER-PLAN.md): o jogo e a
+  // entrada chegam por id e são conferidos na biblioteca; o caminho só sai da janela de escolha do Windows
+  const recompGameOf = o => {
+    const g = recomp && recomp.info(str(obj(o).id, 200));
+    if (!g || !g.rebuild) throw new Error(t('Este jogo não tem o que recompilar.'));
+    return g;
+  };
+  handle('fork:recomp:rebuild', o => {
     if (!recompUpdater) throw new Error('Indisponível nesta versão.');
-    const p = obj(o);
-    return Object.keys(p).length ? recompUpdater.setConfig({ autoCompileAfterUpdate: p.autoCompileAfterUpdate }) : recompUpdater.getConfig();
+    return recompUpdater.rebuildOne(recompGameOf(o).id);
+  });
+  handle('fork:recomp:setRebuild', async o => {
+    const g = recompGameOf(o), on = obj(o).on === true;
+    await recomp.own.setRebuild(g.key, on);
+    deps.onLocalLibraryChanged();
+    return { id: g.id, on };
+  });
+  handle('fork:recomp:pickInput', async o => {
+    const g = recompGameOf(o), want = str(obj(o).input, 64), i = g.recipe.inputs.find(x => x.id === want);
+    if (!i) throw new Error(t('Este jogo não pede esse arquivo.'));
+    const r = await deps.openDialog(deps.getWin() || undefined, {
+      title: `${g.title}: ${i.label || t('arquivo do jogo original')}`.slice(0, 200), properties: [i.folder ? 'openDirectory' : 'openFile'],
+      ...(!i.folder && i.extensions.length ? { filters: [{ name: i.extensions.map(x => '.' + x).join(', '), extensions: i.extensions }] } : {})
+    });
+    const file = r && !r.canceled && r.filePaths && r.filePaths[0];
+    if (!file) return { canceled: true };
+    await recomp.own.setInput(g.key, i.id, path.resolve(file));
+    deps.onLocalLibraryChanged();
+    return { ok: true };
   });
   handle('fork:recomp:addDir', async () => {
     const dir = await pickFolder(t('Escolha uma pasta onde você guarda recompilações (cada jogo numa pasta ou .zip)'));
@@ -2830,9 +2857,10 @@ function init(d) {
     fetchFn: typeof fetch === 'function' ? fetch : null,
     extract: require('./auto-updater').extractZipSafe,
     isGameRunning: () => sessionActive || !!(d.isGameRunning && d.isGameRunning()),
+    processPaths: require('./recomp-updater').windowsProcessPaths,
     onProgress: st => send('fork:recomp:updateProgress', st),
     onDone: summary => {
-      if (!notifications || !summary || (!summary.updated && !summary.failed)) return;
+      if (!notifications || !summary || (!summary.updated && !summary.compiled && !summary.failed)) return;
       const quiet = sessionActive || !!(d.isGameRunning && d.isGameRunning());
       const parts = [];
       if (summary.updated) parts.push(t({ one: '1 recompilação atualizada', other: '{n} recompilações atualizadas' }, { n: summary.updated }));
@@ -2840,8 +2868,8 @@ function init(d) {
       if (summary.failed) parts.push(t({ one: '1 com erro', other: '{n} com erro' }, { n: summary.failed }));
       notifications.push({
         category: 'system', icon: 'system', showToast: !quiet,
-        title: t('Atualização de recompilações concluída'),
-        body: parts.join(' · '),
+        title: summary.updated || summary.failed ? t('Atualização de recompilações concluída') : t('Recompilação concluída'),
+        body: summary.results && summary.results.length === 1 ? [summary.results[0].title, summary.results[0].error || summary.results[0].skippedCompile || parts.join(' · ')].join(': ') : parts.join(' · '),
         dedupeKey: `recomp:done:${Date.now()}`,
         dedupeWindowMs: 60000,
         action: { type: 'open-section', section: 'library' }
@@ -3480,6 +3508,7 @@ module.exports = {
   libraryScanStep,
   recompShelfEntries,
   recompCover,
+  recompBusyCheck: id => { if (recompUpdater && recompUpdater.isWorkingOn(id)) throw new Error(t('Este jogo está sendo atualizado ou recompilado. Espere terminar para jogar.')); },
   localFolderCover,
   autoCover,
   autoHero,

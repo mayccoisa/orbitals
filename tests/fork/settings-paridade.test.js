@@ -14,7 +14,7 @@ const desktopSrc = R('desktop/desktop-settings.js') + R('desktop/desktop-setting
 const ALIAS = {
   'local.tagDrive': 'local.tagDriveAsFeature', steamPath: 'steam.path', raTest: 'ra.test', raSave: 'ra.save', raEmu: 'ra.emulators',
   steamTest: 'steam.test', steamSave: 'steam.save', achImport: 'ach.import', recompOpen: 'recomp.open', recompPick: 'recomp.launcher',
-  recompAdd: 'recomp.dirs', recompUpdAll: 'recomp.updateAll', capDest: 'captures.destinationFolder', openMemcard: 'memcard.open', openMusic: 'music.open'
+  recompAdd: 'recomp.dirs', recompUpdAll: 'recomp.updateAll', 'recomp.': 'recomp.game', capDest: 'captures.destinationFolder', openMemcard: 'memcard.open', openMusic: 'music.open'
 };
 // Chaves de configuração que a régua cobre (o resto das linhas dos dois modos é navegação e fica fora).
 const ESCOPO = /^(idioma$|app\.|lojas\.|steam\.|pc\.|ra\.|local\.tagDriveAsFeature|emuSetup\.|recomp\.|captures\.|ach\.import|systems\.|music\.)/;
@@ -67,7 +67,7 @@ test('paridade: cada opção do Desktop está na mesma categoria do Console', ()
   // [opção no Desktop, id da linha no Console]; opção nova no Desktop entra aqui e em console-settings-rows.js
   const MAPA = {
     general: ['language', 'closeAction', 'startMode', 'switchToDesktop', 'consoleBoot', 'redoOnboarding', 'openTour', 'openChecklist', 'openAdvanced'],
-    library: ['openConsoles', 'sw:steam.enabled', 'steamPath', 'sw:steam.hideTools', 'sw:pc.epic', 'sw:pc.gog', 'sw:pc.xbox', 'sw:pc.ubisoft', 'sw:pc.ea', 'localAdd', 'localScan', 'localExe', 'sw:local.tagDriveAsFeature', 'openLocalScan', 'openLibLogs', 'recompOpen', 'recompPick', 'recompUpdAll', 'sw:recomp.autoCompile', 'recompAdd', 'toggleLib3d', 'toggleRepackTab'],
+    library: ['openConsoles', 'sw:steam.enabled', 'steamPath', 'sw:steam.hideTools', 'sw:pc.epic', 'sw:pc.gog', 'sw:pc.xbox', 'sw:pc.ubisoft', 'sw:pc.ea', 'localAdd', 'localScan', 'localExe', 'sw:local.tagDriveAsFeature', 'openLocalScan', 'openLibLogs', 'recompOpen', 'recompPick', 'recompUpdAll', 'recompAdd', 'toggleLib3d', 'toggleRepackTab'],
     achievements: ['sw:ra.enabled', 'txt:ra.user', 'txt:ra.key', 'raTest', 'txt:steam.id', 'txt:steam.key', 'steamTest', 'achImport', 'raEmu', 'ach:toastEnabled', 'achStyle', 'achPosition', 'ach:toastSound', 'achPreview', 'ach:screenshotOnAchievement', 'openAchNotify', 'ach:friendsOnline', 'ach:friendsPlaying', 'ach:friendsFavoritesOnly'],
     profiles: ['switchAccount', 'autoLoginProfile', 'openHubCloud', 'cloudSyncNow', 'toggleDiscord', 'openMusic'],
     appearance: ['switchToDesktop', 'openShelf3d', 'padButtons', 'toggleReducedMotion', 'toggleLuckyTheme', 'luckyThemeSession', 'toggleSound'],

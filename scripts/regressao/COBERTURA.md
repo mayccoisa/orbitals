@@ -74,7 +74,7 @@ jogo de loja (Steam, Epic, Xbox), que passa pelo launcher da loja.
 | Notificações | `renderer/fork/notifications/`, `main/fork/notifications.js` | sem caso | |
 | Música | `renderer/fork/music/`, `main/fork/music-hub.js`, `ytmusic-local.js` | sem caso | depende de YouTube Music, aparelho real |
 | Mods, manuais e encartes | `main/fork/mods.js`, `game-manuals.js` | `pad-lateral-jogo-mods`, `pad-lateral-jogo-manual-encartes` | parcial |
-| Recompilações | `renderer/fork/recomp/`, `main/fork/recomp-*.js` | sem caso | precisa de recomp instalada |
+| Recompilações | `renderer/fork/recomp/`, `main/fork/recomp-*.js` | `fluxo-console-config-recomp`, `fluxo-desk-config-recomp`, `fluxo-console-recompilar`, `fluxo-desk-recompilar` | coberto com um RecompLauncher falso (aberto) e um compilador falso; compilar um jogo de verdade é aparelho real |
 | Desinstalar jogo da Steam | `main/fork/steam-uninstall.js`, `renderer/fork/downloads/steam-uninstall.js` | `fluxo-con-steam-desinstalar`, `fluxo-desk-steam-desinstalar` | coberto com uma Steam falsa; a janela de confirmação da Steam é aparelho real |
 | Downloads Steam e emuladores | `renderer/fork/downloads/`, `main/fork/steam-downloads.js`, `steam-content-log.js`, `steam-live.js`, `emu-download.js` | `fluxo-con-steam-estados`, `fluxo-desk-steam-estados`, `fluxo-con-steam-ao-vivo`, `fluxo-desk-steam-ao-vivo` | estados cobertos com uma pasta falsa da Steam; baixar de verdade e emuladores são aparelho real (Steam e rede) |
 | Overlay em jogo e desempenho | `renderer/fork/overlay/`, `perf-overlay.js` | sem caso | aparelho real (jogo em tela cheia) |

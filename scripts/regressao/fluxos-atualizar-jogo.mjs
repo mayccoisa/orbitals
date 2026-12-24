@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { ate, clicar, inicio, nav } from './fluxos.mjs';
+import { ate, clicar, inicio } from './fluxos.mjs';
 import { bibConsole } from './fluxos-biblioteca.mjs';
 import { LOCAIS } from './semente-local.mjs';
 
@@ -100,44 +100,8 @@ async function rodar(page, app, con) {
   }
 }
 
-// Configurações, Biblioteca, Recompilações: as duas opções existem, cabem na tela e a chave grava de verdade
-async function config(page, con) {
-  if (con) {
-    if (!(await ate(page, '!!(window.FORK_CONSOLE && FORK_CONSOLE.goSection)', 5000))) return 'o Console não montou';
-    await page.evaluate(`(() => { FORK_MODAL.closeAll(); FORK_CONSOLE.goSection('settings'); })()`);
-    if (!(await ate(page, `!!(window.FORK_CONSOLE_SETTINGS && FORK_CONSOLE_SETTINGS.open)`, 8000))) return 'as Configurações não carregaram';
-    await page.evaluate(`(() => { FORK_MODAL.closeAll(); FORK_CONSOLE_SETTINGS.open({ category: 'library' }); })()`);
-    if (!(await ate(page, `!!document.querySelector('[data-cfg="recomp.autoCompile"]')`, 8000))) return 'Compilar depois de atualizar não está nas Configurações do Console';
-  } else {
-    const m = (await inicio(page, 'recomp-hub')) || (await nav(page, 'settings')) || (await clicar(page, '[data-ds-sec="library"]')); if (m) return m;
-    if (!(await ate(page, `!!document.querySelector('[data-dn-sw="recomp.autoCompile"]')`, 8000))) return 'Compilar depois de atualizar não está nas Configurações do Desktop';
-  }
-  const chave = con ? '[data-cfg="recomp.autoCompile"]' : '[data-dn-sw="recomp.autoCompile"]', upd = con ? '[data-cfg="recomp.updateAll"]' : '[data-dn-act="recompUpdAll"]';
-  const lido = `boxshelf.fork.recompState().then(s => s.updater.config.autoCompileAfterUpdate !== false)`;
-  const antes = await page.evaluate(lido);
-  if (con) {
-    const foco = `(document.querySelector('.fkcs-row.fk-pad-focus') || { dataset: {} }).dataset.cfg`;
-    for (let i = 0; i < 60 && (await page.evaluate(foco)) !== 'recomp.autoCompile'; i++) { await page.keyboard.press('ArrowDown'); await page.waitForTimeout(90); }
-    if ((await page.evaluate(foco)) !== 'recomp.autoCompile') return 'a seta não chegou em Compilar depois de atualizar';
-  } else await page.evaluate(`document.querySelector('${chave}').scrollIntoView({ block: 'center' })`);
-  await page.waitForTimeout(400);
-  const fora = await page.evaluate(`(() => { for (const s of ['${upd}', '${chave}']) { const e = document.querySelector(s); if (!e) return 'falta ' + s; const r = e.getBoundingClientRect(); if (r.width < 20 || r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight) return s + ' fora da tela'; if (e.scrollWidth > e.clientWidth + 1) return s + ' cortado'; } return null; })()`);
-  if (fora) return fora;
-  await print(page, `config-${con ? 'console' : 'desktop'}`);
-  for (const esperado of [!antes, antes]) {
-    const m = await clicar(page, chave); if (m) return m;
-    let ok = false;
-    for (let i = 0; i < 20 && !ok; i++) { await page.waitForTimeout(150); ok = (await page.evaluate(lido)) === esperado; }
-    if (!ok) return 'a chave Compilar depois de atualizar não gravou';
-    await page.waitForTimeout(400);
-  }
-  return null;
-}
-
 const TOCA = ['main/fork/local-library', 'main/fork/recomp-updater', 'renderer/fork/recomp/recomp-ui', 'main.js'];
 export const FLUXOS_ATUALIZAR = [
-  { id: 'fluxo-console-atualizar-jogo', tema: 'console', titulo: 'Fan Games e botão Atualizar na página do jogo (Console)', toca: [...TOCA, 'renderer/fork/theme/console-game'], rodar: (page, h) => rodar(page, h.app, true) },
-  { id: 'fluxo-desk-atualizar-jogo', tema: 'padrao', titulo: 'Fan Games e botão Atualizar na página do jogo (Desktop)', toca: [...TOCA, 'renderer/fork/desktop/desktop-game'], rodar: (page, h) => rodar(page, h.app, false) },
-  { id: 'fluxo-console-config-recomp', tema: 'console', titulo: 'Atualizar todas e Compilar depois de atualizar nas Configurações (Console)', toca: ['renderer/fork/recomp/recomp-setrows', 'renderer/fork/theme/console-settings', 'main/fork/recomp-updater'], rodar: page => config(page, true) },
-  { id: 'fluxo-desk-config-recomp', tema: 'padrao', titulo: 'Atualizar todas e Compilar depois de atualizar nas Configurações (Desktop)', toca: ['renderer/fork/recomp/recomp-setrows', 'renderer/fork/desktop/desktop-settings', 'main/fork/recomp-updater'], rodar: page => config(page, false) }
+  { id: 'fluxo-console-atualizar-jogo', janela: true /* o .bat abre janela */, tema: 'console', titulo: 'Fan Games e botão Atualizar na página do jogo (Console)', toca: [...TOCA, 'renderer/fork/theme/console-game'], rodar: (page, h) => rodar(page, h.app, true) },
+  { id: 'fluxo-desk-atualizar-jogo', janela: true, tema: 'padrao', titulo: 'Fan Games e botão Atualizar na página do jogo (Desktop)', toca: [...TOCA, 'renderer/fork/desktop/desktop-game'], rodar: (page, h) => rodar(page, h.app, false) }
 ];

@@ -102,6 +102,7 @@ pelo CDP e batendo teto de contexto.
   ```powershell
   node scripts/regressao/rodar.mjs                 # rodada completa, ~6 min
   node scripts/regressao/rodar.mjs --so-fluxos     # só os fluxos
+  node scripts/regressao/rodar.mjs --quieto        # com alguém jogando no PC: janelas fora da tela, sem foco nem controle
   node scripts/regressao/rodar.mjs --caso <id> --diag   # um caso, para depurar
   ```
 - **A rodada não gasta token**: é um programa node. Token só vai em quem lê o resultado e em quem escreve ou conserta.

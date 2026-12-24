@@ -23,15 +23,17 @@ window.FORK_RECOMP = (() => {
     return { facts: out, blurb: r.blurb || '', genres: Array.isArray(r.genres) ? r.genres : [], released: r.released || '' };
   }
 
+  // o que o botão da página do jogo faz agora: trocar a versão, atualizar, ou recompilar o que ficou velho
+  function actionOf(g) {
+    const r = info(g), v = r && r.latest;
+    if (r && r.update) return r.manual ? { kind: 'manual', label: t('Extrair e trocar para {v}', { v }), hint: t('Extrair e trocar') } : { kind: 'launcher', label: t('Atualizar para {v}', { v }), hint: t('Atualizar') };
+    return r && r.rebuild && r.rebuild.stale ? { kind: 'rebuild', label: t('Recompilar'), hint: t('Recompilar') } : null;
+  }
   function actionHtml(g) {
-    const r = info(g);
-    if (!r || !r.update) return '';
-    const hint = 'ok:' + (r.manual ? t('Extrair e trocar') : t('Atualizar'));
-    const v = esc(r.latest), label = r.manual ? t('Extrair e trocar para {v}', { v }) : t('Atualizar para {v}', { v });
-    return `<button type="button" class="fkc-btn fkg-recomp-update" data-recomp-update="${r.manual ? 'manual' : 'launcher'}" data-recomp-id="${esc(g.id)}" data-fx data-fx-group="game-actions" data-fx-id="game-recomp-update" data-fx-hints="${hint};lbrb:${t('Trocar de aba')};back:${t('Voltar')}">${ICON}<span>${label}</span></button>`;
+    const a = actionOf(g);
+    return a ? `<button type="button" class="fkc-btn fkg-recomp-update" data-recomp-update="${a.kind}" data-recomp-id="${esc(g.id)}" data-fx data-fx-group="game-actions" data-fx-id="game-recomp-update" data-fx-hints="ok:${a.hint};lbrb:${t('Trocar de aba')};back:${t('Voltar')}">${ICON}<span>${esc(a.label)}</span></button>` : '';
   }
 
-  // devolve o texto do botão
   async function openLauncher() {
     const a = api();
     if (!a || !a.recompOpenLauncher) return t('Indisponível nesta versão');
@@ -43,6 +45,7 @@ window.FORK_RECOMP = (() => {
       return t('Não deu para abrir o RecompLauncher');
     }
   }
+  // devolve o texto do botão
   async function applyManual(id) {
     const a = api();
     if (!a || !a.recompApplyManual) return t('Indisponível nesta versão');
@@ -56,22 +59,32 @@ window.FORK_RECOMP = (() => {
     }
   }
 
-  async function updateGame(id, labelEl) {
+  // a página se redesenha quando a biblioteca muda: o botão novo continua contando o trabalho que o antigo começou
+  const running = new Map(); // id -> { text, btn }
+  function tell(id, text) {
+    const r = running.get(id);
+    if (!r) return;
+    r.text = text;
+    const s = r.btn.querySelector('span');
+    if (s) s.textContent = text;
+  }
+
+  async function updateGame(id, rebuild) {
     const a = api();
     if (a && a.recompUpdateOne) {
       let unsub = null;
-      if (a.onRecompUpdateProgress && labelEl) {
+      if (a.onRecompUpdateProgress) {
         unsub = a.onRecompUpdateProgress(st => {
           if (!st || !st.current || st.current.id !== id) return;
-          if (st.phase === 'downloading') labelEl.textContent = t('Baixando {pct}%…', { pct: st.pct || 0 });
-          else if (st.phase === 'extracting') labelEl.textContent = t('Extraindo atualização…');
-          else if (st.phase === 'compiling') labelEl.textContent = t('Compilando {pct}%…', { pct: st.pct || 0 });
+          if (st.phase === 'downloading') tell(id, t('Baixando {pct}%…', { pct: st.pct || 0 }));
+          else if (st.phase === 'extracting') tell(id, t('Extraindo atualização…'));
+          else if (st.phase === 'compiling') tell(id, t('Compilando {pct}%…', { pct: st.pct || 0 }));
         });
       }
       try {
-        const r = await a.recompUpdateOne(id);
-        if (r && r.launcher) return t('RecompLauncher aberto: atualize por lá');
+        const r = rebuild ? await a.recompRebuild(id) : await a.recompUpdateOne(id);
         manualOk = true;
+        if (rebuild) return t('Recompilado ({v})', { v: (r && r.version) || '' });
         if (r && r.alreadyLatest) return t('Já está na versão {v}', { v: r.version || '' });
         if (r && r.skippedCompile) return t('Atualizado para {v}, sem compilar: {motivo}', { v: r.version || '', motivo: r.skippedCompile });
         return r && r.compiled
@@ -84,13 +97,35 @@ window.FORK_RECOMP = (() => {
         if (typeof unsub === 'function') unsub();
       }
     }
-    return openLauncher();
+    return t('Indisponível nesta versão');
+  }
+
+  // Opções do jogo: "Recompilar agora" e a escolha deste jogo. Sem receita, sem opção.
+  function menu(g) {
+    const b = (info(g) || {}).rebuild;
+    if (!b) return null;
+    return {
+      now: { title: t('Recompilar agora'), sub: t('Em segundo plano; um aviso chega quando terminar') },
+      auto: { title: t('Recompilar depois de atualizar'), sub: b.on ? t('Ativado') : t('Desativado') }
+    };
+  }
+  async function menuRun(g, act) {
+    const a = api(), b = info(g).rebuild;
+    try {
+      if (act === 'recomp-auto') { b.on = (await a.recompSetRebuild(g.id, !b.on)).on; return b.on ? t('Este jogo recompila sozinho depois de atualizar.') : t('Este jogo só atualiza os arquivos.'); }
+      // a compilação leva minutos: só espera para contar o que impediu de começar
+      const fail = a.recompRebuild(g.id).then(() => '', e => e.message);
+      return (await Promise.race([fail, new Promise(r => setTimeout(r, 3500, ''))])) || t('Recompilando em segundo plano.');
+    } catch (e) {
+      console.warn('[fork:recomp] opção do jogo falhou:', e.message);
+      return e.message;
+    }
   }
 
   // o RecompLauncher pode ter atualizado o jogo depois do último escaneamento: o botão que perdeu a razão sai da tela
   async function recheck(btn, g) {
     const a = api();
-    if (!a || !a.recompCheck || btn.dataset.recompUpdate === 'manual') return;
+    if (!a || !a.recompCheck || btn.dataset.recompUpdate !== 'launcher') return;
     try {
       const r = await a.recompCheck(btn.dataset.recompId);
       if (!r || r.update || btn.getAttribute('aria-busy') === 'true') return;
@@ -106,18 +141,21 @@ window.FORK_RECOMP = (() => {
     el.querySelectorAll('[data-recomp-update]').forEach(btn => {
       if (btn.dataset.wired) return;
       btn.dataset.wired = '1';
-      recheck(btn, g);
+      const id = btn.dataset.recompId, going = running.get(id);
+      if (going) { going.btn = btn; btn.setAttribute('aria-busy', 'true'); tell(id, going.text); } else recheck(btn, g);
       btn.addEventListener('click', async () => {
         if (btn.getAttribute('aria-busy') === 'true' || btn.dataset.done) return;
-        const manual = btn.dataset.recompUpdate === 'manual';
-        const label = btn.querySelector('span');
+        const manual = btn.dataset.recompUpdate === 'manual', rebuild = btn.dataset.recompUpdate === 'rebuild';
+        running.set(id, { btn, text: '' });
         btn.setAttribute('aria-busy', 'true');
-        if (label) label.textContent = manual ? t('Extraindo a versão nova…') : t('Atualizando…');
+        tell(id, manual ? t('Extraindo a versão nova…') : rebuild ? t('Recompilando…') : t('Atualizando…'));
         manualOk = false;
-        const msg = manual ? await applyManual(btn.dataset.recompId) : await updateGame(btn.dataset.recompId, label);
-        btn.removeAttribute('aria-busy');
-        if (manualOk) btn.dataset.done = '1';
-        if (label) label.textContent = msg;
+        const msg = manual ? await applyManual(id) : await updateGame(id, rebuild);
+        const last = running.get(id).btn;
+        last.removeAttribute('aria-busy');
+        if (manualOk) last.dataset.done = '1';
+        tell(id, msg);
+        running.delete(id);
       });
     });
   }
@@ -138,5 +176,5 @@ window.FORK_RECOMP = (() => {
     settingsLoading.then(open, e => console.warn('[fork:recomp]', e.message));
   }
 
-  return { badgeHtml, facts, actionHtml, wire, openLauncher, applyManual, openSettingsPage };
+  return { badgeHtml, facts, actionOf, actionHtml, menu, menuRun, wire, openLauncher, applyManual, openSettingsPage };
 })();

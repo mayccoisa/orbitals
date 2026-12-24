@@ -335,11 +335,11 @@
     const meta = [inf.dev, String(inf.release || inf.year || '').slice(0, 4)].filter(x => x && x !== '').join(' · ');
     const tags = rules.stateTags({ status: st.status, fav: st.fav, vault: !!st.vault, manual: hasManual(), modsActive: st.modsActive });
     const ni = game.installed === false, store = window.FORK_LOJAS_RULES ? window.FORK_LOJAS_RULES.storeName(game, shelf) : (shelf && shelf.name) || '';
-    const rcUpd = !ni && game.recomp && game.recomp.update ? game.recomp : null;
+    const rcUpd = !ni && root.FORK_RECOMP ? root.FORK_RECOMP.actionOf(game) : null;
     const steamBadge = !ni && !rcUpd && (game.kind === 'steam' || /^steam-\d+$/.test(String(game.id || ''))) && root.FORK_STEAM_DOWNLOADS && typeof root.FORK_STEAM_DOWNLOADS.getBadge === 'function' ? root.FORK_STEAM_DOWNLOADS.getBadge(game.id) : null;
     const steamUpd = steamBadge && steamBadge.state === 'update_required';
     const updBtn = rcUpd
-      ? `<button type="button" class="fkd-btn fkd-upd" data-recomp-update="${rcUpd.manual ? 'manual' : 'launcher'}" data-recomp-id="${esc(game.id)}">${ICONS.dl}<span>${rcUpd.manual ? t('Extrair e trocar para {v}', { v: esc(rcUpd.latest) }) : t('Atualizar para {v}', { v: esc(rcUpd.latest) })}</span></button>`
+      ? `<button type="button" class="fkd-btn fkd-upd" data-recomp-update="${rcUpd.kind}" data-recomp-id="${esc(game.id)}">${ICONS.dl}<span>${esc(rcUpd.label)}</span></button>`
       : (steamUpd ? `<button type="button" class="fkd-btn fkd-upd" data-dg="steam-update">${ICONS.dl}<span>${t('Atualizar')}</span></button>` : '');
     const updDate = Number(game.lastUpdatedAt) > 0
       ? new Date(Number(game.lastUpdatedAt)).toLocaleDateString(loc(), { day: '2-digit', month: '2-digit', year: 'numeric' })
