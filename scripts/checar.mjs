@@ -43,8 +43,8 @@ const etapa = async (nome, fn) => {
 };
 
 // roda um processo com o Node do Electron e guarda a saída no log
-function rodar(nome, argv, { node = true } = {}) {
-  const env = { ...process.env };
+function rodar(nome, argv, { node = true, ambiente = {} } = {}) {
+  const env = { ...process.env, ...ambiente };
   if (node) env.ELECTRON_RUN_AS_NODE = '1'; else delete env.ELECTRON_RUN_AS_NODE;
   const log = path.join(LOGS, nome + '.log');
   return new Promise(resolve => {
@@ -86,13 +86,17 @@ async function lint() {
 }
 
 // ---------- testes de unidade ----------
+// Junto da suíte sai a cobertura que diz se toda interação da tela tem teste (interacoes(), pedido do dono, 24/12/2026)
+const COBERTURA = path.join(LOGS, 'cobertura');
 async function testes() {
+  const ambiente = { NODE_V8_COVERAGE: COBERTURA };
+  fs.rmSync(COBERTURA, { recursive: true, force: true });
   const arquivos = fs.readdirSync(path.join(REPO, 'tests', 'fork')).filter(f => f.endsWith('.test.js')).map(f => path.join('tests', 'fork', f));
   // Os que pausam e fecham um processo de verdade contam segundos: junto com a suíte toda, a listagem de processos do
   // Windows demora mais que o prazo deles. Rodam depois, um por vez.
   const reais = arquivos.filter(f => TEMPO_REAL.includes(path.basename(f)));
-  const a = await rodar('testes', ['--test', '--test-reporter=tap', ...arquivos.filter(f => !reais.includes(f))]);
-  const b = await rodar('testes-processo', ['--test', '--test-concurrency=1', '--test-reporter=tap', ...reais]);
+  const a = await rodar('testes', ['--test', '--test-reporter=tap', ...arquivos.filter(f => !reais.includes(f))], { ambiente });
+  const b = await rodar('testes-processo', ['--test', '--test-concurrency=1', '--test-reporter=tap', ...reais], { ambiente });
   const out = `${a.out}\n${b.out}`, log = `${a.log}, ${b.log}`;
   const naoOk = [...new Set([...out.matchAll(/^\s*not ok \d+ - (.+)$/gm)].map(m => m[1].trim()))];
   // Teste marcado `todo` sai como "not ok … # TODO", mas o node --test não o conta como falha: é pendência anotada, e aparece no resumo.
@@ -103,6 +107,13 @@ async function testes() {
   const num = k => conta(a.out, k) + conta(b.out, k);
   if (!conta(a.out, 'tests') || !conta(b.out, 'tests')) return { ok: false, linha: `não rodou (log: ${log})` };
   return { ok: !novas.length, linha: `${num('pass')}/${num('tests')} passaram; ${falhas.length - novas.length} falha(s) conhecida(s), ${novas.length} nova(s)${pendentes.length ? `, ${pendentes.length} pendente(s) (todo)` : ''}`, detalhes: [...novas.map(n => 'nova: ' + n), ...pendentes.map(n => 'pendente: ' + n)] };
+}
+
+async function interacoes() {
+  const { code, out, log } = await rodar('interacoes', [path.join('scripts', 'cobertura-interacoes.mjs'), '--cobertura', COBERTURA]);
+  fs.rmSync(COBERTURA, { recursive: true, force: true }); // ~60 MB
+  const linhas = out.trim().split(/\r?\n/), linha = linhas.find(l => /interações ·/.test(l));
+  return { ok: code === 0 && !!linha, linha: linha || `não rodou (log: ${log})`, detalhes: linhas.filter(l => /sem teste: /.test(l)).map(l => l.trim()) };
 }
 
 // ---------- régua ----------
@@ -238,6 +249,8 @@ if (modo === 'versao') {
 
 // rápido: as três partes não competem entre si de forma que mude o resultado, então rodam juntas
 await Promise.all([etapa('sintaxe', async () => sintaxe()), etapa('lint', lint), etapa('testes de unidade', testes), etapa('testes da mudança', testesDaMudanca), etapa('régua estática', () => regua('estatico'))]);
+
+await etapa('interações com teste', interacoes);
 
 if (modo !== 'rapido') {
   const tema = await temaDoRoteiro();
