@@ -54,7 +54,7 @@ function createShellPage({ id, app, win, allowed, on, log, WebContentsView }) {
   wc.on('will-redirect', (ev, url, _inPlace, isMainFrame) => { if (isMainFrame !== false) guard(ev, url); });
   wc.on('did-finish-load', () => {
     if (!alive()) return;
-    if (app.spatial) wc.insertCSS(nav.FOCUS_CSS).catch(e => log('[fork:web] css', e.message));
+    if (app.spatial) Promise.all([wc.insertCSS(nav.FOCUS_CSS), wc.executeJavaScriptInIsolatedWorld(WORLD, [{ code: nav.call(nav.pageKeep) }])]).catch(e => log('[fork:web] css', e.message));
     if (!painted) { painted = true; view.setBackgroundColor('#0d0e11'); }
     on.load();
   });

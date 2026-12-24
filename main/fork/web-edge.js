@@ -11,7 +11,7 @@ const nav = require('./web-nav');
 const SOURCE = path.join(__dirname, 'web-edge.cs');
 const VENDOR = path.join(__dirname, 'vendor', 'webview2');
 const DLLS = ['Microsoft.Web.WebView2.Core.dll', 'WebView2Loader.dll'];
-const START_MS = 25000, REPLY_MS = 8000;
+const START_MS = 25000, REPLY_MS = 20000; // com o PC cheio (jogo, instalação) uma página boa passa de 8 s; B e View saem na hora mesmo assim
 
 const run = (exe, args, opts) => new Promise((ok, no) => execFile(exe, args, { windowsHide: true, timeout: 40000, ...opts }, (e, out) => (e ? no(new Error(String(out || e.message).slice(0, 300))) : ok())));
 
@@ -67,7 +67,7 @@ function createEdge({ binDir, userDir, lang = () => 'pt', onDownload = () => {},
         const n = String(++seq);
         let t = null;
         const late = () => { if (asking) { t = setTimeout(late, REPLY_MS); return; } waiting.delete(n); no(new Error('a página não respondeu')); if (cmd[0] === 'cdp') { log('[fork:web]', id, 'travou'); kill(); } };
-        t = setTimeout(late, cmd[0] === 'cdp' ? REPLY_MS : REPLY_MS * 4);
+        t = setTimeout(late, cmd[0] === 'cdp' ? REPLY_MS : REPLY_MS * 2);
         const done = f => v => { clearTimeout(t); f(v); };
         waiting.set(n, { ok: done(ok), no: done(no) });
         say(cmd[0], n, ...cmd.slice(1));
@@ -102,7 +102,7 @@ function createEdge({ binDir, userDir, lang = () => 'pt', onDownload = () => {},
       else if (what === 'foco') { focused = true; on.tap(); }
       else if (what === 'pergunta') { if (a[1] === 'baixar') loading = false; else asking = a[0]; on.ask({ n: a[0], kind: a[1], text: a[2] || '', from: a[3] || '', bytes: Number(a[4]) || 0 }); } // um download começa como troca de página, mas a página continua a mesma
       else if (what === 'fechou') on.closed();
-      else if (what === 'caiu') kill();
+      else if (what === 'caiu') { log('[fork:web]', id, 'caiu:', a[0] || ''); kill(); }
     }
 
     // Mundo isolado, como no motor do Orbitals: a página não vê as funções. Ele acaba a cada página nova.
@@ -122,7 +122,7 @@ function createEdge({ binDir, userDir, lang = () => 'pt', onDownload = () => {},
         }
       }
     }
-    const focusCss = () => evaluate(nav.call(nav.pageCss, nav.FOCUS_CSS)).catch(e => log('[fork:web] css', e.message));
+    const focusCss = () => evaluate(nav.call(nav.pageCss, nav.FOCUS_CSS)).then(() => evaluate(nav.call(nav.pageKeep))).catch(e => log('[fork:web] css', e.message));
 
     return {
       async start() {
@@ -136,7 +136,7 @@ function createEdge({ binDir, userDir, lang = () => 'pt', onDownload = () => {},
         p.stdout.on('data', d => { const l = (rest + d).split('\n'); rest = l.pop(); for (const x of l) if (x) line(x); });
         p.stdin.on('error', e => log('[fork:web] comando não chegou:', e.message));
         p.on('error', e => { log('[fork:web] auxiliar:', e.message); gone(); });
-        p.on('exit', gone);
+        p.on('exit', (code, sig) => { if (!closing && !dead) log('[fork:web]', id, 'o auxiliar saiu:', code, sig || ''); gone(); });
         const t = setTimeout(() => { if (started) started.no(new Error('o auxiliar não respondeu')); kill(); }, START_MS);
         try { await new Promise((ok, no) => { started = { ok, no }; }); } finally { started = null; clearTimeout(t); }
       },

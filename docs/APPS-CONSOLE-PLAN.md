@@ -100,8 +100,19 @@ Revisões de qualidade e de segurança feitas e corrigidas. O que mudou por caus
 Exceção registrada: "Abrir assim mesmo" é confirmado na tela (P5). O processo principal só aceita o sim para o arquivo que
 acabou de perguntar, uma vez e se ele não mudou. Um código estranho rodando na tela ainda poderia fazer as duas chamadas.
 
-Não testado: entrar com conta (o Google pode recusar login em página embutida), tocar um filme protegido, um vídeo ou
-uma música até o fim,
-toque e controle de verdade no ROG Ally, item maior que a cota da Lixeira do Windows.
+Teste pelo controle no app real (24/12/2026, controle simulado no PC, conta do YouTube conectada pelo QR code pelo dono):
 
-Próximo passo: o dono testa no `dev-apps.bat` com as contas dele e no ROG Ally, e decide o merge da PR.
+- YouTube: o login fica depois de fechar o app; navegar, tocar com som, pausar, avançar, buscar e voltar com B e View.
+- YouTube Music tocou uma música sem conta. Stremio, Netflix, Prime Video, Disney+ e Crunchyroll abrem e se navegam até o login.
+- Corrigido: o foco sumia quando a página trocava o botão por outro igual ou se redesenhava; pulava campo desalinhado e ia
+  parar no rodapé; não alcançava botão de aviso com um cartão por trás; pulava o campo que a página já tinha em foco;
+  parava num campo de senha que a Netflix esconde numa caixa recolhida.
+- Corrigido: com a CPU em 100% uma página boa era encerrada como travada. A espera foi de 8 s para 20 s (B e View seguem
+  imediatos), e o motivo de uma queda agora vai para o registro.
+- Os streamings não oferecem QR code nestas páginas: pedem e-mail ou telefone.
+
+Na Nightling, Apps fica só com os testes unitários (pedido do dono, 24/12/2026): `rodar.mjs --nightling` pula os `soEstavel`.
+
+Não testado: filme protegido com conta, toque e controle de verdade no ROG Ally, item maior que a cota da Lixeira do Windows.
+
+Próximo passo: o dono testa no ROG Ally e com as contas de streaming, e decide o merge da PR.

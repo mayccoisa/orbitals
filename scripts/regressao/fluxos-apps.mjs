@@ -57,7 +57,7 @@ async function semInternet(h) {
 
 export const FLUXOS_APPS = [
   {
-    id: 'fluxo-apps-secao', tema: 'console', toca: ['renderer/fork/theme/console-apps', 'renderer/fork/theme/apps-rules', 'renderer/fork/theme/console.js', 'renderer/fork/theme/console-library'],
+    id: 'fluxo-apps-secao', tema: 'console', soEstavel: true, toca: ['renderer/fork/theme/console-apps', 'renderer/fork/theme/apps-rules', 'renderer/fork/theme/console.js', 'renderer/fork/theme/console-library'],
     descricao: 'Console: RB leva da Biblioteca aos Apps, o nome e o fundo seguem o quadro em foco, Discord abre na central e B volta ao quadro dele e depois ao Início',
     rodar: async page => {
       const antes = page.viewportSize() || await page.evaluate('({ width: innerWidth, height: innerHeight })');
@@ -92,7 +92,7 @@ export const FLUXOS_APPS = [
     }
   },
   {
-    id: 'fluxo-apps-arquivos', tema: 'console', toca: ['renderer/fork/theme/console-files', 'renderer/fork/theme/files-rules', 'main/fork/file-manager', 'renderer/fork/theme/console-vgrid'],
+    id: 'fluxo-apps-arquivos', tema: 'console', soEstavel: true, toca: ['renderer/fork/theme/console-files', 'renderer/fork/theme/files-rules', 'main/fork/file-manager', 'renderer/fork/theme/console-vgrid'],
     descricao: 'Console: nos Arquivos dá para entrar na pasta, copiar e colar com nome repetido, criar pasta, filtrar com RT e voltar pasta a pasta com B; pasta grande só desenha o que aparece',
     rodar: async page => {
       const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'orbitals-arquivos-'));
@@ -147,7 +147,7 @@ export const FLUXOS_APPS = [
     }
   },
   {
-    id: 'fluxo-apps-site', tema: 'console', toca: ['renderer/fork/theme/console-apps', 'renderer/fork/theme/apps-rules', 'main/fork/web-apps'],
+    id: 'fluxo-apps-site', tema: 'console', soEstavel: true, toca: ['renderer/fork/theme/console-apps', 'renderer/fork/theme/apps-rules', 'main/fork/web-apps'],
     descricao: 'Console: aberto o YouTube, só ele recebe o controle; uma janela por cima o esconde, campo de texto abre o teclado, erro deixa tentar de novo e View fecha voltando ao quadro',
     rodar: async (page, h) => {
       const { manda, pedidos, volta } = await semInternet(h);
@@ -200,7 +200,7 @@ export const FLUXOS_APPS = [
     }
   },
   {
-    id: 'fluxo-apps-navegador', tema: 'console', toca: ['renderer/fork/theme/console-browser', 'renderer/fork/theme/console-apps', 'renderer/fork/theme/apps-rules', 'main/fork/web-apps', 'main/fork/web-edge', 'main/fork/web-page', 'main/fork/web-browser'],
+    id: 'fluxo-apps-navegador', tema: 'console', soEstavel: true, toca: ['renderer/fork/theme/console-browser', 'renderer/fork/theme/console-apps', 'renderer/fork/theme/apps-rules', 'main/fork/web-apps', 'main/fork/web-edge', 'main/fork/web-page', 'main/fork/web-browser'],
     descricao: 'Console: o Navegador abre a página escolhida, X guarda nos favoritos, o analógico direito move o cursor, download só com um sim, View fecha e Limpar dados pergunta antes',
     rodar: async (page, h) => {
       const { manda, pedidos, volta } = await semInternet(h);
@@ -271,7 +271,7 @@ export const FLUXOS_APPS = [
     }
   },
   {
-    id: 'fluxo-apps-pagina', tema: 'console', toca: ['main/fork/web-nav'],
+    id: 'fluxo-apps-pagina', tema: 'console', soEstavel: true, toca: ['main/fork/web-nav'],
     descricao: 'Sites nos Apps: as setas andam para o item ao lado, ignoram o que está atrás de um aviso ou só aparece com o mouse, rolam até o item de baixo e respeitam o vídeo cheio',
     rodar: async page => {
       const nav = createRequire(import.meta.url)('../../main/fork/web-nav.js');
@@ -308,6 +308,53 @@ export const FLUXOS_APPS = [
         if (await page.evaluate(`!!document.querySelector('orbitals-cursor')`)) return 'o cursor ficou na página';
         return '';
       } finally { await page.evaluate(`document.getElementById('e2ePagina')?.remove()`); await limpar(page); }
+    }
+  },
+  {
+    id: 'fluxo-apps-pagina-real', tema: 'console', soEstavel: true, toca: ['main/fork/web-nav'],
+    descricao: 'Sites nos Apps, como nos serviços de verdade: página que se redesenha, campo já em foco, item fora do prumo antes do rodapé, mesma linha primeiro e aviso que prende o foco',
+    rodar: async page => {
+      const nav = createRequire(import.meta.url)('../../main/fork/web-nav.js');
+      const anda = async (dir, id, caso) => {
+        await page.evaluate(nav.call(nav.pageMove, dir));
+        const foi = await page.evaluate(`(e => e ? e.id : '')(document.querySelector('[data-orbitals-focus]'))`);
+        return foi === id ? '' : `${caso}: ${dir} foi para "${foi}", era "${id}"`;
+      };
+      const monta = (html, js = '') => page.evaluate(`(() => { document.getElementById('e2ePagina')?.remove(); delete document.documentElement.dataset.orbitalsAt;
+        const d = document.createElement('div'); d.id = 'e2ePagina'; d.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:#222;overflow:auto';
+        const it = (id, x, y, w, h, tag = 'a href="#"') => '<' + tag + ' id="' + id + '" style="position:absolute;left:' + x + 'px;top:' + y + 'px;width:' + w + 'px;height:' + h + 'px;background:#555"></' + tag.split(' ')[0] + '>';
+        d.innerHTML = ${html}; document.body.appendChild(d); ${js} })()`);
+      const seq = async (caso, lista) => { for (const [dir, id] of lista) { const r = await anda(dir, id, caso); if (r) return r; } return ''; };
+      try {
+        const filtros = `[1, 2, 3].map(n => it('f' + n, 100 * n + 100, 100, 80, 30)).join('')`;
+        await monta(`it('menu', 10, 10, 40, 40) + '<div id="fs">' + ${filtros} + '</div>' + it('c1', 200, 180, 90, 90) + it('c2', 300, 180, 90, 90)`);
+        let r = await seq('página redesenhada', [['down', 'menu'], ['down', 'f1'], ['right', 'f2']]); if (r) return r;
+        await page.evaluate(`document.getElementById('fs').innerHTML = document.getElementById('fs').innerHTML.replaceAll('data-orbitals-focus=""', '')`);
+        r = await seq('página redesenhada', [['down', 'c2'], ['up', 'f2']]); if (r) return r;
+        // a página troca o botão em foco por outro igual, um pouco mais abaixo: o foco segue o botão
+        await page.evaluate(nav.call(nav.pageKeep));
+        await monta(`it('email2', 100, 100, 200, 40, 'input') + '<div id="bs"><button id="ir" style="position:absolute;left:100px;top:160px;width:200px;height:40px">Continuar</button></div>'`);
+        r = await seq('botão trocado', [['down', 'email2'], ['down', 'ir']]); if (r) return r;
+        await page.waitForTimeout(450);
+        await page.evaluate(`document.getElementById('bs').innerHTML = '<button id="ir2" style="position:absolute;left:100px;top:180px;width:200px;height:40px">Continuar</button>'`);
+        if (!(await ate(page, `document.querySelector('[data-orbitals-focus]')?.id === 'ir2'`, 1500))) return 'botão trocado: o foco sumiu com o botão antigo';
+        // o mesmo, trocado no instante em que o foco sai do campo (é o que a Netflix faz)
+        await monta(`it('email3', 100, 100, 200, 40, 'input') + '<div id="bs"><button id="ir" style="position:absolute;left:100px;top:160px;width:200px;height:40px">Continuar</button></div>'`,
+          `document.getElementById('email3').addEventListener('blur', () => { document.getElementById('bs').innerHTML = '<button id="ir3" style="position:absolute;left:100px;top:180px;width:200px;height:40px">Continuar</button>'; }, { once: true });`);
+        r = await seq('botão trocado na hora', [['down', 'email3']]); if (r) return r;
+        await page.waitForTimeout(450); await page.evaluate(nav.call(nav.pageMove, 'down'));
+        if (!(await ate(page, `document.querySelector('[data-orbitals-focus]')?.id === 'ir3'`, 1500))) return 'botão trocado na hora: o foco sumiu';
+        await monta(`it('menu', 10, 10, 40, 40) + it('campo', 300, 200, 300, 40, 'input') + it('avancar', 300, 260, 300, 40)`, `document.getElementById('campo').focus();`);
+        r = await seq('campo já em foco', [['down', 'avancar'], ['up', 'campo']]); if (r) return r;
+        await monta(`it('saiba', 60, 150, 120, 40) + it('email', 400, 210, 300, 40, 'input') + it('rodape', 60, innerHeight + 120, 100, 20) + it('fone', 140, innerHeight + 95, 100, 20) + it('central', 320, innerHeight + 120, 100, 20)`);
+        r = await seq('fora do prumo', [['down', 'saiba'], ['down', 'email'], ['down', 'central'], ['left', 'rodape'], ['right', 'central']]); if (r) return r;
+        // login da Netflix: rodapé também na tela, e um campo de senha escondido numa caixa recolhida entre o e-mail e o botão
+        await monta(`it('saiba', 60, 100, 120, 40) + it('email', 500, 200, 300, 40, 'input') + '<div style="position:absolute;left:500px;top:250px;width:300px;height:0;overflow:hidden"><input id="senha" style="display:block;width:300px;height:40px;margin-top:-10px"></div>' + it('continuar', 500, 270, 300, 40, 'button') + it('perguntas', 60, Math.max(420, innerHeight - 60), 120, 20)`);
+        r = await seq('campo recolhido', [['down', 'saiba'], ['down', 'email'], ['down', 'continuar'], ['up', 'email'], ['down', 'continuar'], ['down', 'perguntas']]); if (r) return r;
+        await monta(`Array.from({ length: 30 }, (_, n) => it('atras' + n, 600 + (n % 3) * 60, 160 + Math.floor(n / 3) * 45, 50, 35)).join('') + it('cartao', 340, 330, 220, 260) + '<div id="capa" style="position:fixed;inset:0;background:rgba(0,0,0,.8)">' + it('fechar', 660, 100, 40, 40, 'button') + it('instalar', 380, 380, 90, 40, 'button') + '</div>'`);
+        r = await seq('aviso por cima', [['down', 'fechar'], ['down', 'instalar'], ['up', 'fechar']]); if (r) return r;
+        return (await page.evaluate(`document.getElementById('e2ePagina').scrollTop`)) ? 'o que está atrás do aviso rolou' : '';
+      } finally { await page.evaluate(`document.getElementById('e2ePagina')?.remove(); delete document.documentElement.dataset.orbitalsAt`); await limpar(page); }
     }
   }
 ];

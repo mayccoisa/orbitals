@@ -130,7 +130,8 @@ class Janela : Form {
     web.BasicAuthenticationRequested += delegate(object o, CoreWebView2BasicAuthenticationRequestedEventArgs e) { e.Cancel = true; };
     web.WindowCloseRequested += delegate { Program.Diz("fechou"); };
     web.ProcessFailed += delegate(object o, CoreWebView2ProcessFailedEventArgs e) {
-      if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited || e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited) Program.Diz("caiu");
+      if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited || e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited)
+        Program.Diz("caiu", e.ProcessFailedKind + " " + e.Reason + " " + e.ExitCode);
     };
     web.ScriptDialogOpening += delegate(object o, CoreWebView2ScriptDialogOpeningEventArgs e) {
       if (e.Kind != CoreWebView2ScriptDialogKind.Confirm) { if (e.Kind != CoreWebView2ScriptDialogKind.Prompt) e.Accept(); return; }

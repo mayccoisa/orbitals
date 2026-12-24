@@ -18,7 +18,7 @@ function bancada({ server = null } = {}) {
         session: b.sessao, urls: [], morto: false, isDestroyed: () => wc.morto, isLoadingMainFrame: () => !!b.carregando, setUserAgent: u => { wc.ua = u; }, getUserAgent: () => 'x Chrome/142.0.7444.265 Electron/39 y', getURL: () => wc.urls.at(-1) || '',
         setWindowOpenHandler: f => { wc.abrir = f; }, loadURL: async u => { wc.urls.push(u); }, insertCSS: async () => '', insertText: async v => { b.texto = v; }, delete: () => { b.texto = ''; },
         close: () => { wc.morto = true; }, navigationHistory: { canGoBack: () => !!b.voltar, goBack: () => { b.voltou = (b.voltou || 0) + 1; } },
-        executeJavaScriptInIsolatedWorld: async (_w, [{ code }], gesto) => { const nome = /^\(function (\w+)/.exec(code)[1]; b.isolado.push(nome); assert.equal(gesto, true); return (b.resposta || {})[nome]; },
+        executeJavaScriptInIsolatedWorld: async (_w, [{ code }], gesto) => { const nome = /^\(function (\w+)/.exec(code)[1]; if (nome === 'pageKeep') { b.guardas = (b.guardas || 0) + 1; return true; } b.isolado.push(nome); assert.equal(gesto, true); return (b.resposta || {})[nome]; },
         debugger: { isAttached: () => !!wc.ligado, attach: () => { wc.ligado = true; }, sendCommand: async (_c, e) => { if (e.type !== 'keyUp') b.teclas.push(e.key); } }
       });
     }
@@ -82,6 +82,7 @@ test('site comum: anda pelos itens, A clica, B volta e no começo fecha, vídeo 
   const b = bancada();
   await b.abre('ytmusic');
   b.resposta = { pageMove: true, pageClick: true };
+  assert.equal(b.guardas, 1, 'a guarda do foco entra quando a página carrega');
   await b.web.key({ key: 'down' }); await b.web.key({ key: 'ok' });
   assert.deepEqual(b.isolado, ['pageMove', 'pageField', 'pageClick']); assert.deepEqual(b.teclas, []);
   b.isolado.length = 0; b.resposta = { pageMove: 'video', pageClick: false };
@@ -166,7 +167,7 @@ test('o que roda dentro da página é enviado inteiro, sem depender de nada de f
   for (const f of ['pageMove', 'pageMedia', 'pageField', 'pageTapped', 'pageClick', 'pageSelect']) {
     const code = nav.call(nav[f], 'up'); // texto do argumento sempre por JSON
     assert.ok(code.startsWith('(function ' + f), f);
-    const alvo = new Proxy({ JSON, Math, Object, String, Array, innerWidth: 100, innerHeight: 100, scrollBy() {}, getComputedStyle: () => ({}), document: { querySelector: () => null, querySelectorAll: () => [], elementFromPoint: () => null, activeElement: null } }, { has: () => true, get: (o, k) => { if (k === Symbol.unscopables) return undefined; if (k in o) return o[k]; throw new ReferenceError(f + ' usa ' + String(k)); } });
+    const alvo = new Proxy({ JSON, Math, Object, String, Array, innerWidth: 100, innerHeight: 100, scrollBy() {}, getComputedStyle: () => ({}), document: { querySelector: () => null, querySelectorAll: () => [], elementFromPoint: () => null, activeElement: null, documentElement: { dataset: {} } } }, { has: () => true, get: (o, k) => { if (k === Symbol.unscopables) return undefined; if (k in o) return o[k]; throw new ReferenceError(f + ' usa ' + String(k)); } });
     assert.ok(!new Function('fora', 'with (fora) { return ' + code + ' }')(alvo), f + ' em página vazia não faz nada');
   }
   assert.equal(new Function('document', 'return ' + nav.call(nav.pageCursor))({ querySelector: () => null }), null, 'sem cursor na tela, tirar o cursor não faz nada');

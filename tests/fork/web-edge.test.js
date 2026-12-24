@@ -78,6 +78,7 @@ test('fechar enquanto o auxiliar abre não deixa janela para trás', async () =>
 test('setas, A, B, rolagem e texto chegam ao motor do Edge num mundo isolado', async () => {
   const b = bancada({ respostas: { pageMove: true, pageClick: true, pageSelect: true, pageScroll: true } });
   await b.abre({ id: 'netflix' });
+  await new Promise(r => setTimeout(r, 20)); assert.ok(b.nomes().includes('pageKeep'), 'a guarda do foco entra quando a página carrega');
   b.p.cmds.length = 0;
   await b.web.key({ key: 'down' }); await b.web.key({ key: 'ok' }); await b.web.key({ key: 'pgdn' });
   assert.deepEqual(b.nomes(), ['pageMove', 'pageField', 'pageClick', 'pageScroll']);
@@ -114,8 +115,30 @@ test('página travada não segura o controle: depois da espera ela é encerrada'
   b.mudo = true;
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const r = b.web.key({ key: 'down' });
-  t.mock.timers.tick(8001);
+  t.mock.timers.tick(15000); assert.equal(b.p.mortes, 0, 'PC cheio: página lenta não é página travada');
+  t.mock.timers.tick(5001);
   assert.equal((await r).ok, false); assert.equal(b.p.mortes, 1); assert.equal(b.eventos.at(-1).state, 'error');
+});
+
+test('página lenta: View fecha na hora, sem esperar a resposta', async () => {
+  const b = bancada();
+  await b.abre({ id: 'netflix' });
+  b.mudo = true;
+  const r = b.web.key({ key: 'down' });
+  b.web.close();
+  assert.equal(b.eventos.at(-1).state, 'closed'); assert.deepEqual(b.p.cmds.at(-1), ['sai']);
+  b.p.emit('exit', 0); assert.equal((await r).ok, false);
+});
+
+test('a página que cai ou o auxiliar que sai sozinho deixam o motivo no registro', async () => {
+  let b = bancada();
+  await b.abre({ id: 'netflix' });
+  b.p.diz('caiu', 'RenderProcessExited Crashed 5');
+  assert.ok(b.log.some(l => l.includes('caiu: RenderProcessExited Crashed 5')), b.log.join()); assert.equal(b.eventos.at(-1).state, 'error');
+  b = bancada();
+  await b.abre({ id: 'netflix' });
+  b.p.emit('exit', 3);
+  assert.ok(b.log.some(l => l.includes('o auxiliar saiu: 3')), b.log.join()); assert.equal(b.eventos.at(-1).state, 'error');
 });
 
 test('pergunta da própria página: enquanto espera a resposta, ela não conta como travada', async t => {
@@ -125,9 +148,9 @@ test('pergunta da própria página: enquanto espera a resposta, ela não conta c
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const r = b.web.key({ key: 'down' });
   b.p.diz('pergunta', 1, 'confirma', 'Sair sem salvar?', '', '');
-  t.mock.timers.tick(30000); assert.equal(b.p.mortes, 0);
+  t.mock.timers.tick(60000); assert.equal(b.p.mortes, 0);
   b.web.answer({ n: '1', yes: true }); assert.deepEqual(b.p.cmds.at(-1), ['responde', '1', '1']);
-  t.mock.timers.tick(8001); assert.equal((await r).ok, false); assert.equal(b.p.mortes, 1, 'respondida, a espera normal volta');
+  t.mock.timers.tick(20001); assert.equal((await r).ok, false); assert.equal(b.p.mortes, 1, 'respondida, a espera normal volta');
 });
 
 test('Navegador: endereço, favorito da página aberta, pergunta que vale uma vez e download que termina depois de fechar', async () => {
