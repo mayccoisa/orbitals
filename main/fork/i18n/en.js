@@ -81,6 +81,9 @@ module.exports = {
   'Nova versão encontrada.': 'New version found.',
   'Download concluído · {jogo}': 'Download finished · {jogo}',
   'Jogo da Steam pronto para jogar.': 'Steam game ready to play.',
+  'A chave da Steam mudou durante a busca.': 'The Steam key changed during the search.',
+  'Usar sua Steam nos outros aparelhos?': 'Use your Steam on your other devices?',
+  'A chave salva neste aparelho pode ir para a sua conta do Orbitals. Abra para responder.': 'The key saved on this device can go to your Orbitals account. Open to answer.',
   // main/fork: diálogos
   'Selecionar som da conquista': 'Select the achievement sound',
   'Capa da plataforma': 'Platform cover',

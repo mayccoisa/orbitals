@@ -743,10 +743,11 @@ function createHubSyncManager({
   async function modsRequest(apiPath, { method = 'GET', body = null, contentType = '', timeoutMs = 120000, maxBytes = 1 << 20, signal = null } = {}) {
     // [FORK] Tela Nuvem: o cofre entra aqui só para leitura, com as mesmas travas de servidor e de chave
     const cofre = apiPath === '/api/device/cofre' && method === 'GET';
-    if (!cofre && !/^\/api\/device\/mods(\/[a-z0-9]{1,96}(\/pecas\/[a-f0-9]{64})?)?$/.test(String(apiPath))) throw new Error('Rota de mods inválida.');
+    const contaSteam = /^\/api\/device\/steam\/conta(\/chave)?$/.test(String(apiPath)); // steam-conta-nuvem.js: a chave só vai ao servidor oficial
+    if (!cofre && !contaSteam && !/^\/api\/device\/mods(\/[a-z0-9]{1,96}(\/pecas\/[a-f0-9]{64})?)?$/.test(String(apiPath))) throw new Error('Rota de mods inválida.');
     const baseUrl = assertAllowedHubUrl(String(config.hubUrl || '').trim());
     // mod é código que roda dentro do jogo: só vem do servidor do Orbitals
-    if (!testHub && !offline && new URL(baseUrl).origin !== HUB_OFICIAL) throw new Error(t('Mods na nuvem só funcionam com o servidor oficial do Orbitals.'));
+    if (!testHub && !offline && new URL(baseUrl).origin !== HUB_OFICIAL) throw Object.assign(new Error(t('Mods na nuvem só funcionam com o servidor oficial do Orbitals.')), { code: 'servidor-proprio' });
     const key = String(config.hubKey || '').trim();
     if (!key) throw Object.assign(new Error(t('Entre na sua conta do Orbitals Cloud neste aparelho para usar os mods na nuvem.')), { statusCode: 401 });
     return httpClient(`${baseUrl}${apiPath}`, {

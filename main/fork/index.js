@@ -132,40 +132,43 @@ function healAllyKeys(why) {
 const allyFocusWins = new WeakSet();
 let updater = null;
 let hubSync = null;
-// [FORK] Steam ID da conta do Orbitals (users/{uid}.steamId): vale em todos os aparelhos da conta e passa na frente do
-// detectado na Steam deste aparelho. Fica gravado no steam-downloads.json, então vale também sem rede; a marca
-// steam-conta.json lembra que o valor veio da conta, para sair da conta devolver o aparelho à Steam detectada.
-let steamIdDaConta = '';
-const marcaSteamDaConta = () => path.join(deps.app.getPath('userData'), 'steam-conta.json');
-function adotarSteamIdDaConta(id) {
+// [FORK] SteamID e chave da Steam da conta do Orbitals (steam-conta-nuvem.js): valem em todos os aparelhos da conta e
+// passam na frente do detectado na Steam deste aparelho. Sair da conta devolve o que era dele.
+let steamConta = null;
+let steamIdDaConta = ''; // o último que a conta informou nesta execução
+let contaVista = null, contaSteamAdiada = false;
+function adotarSteamIdDaConta(id) { // vem junto dos amigos: mudou, busca a conta de novo
   id = String(id || '');
-  if (!/^\d{17}$/.test(id) || id === steamIdDaConta) return;
-  steamIdDaConta = id;
-  if (!steamDownloads) return;
-  Promise.resolve(steamDownloads.getConfig()).then(async c => {
-    if (c && c.steamId === id) return;
-    await steamDownloads.setConfig({ steamId: id });
-    await fsx.writeJsonAtomic(marcaSteamDaConta(), { id });
-  }).catch(e => console.warn('[fork:steam] não gravei o Steam ID da conta:', e && e.message));
+  if (/^\d{17}$/.test(id) && id !== steamIdDaConta) { steamIdDaConta = id; lerContaSteam(); }
 }
-async function esquecerSteamIdDaConta() {
+async function esquecerContaSteam() {
   steamIdDaConta = '';
-  const marca = await fsx.readJson(marcaSteamDaConta(), null).catch(() => null);
-  if (!marca || !marca.id || !steamDownloads) return;
+  try { if (steamConta) await steamConta.sair(); }
+  catch (e) { logf('steamConta, sair da conta:', e.message); }
+}
+async function credenciaisSteam() { return steamDownloads ? steamDownloads.getCredentials() : null; }
+async function lerContaSteam() {
+  if (!hubSync || !hubSync.hasKey() || !steamConta) return;
+  if (sessionActive || (deps.isGameRunning && deps.isGameRunning())) { contaSteamAdiada = true; return; } // depois do jogo
+  contaVista = hubSync.contaId();
   try {
-    const c = await steamDownloads.getConfig();
-    if (c && c.steamId === marca.id) await steamDownloads.setConfig({ steamId: '' });
-    await fsp.unlink(marcaSteamDaConta()).catch(() => {});
-  } catch (e) { console.warn('[fork:steam] não devolvi o Steam ID do aparelho:', e && e.message); }
+    steamIdDaConta = (await steamConta.buscar()).steamId || '';
+    if (notifications && await steamConta.convidar()) {
+      notifications.push({
+        category: 'system', icon: 'system', dedupeKey: 'steam-conta-pergunta',
+        title: t('Usar sua Steam nos outros aparelhos?'),
+        body: t('A chave salva neste aparelho pode ir para a sua conta do Orbitals. Abra para responder.'),
+        action: { type: 'open-tool', tool: 'steam-conta' }
+      });
+    }
+  } catch (e) { logf('steamConta, busca:', e.message); }
 }
-async function credenciaisSteam() {
-  const c = steamDownloads ? await steamDownloads.getCredentials() : null;
-  return steamIdDaConta ? { ...(c || {}), steamId: steamIdDaConta } : c;
-}
-async function lerSteamIdDaConta() {
-  if (!hubSync || !hubSync.hasKey()) return '';
-  try { const r = await hubSync.steamExchange(false); if (r && r.steamId) adotarSteamIdDaConta(r.steamId); return steamIdDaConta; }
-  catch (e) { console.warn('[fork:steam] Steam ID da conta indisponível:', e && e.message); return ''; }
+function verContaSteam() { // entrou, trocou ou saiu da conta, por qualquer caminho
+  if (!hubSync || !steamConta) return;
+  const id = hubSync.contaId();
+  if (id === contaVista) return;
+  contaVista = id;
+  if (id) lerContaSteam(); else esquecerContaSteam();
 }
 let deviceIdentity = null; // DISPOSITIVOS-PLAN slice 1
 let repackHub = null;
@@ -828,6 +831,7 @@ function onGameEnd() {
     send('fork:activityChanged', { session: rec });
   } else if (achievements) achievements.stop();
   try { if (hubSync) hubSync.onGameStopped(); } catch (e) { logf('hubSync gameStopped failed:', e.message); }
+  if (contaSteamAdiada) { contaSteamAdiada = false; setTimeout(lerContaSteam, 5000).unref(); }
 }
 
 let saveVaultTimer = null;
@@ -1798,29 +1802,31 @@ function registerIpc() {
 
   // hub cloud sync & cloud save mirror (Playnite Hub port)
   handle('fork:hub:state', () => hubSync.getState());
-  handle('fork:hub:saveConfig', patch => {
-    const state = hubSync.saveConfig(obj(patch));
-    if (!hubSync.hasKey()) esquecerSteamIdDaConta(); // saiu da conta: o Steam ID volta a ser o do aparelho
+  handle('fork:hub:saveConfig', async patch => {
+    const p = obj(patch);
+    if (steamConta && typeof p.hubKey === 'string') await raceTimeout(steamConta.antesDeSair().catch(e => logf('steamConta, antes de sair:', e.message)), 5000);
+    const state = hubSync.saveConfig(p);
+    verContaSteam();
     return { ok: true, state };
   });
   handle('fork:hub:test', () => hubSync.testConnection());
   handle('fork:hub:push', o => hubSync.pushNow({ full: !!obj(o).full, origin: 'manual' }));
   handle('fork:hub:pull', () => hubSync.pullNow({ origin: 'manual' }));
-  handle('fork:hub:sync', async o => { const r = await hubSync.syncNow({ full: !!obj(o).full, origin: 'manual' }); lerSteamIdDaConta(); return r; });
+  handle('fork:hub:sync', async o => { const r = await hubSync.syncNow({ full: !!obj(o).full, origin: 'manual' }); lerContaSteam(); return r; });
   handle('fork:hub:loginCodeStart', () => hubSync.requestLoginCode());
   handle('fork:hub:loginCodePoll', o => {
     const a = obj(o);
-    return Promise.resolve(hubSync.pollLoginCode({ codigo: str(a.codigo, 32), espera: str(a.espera, 256) })).then(r => { if (hubSync.hasKey() && !steamIdDaConta) lerSteamIdDaConta(); return r; });
+    return Promise.resolve(hubSync.pollLoginCode({ codigo: str(a.codigo, 32), espera: str(a.espera, 256) })).then(r => { verContaSteam(); return r; });
   });
   handle('fork:hub:loginEmailStart', o => {
     const a = obj(o);
-    return hubSync.startEmailLogin({ email: str(a.email, 200), password: str(a.password, 256) });
+    return Promise.resolve(hubSync.startEmailLogin({ email: str(a.email, 200), password: str(a.password, 256) })).then(r => { verContaSteam(); return r; });
   });
   handle('fork:hub:loginEmailConfirm', o => {
     const a = obj(o);
     const novo = a.novo && typeof a.novo === 'object' ? { nome: str(a.novo.nome, 80), tipo: str(a.novo.tipo, 24) } : null;
-    // [FORK] logo depois do login, o Steam ID da conta passa a valer neste aparelho
-    return Promise.resolve(hubSync.confirmEmailLogin({ aparelhoId: str(a.aparelhoId, 128), novo })).then(r => { lerSteamIdDaConta(); return r; });
+    // [FORK] logo depois do login, a Steam da conta passa a valer neste aparelho
+    return Promise.resolve(hubSync.confirmEmailLogin({ aparelhoId: str(a.aparelhoId, 128), novo })).then(r => { verContaSteam(); return r; });
   });
   handle('fork:hub:loginCancel', () => hubSync.cancelPendingLogin());
   handle('fork:hub:mirrorSaves', () => hubSync.mirrorSavesNow({ origin: 'manual' }));
@@ -1837,6 +1843,7 @@ function registerIpc() {
       if (!customDir) return { ok: false, canceled: true };
     }
     const res = hubSync.importFromPlaynite({ customDir });
+    verContaSteam();
     return { ...res, state: hubSync.getState() };
   });
   handle('fork:hub:logs', () => ({ ok: true, lines: hubSync.readRecentLogs(80) }));
@@ -2257,8 +2264,15 @@ function registerIpc() {
     if (Object.prototype.hasOwnProperty.call(p, 'steamId')) patch.steamId = str(p.steamId, 32);
     if (Object.prototype.hasOwnProperty.call(p, 'apiKey')) patch.apiKey = str(p.apiKey, 128);
     if (Object.prototype.hasOwnProperty.call(p, 'keepAwake')) patch.keepAwake = p.keepAwake !== false;
-    return steamDownloads.setConfig(patch);
+    // SteamID e chave também vão para a conta; a tela só espera a gravação no aparelho
+    if (!('steamId' in patch || 'apiKey' in patch)) return steamDownloads.setConfig(patch);
+    return steamConta.salvar(patch).then(salvo => {
+      steamDownloads.refresh({ notify: false, emit: true }).catch(e => logf('steamDownloads, avisar a tela:', e.message));
+      return salvo;
+    });
   });
+  handle('fork:steamConta:state', () => steamConta.estado()); // sem segredo nenhum: só o que a tela mostra
+  handle('fork:steamConta:definirEnvio', liga => steamConta.definirEnvio(liga === true));
   handle('fork:steamDownloads:action', o => {
     const p = obj(o);
     return steamDownloads.triggerAction({ action: str(p.action, 24), appid: str(p.appid, 16) });
@@ -3111,6 +3125,7 @@ function init(d) {
     openExternal: url => d.shell.openExternal(url),
     holdFront: () => require('./keep-front').keepFront(d.getWin && d.getWin(), { log: d.log, busy: () => sessionActive || !!(d.isGameRunning && d.isGameRunning()) }),
     modsReplaceFiles: id => mods.replacesFiles(id),
+    temSteam: () => process.platform !== 'win32' || !!require('electron').app.getApplicationNameForProtocol('steam://'),
     createLive: o => require('./steam-live').createSteamLive({ ...o, binDir: path.join(dataDir, 'fork-bin'), log: d.log }),
     setAwake: ligar => { // o PC não dorme no meio do download; a tela pode apagar
       const { powerSaveBlocker } = require('electron');
@@ -3148,6 +3163,21 @@ function init(d) {
         action: n === 1 ? { type: 'open-game', gameId: updates[0].gameId } : { type: 'open-tool', tool: 'steam-downloads' }
       });
     },
+    log: d.log
+  }));
+  steamConta = sobDemanda('steam-conta-nuvem', () => require('./steam-conta-nuvem').createSteamContaNuvem({
+    dataDir,
+    request: (rota, opts) => hubSync.modsRequest(rota, opts),
+    conta: () => hubSync.contaId(),
+    steam: { getCredentials: () => steamDownloads.getCredentials(), setConfig: p => steamDownloads.setConfig(p), esquecerLista: () => steamDownloads.esquecerLista() },
+    steamIdAntigo: async () => (await hubSync.steamExchange(false)).steamId || '',
+    aoReceber: async ({ chave }) => {
+      const dono = chave && (await profiles.list()).accounts[0]; // D4 e D5: só o primeiro perfil, e só se ninguém mexeu
+      if (dono && dono.showNotInstalled === undefined) await profiles.update(dono.id, { showNotInstalled: { steam: true } });
+      try { await steamDownloads.refreshOwned({ force: true }); }
+      catch (e) { await steamDownloads.refresh({ notify: false, emit: true }); throw e; } // sem a lista, a tela ao menos sabe que a chave chegou
+    },
+    onChanged: st => send('fork:steamContaChanged', st),
     log: d.log
   }));
   steamUninstall = sobDemanda('steam-uninstall', () => require('./steam-uninstall').createSteamUninstall({
@@ -3319,7 +3349,7 @@ function startup(globalShortcut) {
     runStage3('guide-prewarm', () => { try { guide.prewarm(); } catch (e) { logf('guide prewarm failed:', e.message); } });
   }
   if (hubSync) {
-    runStage3('hub-sync', () => { hubSync.scheduleStartup(); setTimeout(() => { lerSteamIdDaConta(); }, 12000).unref(); });
+    runStage3('hub-sync', () => { hubSync.scheduleStartup(); setTimeout(lerContaSteam, 12000).unref(); });
   }
   if (captures && captures.getConfig().organizeOnStartup) {
     runStage3('captures-organize', () => captures.organizeNow().catch(e => logf('startup organize failed:', e.message)));

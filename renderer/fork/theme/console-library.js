@@ -458,7 +458,7 @@
       ? `<button type="button" class="fkc-btn fkc-ico-act" data-local-act="scan" data-fx data-fx-group="content" data-fx-id="local-scan" title="${t('Buscar novos jogos')}" aria-label="${t('Buscar novos jogos')}" data-fx-hints="ok:${t('Buscar novos jogos')};${hintTail}">${ICO_REFRESH}</button><button type="button" class="fkc-btn fkc-ico-act" data-local-act="folders" data-fx data-fx-group="content" data-fx-id="local-folders" title="${t('Pastas monitoradas')}" aria-label="${t('Pastas monitoradas')}" data-fx-hints="ok:${t('Pastas')};${hintTail}">${ICO_FOLDER}</button>`
       : '';
     const steamBtns = isSteam
-      ? `<button type="button" class="fkc-btn fkc-ico-act${steamBusy ? ' is-spinning' : ''}" data-steam-act="refresh" data-fx data-fx-group="content" data-fx-id="steam-refresh"${steamBusy ? ' disabled' : ''} title="${t('Atualizar jogos da Steam')}" aria-label="${t('Atualizar jogos da Steam')}" data-fx-hints="ok:${t('Atualizar jogos')};${hintTail}">${ICO_REFRESH}</button><button type="button" class="fkc-btn fkc-ico-act" data-steam-act="downloads" data-fx data-fx-group="content" data-fx-id="steam-downloads" title="${t('Downloads Steam')}" aria-label="${t('Downloads Steam')}" data-fx-hints="ok:${t('Abrir Downloads Steam')};${hintTail}">${ICO_DOWNLOAD}</button>`
+      ? `<button type="button" class="fkc-btn fkc-ico-act${steamBusy ? ' is-spinning' : ''}" data-steam-act="refresh" data-fx data-fx-group="content" data-fx-id="steam-refresh"${steamBusy ? ' disabled' : ''} title="${t('Atualizar jogos da Steam')}" aria-label="${t('Atualizar jogos da Steam')}" data-fx-hints="ok:${t('Atualizar jogos')};${hintTail}">${ICO_REFRESH}</button><button type="button" class="fkc-btn fkc-ico-act" data-steam-act="downloads" data-fx data-fx-group="content" data-fx-id="steam-downloads" title="${t('Downloads Steam')}" aria-label="${t('Downloads Steam')}" data-fx-hints="ok:${t('Abrir Downloads Steam')};${hintTail}">${ICO_DOWNLOAD}</button>${root.FORK_STEAM_CONTA ? root.FORK_STEAM_CONTA.botaoFalta(hintTail) : ''}`
       : '';
     const isOtherPlat = !isLocal && !isSteam && !isFavView;
     const emuRefreshBtn = isOtherPlat
@@ -702,8 +702,8 @@
     }));
     wrap.querySelectorAll('[data-steam-act]').forEach(b => b.addEventListener('click', async () => {
       const act = b.getAttribute('data-steam-act');
-      if (act === 'downloads') {
-        if (root.FORK_STEAM_DOWNLOADS && root.FORK_STEAM_DOWNLOADS.openPage) root.FORK_STEAM_DOWNLOADS.openPage();
+      if (act !== 'refresh') {
+        if (root.FORK_STEAM_DOWNLOADS && root.FORK_STEAM_DOWNLOADS.openPage) root.FORK_STEAM_DOWNLOADS.openPage(act === 'conta' ? { tab: 'config' } : {});
         return;
       }
       if (act === 'refresh') {

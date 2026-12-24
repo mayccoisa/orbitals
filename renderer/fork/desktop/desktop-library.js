@@ -721,6 +721,7 @@
 
     const typing = document.activeElement && document.activeElement.id === 'rcLibSearch' && host.contains(document.activeElement) ? document.activeElement.selectionStart : -1;
     host.innerHTML = html;
+    if (f && f.avisoSteam && effectiveFilter === 'steam') f.avisoSteam(host);
     const field = typing >= 0 && host.querySelector('#rcLibSearch');
     if (field) { field.focus({ preventScroll: true }); field.setSelectionRange(typing, typing); }
 
@@ -792,7 +793,7 @@
       }, g => (g && ctx && ctx.getCoverUrl ? ctx.getCoverUrl(g) : ''));
     }
 
-    // Decoração de lojas (selos Novo / Não instalado) quando não virtualizado
+    // Selos Novo e Não instalado
     if (!vgrid && LJ && (st.mode === 'library' || uiState.subTab === 'all' || uiState.subTab === 'favorites' || uiState.drillColId)) {
       LJ.decorate(host, 'library', ctx, hubState);
     }

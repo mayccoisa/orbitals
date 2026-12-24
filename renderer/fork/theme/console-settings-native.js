@@ -23,6 +23,7 @@
   async function load() {
     const f = api() || {};
     const safe = p => Promise.resolve(p).catch(() => null);
+    if (root.FORK_HUB && root.FORK_HUB.steamConta) await safe(root.FORK_HUB.steamConta());
     const [recomp, raEmu, info, local, steamDl, emuVal, contas] = await Promise.all([
       f.recompState ? safe(f.recompState()) : null,
       snap.raEmu !== undefined ? snap.raEmu : (bs() && bs().raEmulators ? safe(bs().raEmulators()) : null),
@@ -193,10 +194,12 @@
     // O estado sem force devolve o retrato antigo; a resposta do setConfig já traz a conta gravada.
     const saved = await f.steamDownloadsSetConfig(key === 'steam.id' ? { steamId: v } : { apiKey: v });
     if (saved && typeof saved === 'object') snap.steamDl = Object.assign({}, snap.steamDl, { config: saved });
+    const SC = await root.FORK_HUB.steamConta(), erro = await SC.conferir();
+    if (erro) return erro;
     if (window.FORK_BG_ACTIVITY && window.FORK_BG_ACTIVITY.toast) {
       window.FORK_BG_ACTIVITY.toast(t('Conta Steam sincronizada'), t('Sua conta Steam foi salva e conectada.'), { dedupeKey: 'steam:cfg:ok' });
     }
-    return t('Conta da Steam salva.');
+    return (await SC.perguntar()) || t('Conta da Steam salva.');
   }
 
   // Executa a linha. paint() redesenha o painel durante as etapas demoradas. Devolve a mensagem de status.
@@ -222,6 +225,8 @@
       c.setShowNotInstalled(lib, next);
       return next ? t('Jogos não instalados à mostra.') : t('Jogos não instalados escondidos.');
     }
+    if (id === 'sw:steam.conta') return (await root.FORK_HUB.steamConta()).alternar();
+    if (id === 'steamFalta') { root.FORK_MODAL.closeAll(); root.FORK_STEAM_CONTA.configurar(); return ''; }
     if (id.startsWith('sw:')) {
       const [ns, key] = id.slice(3).split('.');
       if (ns === 'local') {

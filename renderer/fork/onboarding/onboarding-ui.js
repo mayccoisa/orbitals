@@ -518,7 +518,10 @@ window.FORK_ONBOARDING = (() => {
     const saved = await f.steamDownloadsSetConfig(patch);
     const st = await safe(f.steamDownloadsState && f.steamDownloadsState({ force: true }));
     steamSt = saved && typeof saved === 'object' ? Object.assign({}, st, { config: saved }) : (st || steamSt);
-    if (!doTest) { accMsg.steam = t('Conta da Steam salva.'); await show('accounts'); return; }
+    const SC = apiKey && window.FORK_HUB && window.FORK_HUB.steamConta ? await window.FORK_HUB.steamConta() : null;
+    const erro = SC ? await SC.conferir() : '';
+    const daConta = SC && !erro ? await SC.perguntar() : '';
+    if (!doTest || erro) { accMsg.steam = erro || daConta || t('Conta da Steam salva.'); await show('accounts'); return; }
     accMsg.steam = t('Testando…');
     await show('accounts');
     const r = f.steamDownloadsRefreshOwned ? await f.steamDownloadsRefreshOwned({ force: true }).catch(e => ({ error: e && e.message })) : null;

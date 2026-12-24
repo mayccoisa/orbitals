@@ -561,23 +561,44 @@ window.FORK_HUB = (() => {
   let lojasNI = null, lojasKey = null, lojasSt = null, lojasOwn = null, lojasOwnKey = null;
   const LR = () => window.FORK_LOJAS_RULES;
   function lojasChanged() { invalidateSplitPlatforms(); renderActive(); }
+  function lojasChegou() { // a lista veio da nuvem ou da loja: o Console já montado não se redesenha no renderActive
+    lojasChanged();
+    const C = activeTheme === 'console' && window.FORK_CONSOLE;
+    if (C && C.isMounted() && C.getSection() === 'library') C.refreshLibrary(); // o Início não mostra não instalados
+  }
+  // STEAM-CONTAS-NUVEM: textos e ações da Steam na conta (util/steam-conta.js), só quando alguém precisa
+  const scRef = { p: null };
+  let faltaSteam = false;
+  async function steamConta() {
+    if (!window.FORK_STEAM_CONTA) await loadScriptOnce('fork/util/steam-conta.js', scRef);
+    await window.FORK_STEAM_CONTA.estado();
+    return window.FORK_STEAM_CONTA;
+  }
+  function verFaltaSteam(c) { // sem chave ou SteamID, a biblioteca da Steam diz o que falta; chegou, o aviso sai
+    const f = !(c && c.hasApiKey && c.steamId);
+    if (!c || !LR() || f === faltaSteam) return false;
+    faltaSteam = f;
+    steamConta().catch(e => console.warn('[fork:steam-conta]', e.message)).then(lojasChegou);
+    return true;
+  }
   function setLojasNI(st) {
+    const redesenha = verFaltaSteam(st && st.config);
     const n = st && st.notInstalled, k = Array.isArray(n) ? n.map(g => g.gameId).join() : null;
     if (k === null || k === lojasKey) return;
     lojasNI = n; lojasKey = k;
-    if (LR()) lojasChanged();
+    if (LR() && !redesenha) lojasChegou();
   }
   // Epic e GOG (main/fork/lojas-contas.js): tudo o que a conta tem; a mesclagem tira o que já está instalado
   function setLojasContas(st) {
     const o = st && st.owned, k = o ? Object.keys(o).map(s => s + ':' + o[s].map(g => g.gameId).join()).join('|') : null;
     if (k === null || k === lojasOwnKey) return;
     lojasOwn = o; lojasOwnKey = k;
-    if (LR()) lojasChanged();
+    if (LR()) lojasChegou();
   }
   function lojas() {
     if (!lojasSt && LR()) {
       lojasSt = LR().createStore(forkApi(), lojasChanged);
-      if (lojasKey === null && forkApi().steamDownloadsState) forkApi().steamDownloadsState().then(setLojasNI, () => {});
+      if (forkApi().steamDownloadsState) forkApi().steamDownloadsState().then(setLojasNI, () => {});
       if (lojasOwnKey === null && forkApi().lojasState) forkApi().lojasState().then(setLojasContas, e => console.warn('[fork:lojas] contas não lidas:', e.message));
     }
     return lojasSt;
@@ -585,7 +606,10 @@ window.FORK_HUB = (() => {
   const lojasDo = (m, a, b) => { const st = lojas(); return st ? st[m](a, b) : null; };
   const installGame = g => pickStore(g, async c => {
     const r = LR() ? await LR().installGame(forkApi(), c ? c.game : g) : null;
-    if (r && r.code) { // a loja não abriu: diz por quê
+    if (r && r.code === 'sem-app' && r.store === 'steam') { // STEAM-CONTAS-NUVEM D8: avisa e oferece baixar a Steam
+      const msg = await steamConta().then(m => m.semSteam());
+      if (msg && bridge() && bridge().toast) bridge().toast(msg);
+    } else if (r && r.code) { // a loja não abriu: diz por quê
       if (!window.FORK_LOJAS_CONTAS) await loadScriptOnce('fork/util/lojas-contas.js', lcRef);
       if (bridge() && bridge().toast) bridge().toast(window.FORK_LOJAS_CONTAS.falha(r.code, LR().STORE_NAMES[r.store] || ''));
     }
@@ -779,6 +803,7 @@ window.FORK_HUB = (() => {
       }
       return;
     }
+    if (toolId === 'steam-conta') { steamConta().then(m => m.abrir()).catch(e => console.warn('[fork:steam-conta]', e.message)); return; }
     if (toolId === 'layouts') {
       openLayoutSwitcher();
       return;
@@ -2328,6 +2353,7 @@ window.FORK_HUB = (() => {
     },
     openActivity: opts => openTool('activity', opts),
     scanLibrary,
+    steamConta,
     loadLibraryScan,
     openSessionSummary,
     onLibraryUpdated,

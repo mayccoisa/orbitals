@@ -9,6 +9,7 @@ const fsp = require('fs/promises');
 const os = require('os');
 const path = require('path');
 const vdf = require('../vdf');
+const { t } = require('./i18n');
 const { isTool, steamRoot, probeLibraries } = require('../steam');
 const { mapLimit } = require('./util/fsx');
 const { createContentLog, aplicarLog } = require('./steam-content-log');
@@ -147,6 +148,8 @@ async function resolveLocalSteamCover(rootDir, appid, fileUrl) {
   return '';
 }
 
+const BAIXAR_STEAM = 'https://store.steampowered.com/about/';
+
 function buildSteamUri(action, appid) {
   const act = String(action || '').trim();
   if (!ALLOWED_ACTIONS.has(act)) {
@@ -204,11 +207,13 @@ function createSteamDownloadsManager(opts = {}) {
   const onUpdates = typeof opts.onUpdates === 'function' ? opts.onUpdates : () => {};
   const holdFront = typeof opts.holdFront === 'function' ? opts.holdFront : () => {}; // keep-front.js
   const modsReplaceFiles = typeof opts.modsReplaceFiles === 'function' ? opts.modsReplaceFiles : async () => false;
+  const temSteam = typeof opts.temSteam === 'function' ? opts.temSteam : () => true;
 
   const configFile = path.join(dataDir, 'steam-downloads.json');
   const ownedCacheFile = path.join(dataDir, 'steam-owned-cache.json');
 
   let config = { steamId: '', apiKeyEnc: '', apiKeyPlain: '', keepAwake: true };
+  let chaveSoNaMemoria = ''; // chave que veio da nuvem num Windows sem cifra: vale até fechar o app
   let ownedCache = { fetchedAt: 0, steamId: '', games: [] };
   // Progresso ao vivo (steam-live.js), PC acordado e terminados: docs/DOWNLOADS-AO-VIVO-PLAN.md
   const live = typeof opts.createLive === 'function' ? opts.createLive({ onSample: aoVivo }) : null;
@@ -217,6 +222,7 @@ function createSteamDownloadsManager(opts = {}) {
   let terminados = [];
   const contentLog = createContentLog({ log, ...(opts.steamAberta ? { steamAberta: opts.steamAberta } : {}) });
   let lastSnapshot = null;
+  let gravando = Promise.resolve();
   let prevStates = new Map(); // appid -> state
   let announcedUpdates = new Set(); // appids já avisados em atualização pendente
   let lastKnownByAppId = new Map(); // appid -> último item válido (evita sumir durante escrita atômica da Steam)
@@ -249,7 +255,7 @@ function createSteamDownloadsManager(opts = {}) {
         log('[fork:steam-downloads] safeStorage decrypt failed:', e.message);
       }
     }
-    return String(cfg.apiKeyPlain || '').trim();
+    return String(cfg.apiKeyPlain || '').trim() || chaveSoNaMemoria;
   }
 
   function loadConfigSync() {
@@ -287,15 +293,21 @@ function createSteamDownloadsManager(opts = {}) {
     if (Object.prototype.hasOwnProperty.call(patch, 'apiKey')) {
       const enc = encryptKey(patch.apiKey);
       next.apiKeyEnc = enc.apiKeyEnc;
-      next.apiKeyPlain = enc.apiKeyPlain;
+      next.apiKeyPlain = patch.daConta ? '' : enc.apiKeyPlain;
+      chaveSoNaMemoria = patch.daConta ? enc.apiKeyPlain : '';
     }
     if (Object.prototype.hasOwnProperty.call(patch, 'keepAwake')) next.keepAwake = patch.keepAwake !== false;
     config = next;
     acordar();
-    await fsp.mkdir(path.dirname(configFile), { recursive: true });
-    const tmp = configFile + '.tmp';
-    await fsp.writeFile(tmp, JSON.stringify(config, null, 2), 'utf8');
-    await fsp.rename(tmp, configFile);
+    // uma gravação por vez: a pessoa pode salvar bem na hora em que chega algo da conta
+    const vez = gravando.then(async () => {
+      await fsp.mkdir(path.dirname(configFile), { recursive: true });
+      const tmp = configFile + '.tmp';
+      await fsp.writeFile(tmp, JSON.stringify(config, null, 2), 'utf8');
+      await fsp.rename(tmp, configFile);
+    });
+    gravando = vez.catch(() => {}); // quem chamou recebe o erro pelo await abaixo
+    await vez;
     return getPublicConfig();
   }
 
@@ -593,7 +605,8 @@ function createSteamDownloadsManager(opts = {}) {
       u: updates.map(x => x.appid),
       f: terminados.map(x => x.appid + x.at),
       s: speed.mbPerSec,
-      n: notInstalled.length
+      n: notInstalled.length,
+      c: [pubCfg.hasApiKey, pubCfg.steamId] // salvar ou receber a chave também avisa a tela
     });
     const changed = !lastSnapshot || lastSnapshot._sig !== sig;
     snapshot._sig = sig;
@@ -635,6 +648,7 @@ function createSteamDownloadsManager(opts = {}) {
       throw new Error(`Steam Web API respondeu HTTP ${res.status}`);
     }
     const json = await res.json();
+    if (decryptKey(config) !== apiKey) return { ok: false, reason: 'conta_mudou', error: t('A chave da Steam mudou durante a busca.') };
     const rawGames = (json && json.response && Array.isArray(json.response.games)) ? json.response.games : [];
     const games = rawGames
       .filter(g => g && APPID_RE.test(String(g.appid)) && g.name && !isTool(String(g.appid), g.name))
@@ -661,7 +675,9 @@ function createSteamDownloadsManager(opts = {}) {
   }
 
   async function triggerAction({ action, appid } = {}) {
+    if (action === 'getSteam') { await openExternal(BAIXAR_STEAM); return { ok: true, action }; } // D8: a página oficial, fixa aqui
     const uri = buildSteamUri(action, appid);
+    if (!temSteam()) return { ok: false, code: 'sem-app', store: 'steam' };
     if (action === 'update') {
       // o validate devolve os originais: num jogo com mod trocando arquivo ele desfaria o mod, então quem decide é a pessoa
       if (await modsReplaceFiles(`steam-${appid}`)) {
@@ -721,13 +737,21 @@ function createSteamDownloadsManager(opts = {}) {
 
   async function getCredentials() {
     const pub = await getPublicConfig();
-    return { apiKey: decryptKey(config), steamId: pub.steamId || '' };
+    return { apiKey: decryptKey(config), steamId: pub.steamId || '', steamIdSalvo: config.steamId };
+  }
+
+  // a chave que trouxe a lista saiu do aparelho: os jogos não instalados dela saem junto
+  async function esquecerLista() {
+    ownedCache = { fetchedAt: 0, steamId: '', games: [] };
+    await fsp.rm(ownedCacheFile, { force: true }).catch(e => log('[fork:steam-downloads] owned cache remove failed:', e.message));
+    return refresh({ notify: false, emit: true });
   }
 
   return {
     getState: async (o = {}) => (lastSnapshot && !o.force ? stripInternal(lastSnapshot) : refresh({ notify: true })), // a tela aberta não pode engolir a conclusão
     refresh,
     refreshOwned,
+    esquecerLista,
     getConfig: getPublicConfig,
     getCredentials,
     setConfig: saveConfigAsync,

@@ -550,6 +550,15 @@
     `;
   }
 
+  // Biblioteca da Steam sem chave ou SteamID: diz o que falta e leva a Downloads, Configurações (STEAM-CONTAS-NUVEM-PLAN).
+  // Entra antes da grade virtual, que mede onde começa.
+  function avisoSteam(host) {
+    const S = root.FORK_STEAM_CONTA, falta = S && S.falta(), bar = falta && host.querySelector('.fkdl-drill-bar');
+    if (!bar) return;
+    bar.insertAdjacentHTML('afterend', `<div class="fkdl-aviso" data-sc-falta><button type="button" class="fkdl-tb-btn">${esc(t('Ver não instalados'))}</button><span>${esc(falta)}</span></div>`);
+    bar.nextElementSibling.querySelector('button').addEventListener('click', S.configurar);
+  }
+
   const API = {
     ICONS,
     createDefaultState,
@@ -566,7 +575,8 @@
     drawerHtml,
     actionsMenuHtml,
     gameTileHtml,
-    listBodyHtml
+    listBodyHtml,
+    avisoSteam
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = API;

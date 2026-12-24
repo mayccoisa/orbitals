@@ -26,7 +26,7 @@
     notInstalled: [],
     ownedCount: 0,
     ownedFetchedAt: 0,
-    config: { steamDetected: false, steamId: '', detectedSteamId: '', accountName: '', hasApiKey: false }
+    config: { steamDetected: false, steamId: '', detectedSteamId: '', accountName: '', hasApiKey: false, carregando: true }
   };
 
   let hostEl = null;
@@ -229,11 +229,16 @@
     return state;
   }
 
+  // Steam na conta do Orbitals (util/steam-conta.js): a pergunta, o interruptor e o aviso de Steam ausente
+  const conta = () => root.FORK_HUB.steamConta();
+  const semSteam = () => conta().then(m => m.semSteam());
+
   async function trigger(action, appid, feedback) {
     const a = api();
     if (!a || !a.steamDownloadsAction) return;
     try {
-      await a.steamDownloadsAction({ action, appid });
+      const r = await a.steamDownloadsAction({ action, appid });
+      if (r && r.code === 'sem-app') { statusMsg = await semSteam(); updateBannerDom(); return; }
       statusMsg = feedback || t('Comando enviado para a Steam.');
       updateBannerDom();
       setTimeout(() => { refresh(true); }, 1200);
@@ -256,6 +261,7 @@
     say(t('Iniciando…'));
     try {
       const r = await a.steamDownloadsAction({ action: 'update', appid });
+      if (r && r.code === 'sem-app') { stop(t('Atualizar')); await semSteam(); return; }
       if (r && r.mods) { stop(t('Jogo com mods: atualize pela Steam'), 'steamQueue'); return; }
       const has = (list, s) => (s[list] || []).find(x => String(x.appid) === String(appid));
       const look = s => {
@@ -273,7 +279,8 @@
 
   async function syncOwned(force = true) {
     const a = api();
-    if (!a || !a.steamDownloadsRefreshOwned) return;
+    if (!a || !a.steamDownloadsRefreshOwned) return false;
+    let deu = false;
     busyMsg = t('Sincronizando biblioteca da conta Steam…');
     statusMsg = '';
     updateBannerDom();
@@ -281,6 +288,7 @@
       const r = await a.steamDownloadsRefreshOwned({ force });
       busyMsg = '';
       if (r && r.ok) {
+        deu = true;
         if (r.state) applyState(r.state);
         statusMsg = t('Biblioteca sincronizada · {n} jogos na conta · {ni} não instalados.', { n: r.count, ni: (state.notInstalled || []).length });
         if (window.FORK_BG_ACTIVITY && window.FORK_BG_ACTIVITY.toast) {
@@ -297,6 +305,7 @@
       statusMsg = t('Erro na Steam Web API: {e}', { e: e.message || e });
     }
     renderPage();
+    return deu;
   }
 
   function updateBannerDom() {
@@ -342,6 +351,7 @@
           <h3 class="fkdl-empty-title">${t('Pasta da Steam não encontrada')}</h3>
           <p>${t('Verifique se a Steam está instalada ou configure o caminho da Steam em Configurações.')}</p>
           <div class="fkdl-empty-acts">
+            <button type="button" class="fkc-btn" data-dl-act="getSteam" data-fx data-fx-group="content" data-fx-id="dl-get-steam" data-fx-hints="ok:${t('Baixar a Steam')}">${t('Baixar a Steam')}</button>
             <button type="button" class="fkc-btn fkdl-btn-primary" data-dl-refresh="1" data-fx data-fx-group="content" data-fx-id="dl-retry" data-fx-default data-fx-hints="ok:${t('Verificar')}">${t('Verificar novamente')}</button>
           </div>
         </div>`;
@@ -466,11 +476,12 @@
 
   function renderNotInstalledTab() {
     const cfg = state.config || {};
-    if (!cfg.hasApiKey) {
+    const falta = root.FORK_STEAM_CONTA ? root.FORK_STEAM_CONTA.falta(cfg) : '';
+    if (!cfg.hasApiKey || falta) {
       return `
         <div class="fkdl-empty">
           <h3 class="fkdl-empty-title">${t('Veja todos os jogos da sua conta Steam')}</h3>
-          <p>${t('Configure uma Steam Web API Key opcional para listar aqui os jogos que não estão instalados e disparar a instalação direto do Orbitals.')}</p>
+          <p>${esc(falta || t('Configure uma Steam Web API Key opcional para listar aqui os jogos que não estão instalados e disparar a instalação direto do Orbitals.'))}</p>
           <div class="fkdl-empty-acts">
             <button type="button" class="fkc-btn fkdl-btn-primary" data-dl-tab="config" data-fx data-fx-group="content" data-fx-id="dl-go-cfg" data-fx-default data-fx-hints="ok:${t('Configurar')}">${t('Configurar API Key')}</button>
           </div>
@@ -527,6 +538,15 @@
     return head + rows + extra;
   }
 
+  function contaHtml() {
+    if (!root.FORK_STEAM_CONTA) return '';
+    const v = root.FORK_STEAM_CONTA.view();
+    return `<div class="fkdl-cfg-card"><div class="fkdl-cfg-row">
+        <span><span id="fkdlConta">${esc(v.title)}</span><span class="fkdl-cfg-sub" aria-live="polite">${esc(v.sub)}</span></span>
+        <button type="button" class="fkc-btn" role="switch" aria-labelledby="fkdlConta" aria-checked="${v.on}" data-cfg="steam.conta" data-dl-conta="1" data-fx data-fx-group="content" data-fx-id="dl-conta" data-fx-hints="ok:${t('Alternar')}">${v.on ? t('Ligado') : t('Desligado')}</button>
+      </div></div>`;
+  }
+
   function renderConfigTab() {
     const cfg = state.config || {};
     return `
@@ -560,7 +580,8 @@
           <button type="button" class="fkc-btn fkdl-btn-primary" data-dl-save-cfg="1" data-fx data-fx-group="content" data-fx-id="dl-save-cfg" data-fx-default data-fx-hints="ok:${t('Salvar')}">${t('Salvar e sincronizar')}</button>
           ${cfg.hasApiKey ? '<button type="button" class="fkc-btn" data-dl-clear-key="1" data-fx data-fx-group="content" data-fx-id="dl-clear-key" data-fx-hints="ok:' + t('Remover chave') + '">' + t('Remover API Key') + '</button>' : ''}
         </div>
-        <p class="fkdl-help">A chave é guardada criptografada no Windows (safeStorage) e usada apenas para consultar sua lista de jogos em api.steampowered.com. Ações de instalar e atualizar usam o protocolo steam:// sem exigir login extra.</p>
+        ${contaHtml()}
+        <p class="fkdl-help">${t('A chave fica criptografada neste aparelho e serve para consultar sua lista de jogos na Steam. Com Usar em todos os meus aparelhos ligado, ela também fica cifrada na sua conta do Orbitals.')}</p>
       </div>
     `;
   }
@@ -627,6 +648,7 @@
     }
   }
 
+  let salvando = false; // dois toques em Salvar não disparam dois envios
   async function onPageClick(e) {
     if (!hostEl) return;
     const tabBtn = e.target.closest('[data-dl-tab]');
@@ -689,15 +711,27 @@
         install: t('Solicitação de instalação enviada à Steam.'),
         run: t('Iniciando jogo pela Steam.'),
         validate: t('Verificação de integridade solicitada à Steam.'),
-        openDownloads: t('Abrindo fila de downloads na Steam (sem iniciar o jogo).')
+        openDownloads: t('Abrindo fila de downloads na Steam (sem iniciar o jogo).'),
+        getSteam: t('Página da Steam aberta no navegador.')
       };
       await trigger(action, appid, msgMap[action]);
       return;
     }
 
+    if (e.target.closest('[data-dl-conta]')) {
+      if (salvando) return;
+      salvando = true;
+      try { statusMsg = (await (await conta()).alternar()) || statusMsg; }
+      catch (err) { statusMsg = t('Não foi possível salvar: {s}', { s: (err && err.message) || err }); }
+      finally { salvando = false; }
+      updateBannerDom();
+      return;
+    }
+
     if (e.target.closest('[data-dl-save-cfg]')) {
       const a = api();
-      if (!a || !a.steamDownloadsSetConfig) return;
+      if (!a || !a.steamDownloadsSetConfig || salvando) return;
+      salvando = true;
       const steamIdEl = hostEl.querySelector('#fkdlSteamId');
       const apiKeyEl = hostEl.querySelector('#fkdlApiKey');
       const steamId = steamIdEl ? steamIdEl.value : (draftSteamId != null ? draftSteamId : '');
@@ -714,7 +748,9 @@
         await refresh(true);
         busyMsg = '';
         if (state.config && state.config.hasApiKey) {
-          await syncOwned(true);
+          // chave recusada, sem internet ou a pessoa já saiu daqui: a pergunta fica para o aviso da central
+          const msg = await syncOwned(true) && hostEl ? await (await conta()).perguntar() : '';
+          if (msg) { statusMsg = msg; updateBannerDom(); }
         } else {
           statusMsg = t('Configurações salvas. Cole sua Steam Web API Key para sincronizar os jogos não instalados.');
           renderPage();
@@ -723,7 +759,7 @@
         busyMsg = '';
         statusMsg = t('Não foi possível salvar: {s}', { s: (err && err.message) || err });
         updateBannerDom();
-      }
+      } finally { salvando = false; }
       return;
     }
 
@@ -754,6 +790,7 @@
     hostEl.addEventListener('error', onCoverError, true);
     renderPage();
     refresh(true);
+    conta().then(() => { if (hostEl === host) renderPage(); }).catch(e => console.warn('[fork:steam-dl] conta da Steam:', e.message));
 
     pollTimer = setInterval(() => {
       if (hostEl && !(state.active || []).some(g => g.liveTotal > 0)) refresh(true); // ao vivo, a novidade chega sozinha
@@ -843,7 +880,7 @@
       const closeBtn = modalHostBack.querySelector('[data-fkdl-close]');
       if (closeBtn) closeBtn.addEventListener('click', () => modalHostBack && modalHostBack._fkClose());
       const bodyHost = modalHostBack.querySelector('[data-fkdl-host]');
-      if (bodyHost) mount(bodyHost, { isConsole: false, initialTab: opts && opts.tab });
+      if (bodyHost) mount(bodyHost, { tab: opts && opts.tab });
     }
   }
 

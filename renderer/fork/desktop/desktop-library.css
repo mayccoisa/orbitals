@@ -1537,3 +1537,7 @@ body:not(.fkc-console-theme) .rc-shell .fkdl-pop-size { margin-top: 6px; padding
 body:not(.fkc-console-theme) .rc-shell .fkdl-pop-size > span { display: block; padding: 0 6px 6px; color: var(--rcd-ink2); font-size: var(--rcd-fs-cap); }
 body:not(.fkc-console-theme) .rc-shell .fkdl-pop-size > div { display: flex; gap: 4px; }
 body:not(.fkc-console-theme) .rc-shell .fkdl-pop-size .fkdl-pop-item { width: auto; flex: 1; justify-content: center; }
+
+/* Biblioteca da Steam: o que falta para listar os não instalados */
+body:not(.fkc-console-theme) .rc-shell .fkdl-aviso { display: flex; align-items: center; gap: 12px; margin: 0 0 18px; font-size: 12.5px; color: #b9b4ab; }
+body:not(.fkc-console-theme) .rc-shell .fkdl-aviso .fkdl-tb-btn { flex: none; }
