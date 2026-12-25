@@ -2916,7 +2916,7 @@ function init(d) {
   webGames = require('./web-games').createWebGames({
     dataDir,
     exe: process.execPath,
-    exeArgs: d.app.isPackaged ? [] : [d.app.getAppPath()],
+    exeArgs: process.defaultApp ? [path.resolve(__dirname, '..', '..')] : [], // rodando pelo código: o Electron precisa da pasta do app
     profileId: () => (profiles ? profiles.activeId() : ''),
     local: !!process.env.ORBITALS_WEB_LOCAL,
     log: d.log,
