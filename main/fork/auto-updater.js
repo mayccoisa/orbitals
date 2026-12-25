@@ -387,6 +387,27 @@ function parseSha256Sums(text, fileName) {
 
 const psQuote = s => "'" + String(s).replace(/'/g, "''") + "'";
 
+// A crashpad-handler of this exe whose app is gone still holds the exe open (another Electron app inherited it, see
+// util/crashpad-env.js) and the copy below would fail. Only that process ends: never one whose app is still running.
+function leftoverHandlerLines(appExe) {
+  return [
+    `$appExe = ${psQuote(appExe)}`,
+    'try {',
+    "  $left = @(Get-CimInstance Win32_Process -OperationTimeoutSec 15 -ErrorAction Stop | Where-Object { $_.ExecutablePath -ieq $appExe -and $_.CommandLine -like '*--type=crashpad-handler*' })",
+    '  foreach ($h in $left) {',
+    '    $owner = Get-Process -Id $h.ParentProcessId -ErrorAction SilentlyContinue',
+    '    if ($owner -and $owner.Path -ieq $appExe) { continue }',
+    '    $hp = Get-Process -Id $h.ProcessId -ErrorAction SilentlyContinue',
+    '    if (-not $hp) { continue }',
+    '    try {',
+    '      $hp.Kill(); [void]$hp.WaitForExit(5000)',
+    '      Write-Log ("Vigia de falhas antigo encerrado: " + $h.ProcessId)',
+    '    } catch { Write-Log ("Vigia de falhas antigo continua aberto: " + $_.Exception.Message) }',
+    '  }',
+    '} catch { Write-Log ("Busca do vigia de falhas falhou: " + $_.Exception.Message) }'
+  ];
+}
+
 function buildWindowsSwapScript(opts) {
   const {
     fromVer,
@@ -396,6 +417,7 @@ function buildWindowsSwapScript(opts) {
     waitPid,
     stubPid,
     stubExe,
+    appExe,
     relaunchExe,
     relaunchArgs,
     relaunchCwd,
@@ -418,6 +440,7 @@ function buildWindowsSwapScript(opts) {
       ? `try { $sp = Get-Process -Id ${Number(stubPid)} -ErrorAction Stop; if ($sp.Path -and ($sp.Path -ieq ${psQuote(stubExe)})) { [void]$sp.WaitForExit(120000) } } catch {}`
       : '',
     'Start-Sleep -Milliseconds 650',
+    ...(appExe ? leftoverHandlerLines(appExe) : []),
     'function Copy-WithRetry([string]$s, [string]$d) {',
     '  for ($k = 0; ; $k++) {',
     '    try {',
@@ -1383,6 +1406,7 @@ function createAutoUpdaterManager(opts = {}) {
         waitPid: process.pid,
         stubPid: isPackaged && portableExe ? process.ppid : 0,
         stubExe: isPackaged ? portableExe : '',
+        appExe: isPackaged ? execPath : '',
         relaunchExe: relaunch.exe,
         relaunchArgs: relaunch.args,
         relaunchCwd: relaunch.cwd,

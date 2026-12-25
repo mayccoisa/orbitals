@@ -109,6 +109,7 @@ test('app em pasta: baixa, confere o SHA-256 e troca exe e resources sem tocar e
     const st = await mgr.downloadAndInstall();
     assert.equal(st.state, 'restarting');
     const ps = fs.readFileSync(st.helperScriptPath, 'utf8');
+    assert.match(ps, /--type=crashpad-handler/, 'o app empacotado manda o próprio exe para a busca do vigia antigo');
     assert.ok(!ps.includes(path.join(dataDir, 'config.json')), 'data\\ fica fora da troca');
 
     if (process.platform === 'win32') {
