@@ -2874,7 +2874,7 @@ function init(d) {
     catch (e) { logf('profiles', 'aviso de volta da suspensão indisponível:', e.message); }
   }
   onboarding = createOnboarding({ dataDir, log: d.log });
-  pcScan = sobDemanda('pc-scan', () => require('./pc-scan').createPcScan({ dataDir, log: d.log }));
+  pcScan = sobDemanda('pc-scan', () => require('./pc-scan').createPcScan({ dataDir, log: d.log, changed: () => { deps.onLocalLibraryChanged(); send('library:changed', { pcStores: 1 }); } }));
   fsx.readJson(path.join(dataDir, 'recomp-launcher-path.json'), null)
     .then(j => { if (j && typeof j.exe === 'string' && /recomplauncher\.exe$/i.test(j.exe)) recompExe = j.exe; })
     .catch(e => logf('recomp: caminho do RecompLauncher ilegível:', e.message));

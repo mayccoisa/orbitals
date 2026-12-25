@@ -44,7 +44,7 @@ test('pedidos iguais dividem a procura, mas cada um recebe a sua lista', async t
   const s = createPcScan({ dataDir: dir, file: lenta(dir, `require('fs').appendFileSync(${JSON.stringify(conta)}, 'x'); dorme(100); parentPort.postMessage({ out: { epic: [{ id: 'e', title: 'A' }] } });`) });
   const [a, b] = await Promise.all([s.scan({}), s.scan({})]);
   a.epic[0].title = 'Outro';
-  assert.equal(b.epic[0].title, 'A'); assert.equal(fs.readFileSync(conta, 'utf8'), 'x');
+  assert.equal(b.epic[0].title, 'A'); assert.equal(fs.readFileSync(conta, 'utf8'), 'xx', 'uma para as lojas e uma para o resto');
 });
 
 test('disco que não responde: vale a última lista boa, sem erro e com o motivo no registro', async t => {
@@ -53,8 +53,26 @@ test('disco que não responde: vale a última lista boa, sem erro e com o motivo
   assert.equal((await s.scan({})).stores.length, 1);
   fs.writeFileSync(trava, '');
   assert.equal((await s.scan({})).stores.length, 1, 'a estante não esvazia');
-  assert.deepEqual((await s.scan({ epic: false })).stores, [], 'sem lista anterior: vazia');
+  assert.deepEqual((await s.scan({ gog: false })).stores, [], 'sem lista anterior: vazia');
   assert.match(log.join('\n'), /não respondeu a tempo/);
+});
+
+// 24/12/2026: mover ou desinstalar um jogo ficava esperando as lojas (3 a 14 s) para a Biblioteca mudar
+test('lojas lentas não seguram a Biblioteca: vale a última lista na hora, e a tela só é avisada se algo mudou', async t => {
+  const dir = pasta(t), lista = path.join(dir, 'lista.json'); let avisos = 0;
+  const s = createPcScan({ dataDir: dir, changed: () => avisos++, file: lenta(dir, `if (workerData.jobs[0][0] === 'stores') { dorme(1500); parentPort.postMessage({ out: { stores: JSON.parse(require('fs').readFileSync(${JSON.stringify(lista)}, 'utf8')) } }); } else parentPort.postMessage({ out: { custom: workerData.jobs[0][2] } });`) });
+  const espera = ms => new Promise(r => setTimeout(r, ms));
+  fs.writeFileSync(lista, '[{"id":"gog-1"}]');
+  assert.deepEqual((await s.scan({ custom: [1] })).stores, [{ id: 'gog-1' }], 'a primeira espera a resposta');
+  let t0 = Date.now(), r = await s.scan({ custom: [2] });
+  assert.ok(Date.now() - t0 < 1200, `esperou ${Date.now() - t0} ms`);
+  assert.deepEqual([r.stores, r.custom], [[{ id: 'gog-1' }], [2]], 'o jogo adicionado à mão é sempre o de agora');
+  await espera(2200); assert.equal(avisos, 0, 'nada mudou: não refaz a tela');
+  fs.writeFileSync(lista, '[]');
+  assert.equal((await s.scan({ custom: [2] })).stores.length, 1);
+  await espera(2200); assert.equal(avisos, 1, 'o jogo saiu da loja: avisa uma vez');
+  assert.deepEqual((await s.scan({ custom: [2] })).stores, []);
+  t0 = Date.now(); await s.scan({ gog: false }); assert.ok(Date.now() - t0 >= 1400, 'configuração nova espera a resposta certa');
 });
 
 test('Configurações: conta por loja, null na que não deu para ler', async t => {
