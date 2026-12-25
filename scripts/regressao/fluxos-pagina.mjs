@@ -126,8 +126,8 @@ async function conquistaChega(page, h) {
   const { app } = h, canal = 'fork:achievements:game', antes = page.viewportSize() || await page.evaluate('({ width: innerWidth, height: innerHeight })');
   const responder = n => app.evaluate(({ ipcMain, BrowserWindow }, { canal: c, n: ganhas }) => {
     const mapa = ipcMain._invokeHandlers;
-    if (!global.__e2eAch) global.__e2eAch = mapa.get(c);
-    if (!ganhas) { mapa.set(c, global.__e2eAch); global.__e2eAch = null; return; }
+    if (!global.__e2eAchOrig) global.__e2eAchOrig = mapa.get(c);
+    if (!ganhas) { mapa.set(c, global.__e2eAchOrig); global.__e2eAchOrig = null; return; }
     const achievements = Array.from({ length: 26 }, (_, i) => ({ id: 'A' + i, name: 'Conquista ' + i, description: '', unlocked: i < ganhas, unlockedAt: i < ganhas ? 1787705287000 + i : null, rarity: i < 2 ? 5 : i < 7 ? 20 : 60, icon: '' }));
     mapa.set(c, async () => ({ ok: true, data: { key: 'x', title: 'x', earned: ganhas, total: 26, count: 26, tiers: { platinum: ganhas === 26 ? 1 : 0, gold: 2, silver: 5, bronze: ganhas - 7, totalGold: 2, totalSilver: 5, totalBronze: 19 }, achievements } }));
     for (const w of BrowserWindow.getAllWindows()) w.webContents.send('fork:achievementsChanged', { type: 'changed' });
