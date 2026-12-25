@@ -122,14 +122,16 @@ separados do `data\` real (`ORBITALS_DATA_DIR`) e uma biblioteca fictícia com a
 
 | Pedido | Prova | Estado |
 | --- | --- | --- |
-| Coleções com personalidade, como a Netflix (foto) | prévia de 25/12/2026 mostrada ao dono; falta o app | plano aprovado em 25/12/2026, fatia 1 em andamento |
-| Ícone e letra próprios para cada coleção (D8) | teste `fluxo-console-vitrine-colecoes` e prints em três tamanhos | feito na fatia 1, sem commit |
-| Mario Party no Ryujinx: a animação passava e voltava para o menu | log do dono: o Ryujinx caía sem console; jogo aberto em 25/12/2026 às 18:39 | consertado na branch `fix/ryujinx-console`, sem commit. No PC do dono, um atalho `Ryujinx.cmd` ao lado do programa faz o mesmo até a próxima versão |
-| Aba Downloads: além das atualizações da Steam, baixar por lá também as atualizações dos recomps, com o andamento de cada uma | | na fila, depois das coleções, em branch própria |
-| Conquistas: no Leafy Corner, fora do jogo aparece 26/26 e dentro 25/26 (na aba e no card da Visão geral). Os dois têm de sair da mesma contagem e se atualizar juntos | teste `conquistas-contagem-unica`, com cópia dos dados do dono: 12 jogos divergiam, agora nenhum | feito na branch `fix/conquistas-contagem`, sem commit; falta ver a tela |
-| Card de Conquistas da Visão geral: além do total, separar por platina, ouro, prata e bronze | caso `fluxo-console-jogo-conquista-chega` escrito | feito na mesma branch, sem commit; falta ver a tela |
-| Dentro dos Apps o controle não navega: modo em que ele vira mouse. Analisar antes como o Aniki Remake faz e o outro app usado de comparação (nome a confirmar) | | na fila, iniciativa própria com plano |
+| Coleções com personalidade, como a Netflix (foto) | prévia de 25/12/2026 mostrada ao dono; falta o app | fatia 1 na 1.41.0 |
+| Ícone e letra próprios para cada coleção (D8) | teste `fluxo-console-vitrine-colecoes` e prints em três tamanhos | na 1.41.0 |
+| Mario Party no Ryujinx: a animação passava e voltava para o menu | log do dono: o Ryujinx caía sem console; jogo aberto em 25/12/2026 às 18:39 | consertado na 1.41.0. No PC do dono, um atalho `Ryujinx.cmd` ao lado do programa faz o mesmo até a próxima versão |
+| Aba Downloads: além das atualizações da Steam, baixar por lá também as atualizações dos recomps, com o andamento de cada uma | | próxima versão, com plano próprio |
+| Conquistas: no Leafy Corner, fora do jogo aparece 26/26 e dentro 25/26 (na aba e no card da Visão geral). Os dois têm de sair da mesma contagem e se atualizar juntos | teste `conquistas-contagem-unica`, com cópia dos dados do dono: 12 jogos divergiam, agora nenhum | na 1.41.0 |
+| Card de Conquistas da Visão geral: além do total, separar por platina, ouro, prata e bronze | caso `fluxo-console-jogo-conquista-chega` e print | na 1.41.0 |
+| Dentro dos Apps o controle não navega: modo em que ele vira mouse. Analisar antes como o Aniki Remake faz e o outro app usado de comparação (nome a confirmar) | | próxima versão, com plano próprio |
+| Aviso "12 jogos novos" levava a uma tela que procurava de novo, e os botões do painel estavam amontoados (print) | casos `fluxo-desk-jogos-novos` e `fluxo-console-jogos-novos`, prints em três tamanhos | na 1.41.0 |
+| Emulador parecia travado depois de fechar o Guia | log do Ryujinx: a tecla de continuar não chegou; teste `guia-tecla-segurada` | na 1.41.0; falta repetir no Ryujinx real |
 
 ## Próximo passo
 
-Fatia 1 pronta na branch `feat/colecoes-destaque`, à espera do OK do dono para o commit. Depois, a fatia 2 (arte larga guardada no PC).
+Fatia 1 publicada na 1.41.0 (portão em `docs/VERSAO-1.41.0.md`). Depois dela, a fatia 2: arte larga guardada no PC e tela para trocar a arte e a letra de cada coleção.

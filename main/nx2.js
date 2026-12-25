@@ -104,19 +104,20 @@ async function opensNup(exe, st) {
 // A build folder: eglantine.exe, or (forks that rename their program: lichii.exe, orchid.exe…) eden-cli.exe beside one
 // other program, the biggest that isn't a helper (the command-line tool, the VC++ installer, updaters, uninstallers)
 const HELPER_EXE = /^(eden-cli|vc_?redist.*|.*updater.*|.*update\.exe$|unins.*|uninstall.*|crashpad.*|qtwebengineprocess)(\.exe)?$/i;
-function buildExe(dir, files) {
+// [FORK] buildExe e exesUnder leem sem travar: esta varredura, 20 s depois de abrir, parava a janela por até 7 s com o disco frio
+async function buildExe(dir, files) {
   const egl = files.find(e => /^eglantine\.exe$/i.test(e.name)); if (egl) return path.join(dir, egl.name);
   if (!files.some(e => /^eden-cli\.exe$/i.test(e.name))) return null;
   let best = null, size = -1;
-  for (const e of files) { if (!/\.exe$/i.test(e.name) || HELPER_EXE.test(e.name)) continue; const p = path.join(dir, e.name); let s = 0; try { s = fs.statSync(p).size; } catch { continue; } if (s > size) { best = p; size = s; } }
+  for (const e of files) { if (!/\.exe$/i.test(e.name) || HELPER_EXE.test(e.name)) continue; const p = path.join(dir, e.name); let s = 0; try { s = (await fs.promises.stat(p)).size; } catch { continue; } if (s > size) { best = p; size = s; } }
   return best;
 }
-function exesUnder(dir, depth, out) {
-  let ents = []; try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch { return out; }
-  const exe = buildExe(dir, ents.filter(e => e.isFile())); if (exe) out.push(exe);
+async function exesUnder(dir, depth, out) {
+  let ents = []; try { ents = await fs.promises.readdir(dir, { withFileTypes: true }); } catch { return out; }
+  const exe = await buildExe(dir, ents.filter(e => e.isFile())); if (exe) out.push(exe);
   for (const e of ents) {
     // (1.82: romfs / exefs / base / updates: an unpacked game's data, when games and builds share a "Switch 2" folder)
-    if (e.isDirectory() && depth > 0 && !/^(user|licenses?|plugins|platforms|styles|imageformats|cache|log|sdmc|nand|load|shader|generic|iconengines|networkinformation|tls|translations|romfs|exefs|base|updates?|dlc)$/i.test(e.name)) exesUnder(path.join(dir, e.name), depth - 1, out);
+    if (e.isDirectory() && depth > 0 && !/^(user|licenses?|plugins|platforms|styles|imageformats|cache|log|sdmc|nand|load|shader|generic|iconengines|networkinformation|tls|translations|romfs|exefs|base|updates?|dlc)$/i.test(e.name)) await exesUnder(path.join(dir, e.name), depth - 1, out);
   }
   return out;
 }
@@ -148,9 +149,9 @@ async function builds(roots) {
 }
 async function buildsNow(roots) {
   const seen = new Set(), list = [];
-  for (const r of roots) for (const exe of exesUnder(r, 4, [])) {
+  for (const r of roots) for (const exe of await exesUnder(r, 4, [])) {
     const k = exe.toLowerCase(); if (seen.has(k)) continue; seen.add(k);
-    let st; try { st = fs.statSync(exe); } catch { continue; }
+    let st; try { st = await fs.promises.stat(exe); } catch { continue; }
     const rel = path.relative(r, path.dirname(exe)).split(path.sep).filter(Boolean);
     // the group: the first folder under the root when the build sits deeper ("Mario tennis forks"); the build: the
     // innermost folder that isn't just a repeat of its parent's name
