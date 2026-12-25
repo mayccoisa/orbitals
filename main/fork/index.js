@@ -66,6 +66,7 @@ let bootCoord = null;     // D1 & D4: fila de boot em 3 estágios + circuit-brea
 let captures = null;
 let localLib = null;
 let pcScan = null;
+let emuStatus = null;
 let exeIcons = null; // [FORK] Ícones extraídos de .exe + cor dominante para Jogos Locais sem capa
 let lastScannedLocalFolder = ''; // última pasta escolhida via dialog.showOpenDialog para importação com revisão
 let localWatch = null; // [FORK] Jogos Locais: monitored folders watched, new games become a notification
@@ -981,6 +982,8 @@ async function probeCovers() {
 const libraryScanStep = (def, shelf) => { if (libScan) libScan.step(def, shelf); };
 const localShelfEntries = () => (localLib ? localLib.getShelfEntries() : []);
 // RecompLauncher's games, minus the ones another source (Quiver, added by hand) already shows: the program is the key
+// o ícone de um jogo local, da memória: o buildLibrary chama jogo a jogo e nunca espera o disco
+const localShelfIcon = g => (exeIcons ? exeIcons.shelfIcon(g) : null);
 const recompShelfEntries = (existing = []) => {
   const fromLauncher = recomp ? recomp.entries(existing) : [];
   return fromLauncher.concat(recompManual ? recompManual.entries([...existing, ...fromLauncher]) : []);
@@ -2693,6 +2696,8 @@ function init(d) {
     getFileIcon: (d && d.app && typeof d.app.getFileIcon === 'function')
       ? (p, opts2) => d.app.getFileIcon(p, opts2)
       : null,
+    waitIdle: () => (bootCoord ? bootCoord.waitBackgroundIdle() : null),
+    onExtracted: n => { d.onLocalLibraryChanged(); send('library:changed', { localLib: 1, icons: n }); send('fork:local:iconsUpdated', {}); },
     log: d.log
   });
   if (localWatch) localWatch.stop();
@@ -2874,6 +2879,7 @@ function init(d) {
     catch (e) { logf('profiles', 'aviso de volta da suspensão indisponível:', e.message); }
   }
   onboarding = createOnboarding({ dataDir, log: d.log });
+  emuStatus = require('./emu-status').createEmuStatus({ log: d.log });
   pcScan = sobDemanda('pc-scan', () => require('./pc-scan').createPcScan({ dataDir, log: d.log, changed: () => { deps.onLocalLibraryChanged(); send('library:changed', { pcStores: 1 }); } }));
   fsx.readJson(path.join(dataDir, 'recomp-launcher-path.json'), null)
     .then(j => { if (j && typeof j.exe === 'string' && /recomplauncher\.exe$/i.test(j.exe)) recompExe = j.exe; })
@@ -3581,6 +3587,8 @@ module.exports = {
   ensureDesktopDetachedIfNeeded,
   extraRoots,
   localShelfEntries,
+  localShelfIcon,
+  emuStatus: job => emuStatus(job), isFile: p => fsx.isFile(p), // emuladores: numa thread e sem travar
   pcScan: pc => pcScan.scan(pc), pcStores: pc => pcScan.status(pc), pcFindQuiver: () => pcScan.findQuiver(), // jogos das lojas, numa thread
   libraryScanStep,
   recompShelfEntries,

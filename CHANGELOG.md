@@ -2,6 +2,13 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.40.0-nightling.3] - 2026-12-25
+
+### Melhorias e Correções
+- **Fim da travada depois de abrir:** com jogos ou emuladores num HD ocupado, a janela parava por vários segundos enquanto a Biblioteca era montada. Agora essa leitura roda por trás.
+- **Mais jogos em Recompilações:** um jogo já montado no RecompLauncher podia ficar de fora, como o Super Mario Party Jamboree. Agora ele aparece também em Recompilações, ao lado da versão de Switch.
+- **Perfil certo na tela:** o nome, o avatar e os favoritos podiam ser de outro perfil da casa. O Orbitals corrige isso ao abrir e mantém os favoritos de cada um.
+
 ## [1.40.0-nightling.2] - 2026-12-25
 
 ### Melhorias e Correções

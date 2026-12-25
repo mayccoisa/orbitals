@@ -418,5 +418,6 @@ module.exports = {
   "Não deu para guardar esta página.": "Couldn't save this page.",
   "Não deu para limpar agora. Tente de novo.": "Couldn't clear it right now. Try again.",
   "Download concluído": "Download finished",
-  "O download não terminou": "The download didn't finish"
+  "O download não terminou": "The download didn't finish",
+  "O disco do emulador não respondeu. Abra o Orbitals de novo para conferir.": "The emulator's drive didn't answer. Open Orbitals again to check."
 };

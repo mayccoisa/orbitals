@@ -2,6 +2,13 @@
 
 What's new in each official **Orbitals Game** release (`mayccoisa/orbitals`), shown inside the app when a new version is available. Versions before 1.28.0 are only in Portuguese.
 
+## [1.40.0-nightling.3] · 2026-12-25
+
+### Improvements and Fixes
+- **No more freeze after opening:** with games or emulators on a busy hard drive, the window stopped for several seconds while the Library was put together. That reading now runs in the background.
+- **More games in Recompilations:** a game already built in RecompLauncher could be left out, such as Super Mario Party Jamboree. It now shows in Recompilations too, next to the Switch version.
+- **The right profile on screen:** the name, avatar and favorites could belong to another profile in the house. Orbitals fixes this when it opens and keeps each person's favorites.
+
 ## [1.40.0-nightling.2] · 2026-12-25
 
 ### Improvements and Fixes

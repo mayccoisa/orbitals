@@ -64,6 +64,36 @@ test('recomp: readLibrary drops games whose program is gone and accepts a BOM', 
   } finally { s.cleanup(); }
 });
 
+test('recomp: a game already built whose library entry names no program is found by its own recomplauncher.json (25/12/2026)', async () => {
+  const s = sandbox();
+  try {
+    const manifest = (program, prepare = true) => JSON.stringify({ format: 1, ...(prepare ? { prepare: { program: ['python/python.exe'], args: [] } } : {}), start: { program } });
+    const exe = s.mk('pronto\\games\\SuperMarioPartyJamboree.exe');
+    s.mk('pronto\\recomplauncher.json', manifest(['games/SuperMarioPartyJamboree.exe', 'games/SuperMarioPartyJamboree']));
+    s.mk('sem-montar\\games\\jogo.exe'); s.mk('sem-montar\\recomplauncher.json', manifest(['games/jogo.exe']));
+    s.mk('sem-programa\\recomplauncher.json', manifest(['games/jogo.exe']));
+    s.mk('fora.exe'); s.mk('fora\\recomplauncher.json', manifest(['../fora.exe']));
+    s.mk('bat\\Jogar.bat'); s.mk('bat\\recomplauncher.json', manifest(['Jogar.bat']));
+    s.mk('quebrado\\recomplauncher.json', '{ "start": ');
+    s.mk('com-args\\jogo.exe'); s.mk('com-args\\recomplauncher.json', JSON.stringify({ format: 1, start: { program: ['jogo.exe'], args: ['--play'] } }));
+    s.mk('so-instalador\\Setup.exe'); s.mk('so-instalador\\recomplauncher.json', manifest(['jogo.exe', 'Setup.exe']));
+    s.mk('args-texto\\jogo.exe'); s.mk('args-texto\\recomplauncher.json', JSON.stringify({ format: 1, start: { program: ['jogo.exe'], args: '--x' } }));
+    s.mk('preparo-torto\\jogo.exe'); s.mk('preparo-torto\\recomplauncher.json', JSON.stringify({ format: 1, prepare: { program: 'p.exe' }, start: { program: ['jogo.exe'] } }));
+    s.mk('sem-preparo\\jogo.exe'); s.mk('sem-preparo\\recomplauncher.json', manifest(['jogo.exe'], false));
+    const e = (id, set_up) => entry({ id, name: id, path: path.join(s.lib, id), exe: null, set_up });
+    const file = path.join(s.dir, 'library.json');
+    fs.writeFileSync(file, JSON.stringify({ format: 4, installed: {
+      a: { ...e('pronto', 'v0.4.18'), args: '--tela-cheia' }, b: e('sem-montar', null), c: e('sem-programa', 'v1'), d: e('fora', 'v1'), f: e('bat', 'v1'), g: e('quebrado', 'v1'), h: e('sem-preparo', null), i: e('com-args', null), j: e('so-instalador', 'v1'), k: e('args-texto', null), l: e('preparo-torto', null)
+    } }));
+    const r = await readLibrary(file);
+    assert.deepEqual(r.games.map(g => g.key), ['pronto', 'sem-preparo']);
+    assert.equal(r.games[0].exe, exe);
+    assert.deepEqual([r.games[0].id, r.games[0].args], ['rl-pronto', '--tela-cheia'], 'os argumentos escolhidos no RecompLauncher vão junto');
+    assert.deepEqual(r.needsSetup.map(g => g.key).sort(), ['args-texto', 'bat', 'com-args', 'fora', 'preparo-torto', 'quebrado', 'sem-montar', 'sem-programa', 'so-instalador']);
+    assert.deepEqual(r.missing, []);
+  } finally { s.cleanup(); }
+});
+
 test('recomp: the manager reads again only when the file changes, and hides games another source shows', async () => {
   const s = sandbox();
   try {
