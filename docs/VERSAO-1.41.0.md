@@ -19,6 +19,27 @@
 - Código: um bloqueio, consertado com teste antes do conserto. Um jogo de PS3 com o mesmo nome de um da Steam passaria a mostrar as conquistas da Steam. Agora o registro do próprio jogo vence o que só tem o mesmo título.
 - Segurança: aprovada. Consertado também um caso raro de argumento do Ryujinx terminado em barra.
 
+## Telas e testes
+
+- Checagem rápida: tudo verde, 2209 testes de unidade.
+- Modo Desktop: 77 casos, nenhuma falha; `fluxo-desk-steam-desinstalar` passou na repetição.
+- Modo Console: 102 casos. `fluxo-console-jogo-captura-setas` falhava por causa de um nome repetido no teste novo; consertado e repetido na mesma ordem.
+- Pendência antiga, sem causa achada: às vezes o Console não volta depois do Museu quando o modo acabou de ser trocado (`console-v1351-troca-modo-perfil-e-museu`). Seis rodadas de cada: 4 falhas na 1.41.0 e 3 na 1.40.0. Dela vem a falha de `fluxo-console-video-canto` quando roda logo depois; sozinho ele passa. Dona: a próxima fatia de testes.
+- Casos com janela na frente (Guia sobre jogo, M1, volume, atualizar jogo, Guia no jogo Web): 8 de 8.
+- Pacote montado: abre com dados vazios, adiciona e joga um jogo Web e volta.
+
+## Régua, no mesmo PC e alternando com a 1.40.0
+
+| Medida | 1.40.0 | 1.41.0 | Teto |
+| --- | --- | --- | --- |
+| Primeira imagem ao abrir | não repetida | 974 ms | 1900 |
+| Processador parado | 5,6 % | 3,5, 5,9 e 6,3 % (uma quarta rodada deu 24,4 %, com o PC em uso) | 10 |
+| Processador com jogo aberto | 25,1 % | 14,5, 21,6 e 24,8 % (42,8 % na mesma rodada ruidosa) | 5 |
+| Troca de seção no Console | 57,2 e 49,6 ms | 49,5, 69,3 e 55,4 ms | base 33,6 |
+| Engasgos em 20 passos | 0 e 0 | 1, 0 e 0 | 0 |
+
+Processador com jogo aberto e troca de seção já estavam acima da régua na 1.40.0 e continuam.
+
 ## Travadas do uso real (log de 25/12/2026)
 
 - As de 2 a 3 minutos são todas da 1.39.1. Na 1.40.0, a pior foi de 7,2 s.
