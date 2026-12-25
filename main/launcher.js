@@ -38,15 +38,17 @@ function start(exe, args, onExit, env) { // env: the emulator's own environment 
   const opts = Object.assign({ cwd: path.dirname(exe), windowsHide: false, stdio: 'ignore', detached: true }, env ? { env } : process.platform === 'linux' ? { env: cleanEnv(process.env) } : {});
   // a .bat / .cmd can't be spawned directly (Node refuses them with EINVAL since its 2024 security fix): run it through
   // cmd.exe with every argument quoted, so a ROM name with & or spaces stays one argument
+  // [FORK] o Ryujinx é programa de console e cai ao abrir se não achar um: detached não dá nenhum, o cmd.exe dá
+  const viaCmd = process.platform === 'win32' && (/\.(bat|cmd)$/i.test(exe) || /^(ryujinx|ryubing)[^\\/]*\.exe$/i.test(path.basename(exe)));
   let child;
-  if (process.platform === 'win32' && /\.(bat|cmd)$/i.test(exe)) {
+  if (viaCmd) {
     const q = s => '"' + String(s).replace(/"/g, '') + '"';
     child = spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', '"' + [exe, ...args].map(q).join(' ') + '"'], Object.assign(opts, { windowsVerbatimArguments: true }));
   } else child = spawn(exe, args, opts);
   running = child; child.bsName = path.basename(exe, path.extname(exe)); // (beta.10) its program name, never the path: the "already running" message names it
   // (beta.12) through a .bat the process is cmd.exe: Quit asks its child (the emulator) to close politely, as for
   // RocketLauncher, instead of waiting out the force timer and killing the emulator before it saves
-  if (process.platform === 'win32' && /\.(bat|cmd)$/i.test(exe)) child.closeKids = true;
+  if (viaCmd) child.closeKids = true;
   try { onEvent('process started', child.pid); } catch {} // (beta.12, Seamless play: the launch timeline)
   const started = Date.now(); let done = false, spawned = false;
   const finish = info => { if (done) return; done = true; running = null; onExit({ ...info, ms: Date.now() - started }); };
