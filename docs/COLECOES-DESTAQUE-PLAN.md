@@ -15,13 +15,15 @@ para sugestões automáticas e capas 1:1.
 | D4 | **Partículas leves** por tema. Desligam no modo de desempenho, com pouca bateria, com jogo aberto e com "reduzir movimento" do Windows. |
 | D5 | **Onde aparece:** aba Coleções do modo Console e, depois, uma coleção em destaque no Início, que muda a cada dia. |
 | D6 | **Decoração de época** por cima de qualquer coleção: neve e luzes em dezembro, névoa em outubro. Tem opção para desligar. Nenhuma coleção é criada sozinha. |
+| D7 | **Sem a fileira de nomes embaixo** (dono, 25/12/2026). |
+| D8 | **Cada coleção com o ícone e a letra que combinam com ela** (dono, 25/12/2026: "a de luta deveria ter uma tipografia diferente"). Seis fontes livres novas entram no app (132 KB, autorizadas): Bangers, Cinzel Decorative, Racing Sans One, Creepster, Black Ops One e Press Start 2P. Os ícones são desenhos genéricos do assunto, nunca o símbolo da marca. |
 
 ## Decisões provisórias (o dono confirma ao ver a fatia)
 
 | # | Decisão | Por quê |
 | --- | --- | --- |
-| P1 | O foco começa na fileira de baixo. Esquerda e direita trocam a coleção e a tela inteira acompanha; A abre; cima vai para Ver tudo e para as capas. | É o caminho mais curto no controle. |
-| P2 | X edita e Y cria, como hoje. "Todas as coleções", no fim da fileira, abre a grade atual, onde ficam as sugestões. | Nada do que existe se perde. |
+| P1 | O foco começa em Ver tudo. **Cima e baixo trocam a coleção** e a tela inteira acompanha; esquerda e direita andam nos botões e nas capas; A abre. Pontos na margem esquerda mostram a posição. | Sem a fileira (D7), é o caminho mais curto no controle. |
+| P2 | X edita e Y cria, como hoje. O botão "Todas as coleções", ao lado de Ver tudo, abre a grade atual, onde ficam as sugestões. | Nada do que existe se perde. |
 | P3 | As capas mostradas são as dos jogos jogados há menos tempo e, depois, em ordem alfabética. | A pessoa reconhece o que está jogando. |
 | P4 | O modo Desktop não muda nesta iniciativa. | Escolha do dono em D5. |
 
@@ -29,18 +31,20 @@ para sugestões automáticas e capas 1:1.
 
 - **Fundo:** arte 16:9 na tela toda, com véu escuro à esquerda, embaixo e no topo, para o texto ficar legível.
 - **Esquerda:** nome na letra do tema, a linha "Coleção em destaque", uma frase, a quantidade de jogos e Ver tudo.
-- **Direita:** três capas e meia, com a última cortada para mostrar que há mais.
-- **Embaixo:** as coleções em blocos translúcidos, cada uma na sua letra, com o anel de foco do Console.
+- **Direita:** a fileira de capas, maior, com a última cortada para mostrar que há mais. Até 12; o resto fica em Ver tudo.
+- **Margem esquerda:** um ponto por coleção; com mais de 24, vira texto ("3 de 40").
 
-| Tema | Letra | Partícula |
-| --- | --- | --- |
-| Luta | Bungee | faíscas |
-| RPGs | DM Serif Display | poeira dourada |
-| Corridas | Michroma | luzes da rua |
-| Terror | Syne | brasas |
-| Tiro e ação | Chakra Petch | brasas |
-| Plataforma | Lilita One | nenhuma |
-| Demais | letra padrão do Console | nenhuma |
+| Tema | Letra | Ícone | Partícula |
+| --- | --- | --- | --- |
+| Luta | Bangers | luva | faíscas |
+| RPGs | Cinzel Decorative | espada | poeira dourada |
+| Corridas | Racing Sans One | bandeira | luzes da rua |
+| Terror | Creepster | caveira | brasas |
+| Tiro e ação | Black Ops One | mira | brasas |
+| Plataforma | Press Start 2P | manche | nenhuma |
+| Ação e aventura | Unbounded | bússola | nenhuma |
+| Franquias conhecidas | uma letra e um desenho para cada (`FRANCHISES`) | | nenhuma |
+| Outras | a do gênero da maioria dos jogos; sem maioria, a padrão do Console com o ícone de coleções | | nenhuma |
 
 ## Fatos levantados no código
 
@@ -50,14 +54,14 @@ para sugestões automáticas e capas 1:1.
   carregado só ao abrir a aba.
 - **A maior parte das artes largas dos jogos (`art.hero`, `info.bg`) é endereço da internet, e só as capas estão no disco.**
   Sem cache, o fundo piscaria ao passar de uma coleção para outra e ficaria vazio sem internet. A fatia 2 resolve isso.
-- As fontes de D3 já estão em `renderer/fonts/`. São do conjunto latino, com acentos do português.
+- As fontes de D3 e D8 estão em `renderer/fonts/`, com a licença em `LICENSES/`. São do conjunto latino, com acentos do português.
 - Hoje nenhuma coleção do dono tem capa própria, e as de gênero passam de 60 jogos.
 
 ## Fatias
 
 | Fatia | Entrega | Pronto quando | Par de teste |
 | --- | --- | --- | --- |
-| 1 | Vitrine com fileira, troca de coleção, Ver tudo, capas e letra por tema. Fundo provisório: a capa ampliada e desfocada do primeiro jogo, que já está no disco. | Roteiro no Console com controle e teclado; nada cortado em 1920 × 1080 e 1366 × 768; grade antiga acessível. | A |
+| 1 | Vitrine em tela inteira, troca de coleção, Ver tudo, capas e letra por tema. Fundo provisório: a capa ampliada e desfocada do primeiro jogo, que já está no disco. | Roteiro no Console com controle e teclado; nada cortado em 1920 × 1080 e 1366 × 768; grade antiga acessível. | A |
 | 2 | Arte larga: cache local da arte dos jogos (uma por coleção, baixada em segundo plano, com limite de tamanho) e troca em Editar (outro jogo ou imagem sua). | Sem internet, toda coleção tem fundo; trocar de coleção não pisca. | A |
 | 3 | As quatro artes prontas (D1 e D2), encaixadas uma a uma. | O dono aprovou cada uma na tela. | B |
 | 4 | Partículas (D4) e decoração de época (D6), com a opção em Configurações, Aparência e som. | A régua não piora com elas ligadas e o custo é zero com elas desligadas ou com jogo aberto. | B |
@@ -104,7 +108,7 @@ and bottom edges. Moody, detailed, no gore. No text, no letters, no logos, no wa
 
 ## Ambiente de teste
 
-Atalho próprio (`dev-colecoes.bat`), no molde do `dev-tema.bat`: abre o Orbitals em janela, no modo Console, com dados
+Atalho próprio (`dev-colecoes.bat`, semente em `scripts/dev-seed-colecoes.js`): abre o Orbitals em janela, no modo Console, com dados
 separados do `data\` real (`ORBITALS_DATA_DIR`) e uma biblioteca fictícia com as quatro coleções prontas e duas franquias.
 
 ## Riscos
@@ -118,8 +122,14 @@ separados do `data\` real (`ORBITALS_DATA_DIR`) e uma biblioteca fictícia com a
 
 | Pedido | Prova | Estado |
 | --- | --- | --- |
-| Coleções com personalidade, como a Netflix (foto) | prévia de 25/12/2026 mostrada ao dono; falta o app | plano escrito, à espera do aval |
+| Coleções com personalidade, como a Netflix (foto) | prévia de 25/12/2026 mostrada ao dono; falta o app | plano aprovado em 25/12/2026, fatia 1 em andamento |
+| Ícone e letra próprios para cada coleção (D8) | teste `fluxo-console-vitrine-colecoes` e prints em três tamanhos | feito na fatia 1, sem commit |
+| Mario Party no Ryujinx: a animação passava e voltava para o menu | log do dono: o Ryujinx caía sem console; jogo aberto em 25/12/2026 às 18:39 | consertado na branch `fix/ryujinx-console`, sem commit. No PC do dono, um atalho `Ryujinx.cmd` ao lado do programa faz o mesmo até a próxima versão |
+| Aba Downloads: além das atualizações da Steam, baixar por lá também as atualizações dos recomps, com o andamento de cada uma | | na fila, depois das coleções, em branch própria |
+| Conquistas: no Leafy Corner, fora do jogo aparece 26/26 e dentro 25/26 (na aba e no card da Visão geral). Os dois têm de sair da mesma contagem e se atualizar juntos | teste `conquistas-contagem-unica`, com cópia dos dados do dono: 12 jogos divergiam, agora nenhum | feito na branch `fix/conquistas-contagem`, sem commit; falta ver a tela |
+| Card de Conquistas da Visão geral: além do total, separar por platina, ouro, prata e bronze | caso `fluxo-console-jogo-conquista-chega` escrito | feito na mesma branch, sem commit; falta ver a tela |
+| Dentro dos Apps o controle não navega: modo em que ele vira mouse. Analisar antes como o Aniki Remake faz e o outro app usado de comparação (nome a confirmar) | | na fila, iniciativa própria com plano |
 
 ## Próximo passo
 
-Aval do dono no plano e na prévia. Depois, fatia 1 na branch `feat/colecoes-destaque`.
+Fatia 1 pronta na branch `feat/colecoes-destaque`, à espera do OK do dono para o commit. Depois, a fatia 2 (arte larga guardada no PC).

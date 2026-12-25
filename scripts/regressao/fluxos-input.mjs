@@ -3,7 +3,7 @@
 // Isolamento (skill modal-input-isolation): setas e A agem só na camada do topo e a tela de baixo não muda de foco nem de
 // estado; B fecha só a camada do topo; com duas camadas, B fecha uma por vez.
 // Cada caso compara um retrato da tela de baixo antes e depois do input; o retrato é JSON para comparar por igualdade.
-import { ate, inicio, clicar } from './fluxos.mjs';
+import { ABRE_GRADE_COLECOES, ate, inicio, clicar } from './fluxos.mjs';
 import { paginaDesk, paginaCon } from './fluxos-pagina.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -80,6 +80,7 @@ async function sugestoes(page) {
   const m = await homeCon(page); if (m) return m;
   await page.evaluate(`FORK_CONSOLE.goSection('library')`);
   try { await page.locator('button, [role=tab]', { hasText: /^(Coleções|Collections)/ }).first().click({ timeout: 5000 }); } catch { return 'não achei a aba Coleções'; }
+  await page.evaluate(ABRE_GRADE_COLECOES);
   try { await page.locator('[data-col-sugs]').filter({ visible: true }).first().click({ timeout: 15000 }); } catch { return 'Coleções sem o botão Ver sugestões depois de 15 s'; }
   if (!(await ate(page, `!!document.querySelector('${COL}')`))) return 'Sugestões não abriu a camada';
   await espera(500);

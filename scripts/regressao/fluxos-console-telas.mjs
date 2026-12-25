@@ -1,7 +1,7 @@
 // Ajustes pedidos pelo dono em 23/12/2026 no Console, na tela do Ally: Notícias, cabeçalho da coleção e Loja.
 // Notícias e ofertas vêm de dados fixos (o caso não depende da internet); sem internet só as imagens faltam.
 import fs from 'node:fs';
-import { ate, inicio, nav } from './fluxos.mjs';
+import { ABRE_GRADE_COLECOES, ate, inicio, nav } from './fluxos.mjs';
 
 const PRINTS = process.env.VARREDURA_PRINTS || '';
 const print = async (page, nome) => { if (PRINTS) { fs.mkdirSync(PRINTS, { recursive: true }); await page.waitForTimeout(900); await page.screenshot({ path: `${PRINTS}/telas-${nome}.png` }); } };
@@ -90,6 +90,7 @@ export const FLUXOS_CONSOLE_TELAS = [
     rodar: (page) => naTelaDoAlly(page, async () => {
       await page.evaluate(`(() => { FORK_MODAL.closeAll(); FORK_CONSOLE.goSection('library'); })()`);
       await page.locator('button, [role=tab]', { hasText: /^(Coleções|Collections)/ }).first().click({ timeout: 5000 });
+      await page.evaluate(ABRE_GRADE_COLECOES);
       try { await page.locator('.fkcol-card[data-col-id]').first().click({ timeout: 10000 }); } catch { return 'nenhuma coleção na semente'; }
       if (!(await ate(page, `!!document.querySelector('.fkcol-hero')`, 5000))) return 'a coleção não abriu';
       for (const [width, height] of TELAS) {

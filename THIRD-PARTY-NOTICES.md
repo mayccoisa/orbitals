@@ -9,7 +9,7 @@ open-source software, each under its own licence:
 | [PDF.js](https://mozilla.github.io/pdf.js/) (`renderer/vendor/pdf.min.js`, `pdf.worker.min.js`) | Apache 2.0 | `renderer/vendor/pdfjs-LICENSE` |
 | [meshoptimizer](https://github.com/zeux/meshoptimizer) (in `renderer/vendor/modelopt.worker.js`) | MIT | `renderer/vendor/meshoptimizer-LICENSE.md` |
 | [Microsoft Edge WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2) 1.0.4443.33 (`main/fork/vendor/webview2/*.dll`) | BSD 3-Clause (Microsoft) | `main/fork/vendor/webview2/LICENSE.txt` |
-| Fonts from [Fontsource](https://fontsource.org/): Audiowide, Bungee, Chakra Petch, DM Serif Display, IBM Plex Mono, Lexend, Lilita One, Michroma, Syne, Unbounded | SIL Open Font License 1.1 | `renderer/fonts/LICENSES/` |
+| Fonts from [Fontsource](https://fontsource.org/): Audiowide, Bangers, Black Ops One, Bungee, Chakra Petch, Cinzel Decorative, Creepster, DM Serif Display, IBM Plex Mono, Lexend, Lilita One, Michroma, Press Start 2P, Racing Sans One, Syne, Unbounded | SIL Open Font License 1.1 | `renderer/fonts/LICENSES/` |
 
 Built with [Electron](https://www.electronjs.org/) (MIT, plus Chromium's licences) on Windows and
 [Capacitor](https://capacitorjs.com/) (MIT) on Android; both are installed by `npm install` and keep their own licences.

@@ -52,6 +52,7 @@ Antes de escrever qualquer linha de CSS ou HTML, identifique em qual contexto vo
 5. **Fontes de Wordmark da Prateleira 3D (`renderer/fonts/fonts.css` + `renderer/style.css`):**
    - `Audiowide`, `Bungee`, `Chakra Petch`, `DM Serif Display`, `IBM Plex Mono`, `Lilita One`, `Michroma`, `Syne`, `Unbounded`.
    - **Uso exclusivo** nos cabeçalhos `.wm-*` dos consoles na Prateleira 3D upstream (`renderer/style.css`). **Proibido** usar qualquer uma delas em telas do Tema Console ou em componentes novos do fork.
+   - **Exceção única (dono, 25/12/2026):** o **nome da coleção** na vitrine de Coleções (`renderer/fork/theme/console-col-show.js`, `THEMES` e `FRANCHISES`), com uma letra por tema. As fontes só dela (Bangers, Black Ops One, Cinzel Decorative, Creepster, Press Start 2P, Racing Sans One) são declaradas no CSS da vitrine e só carregam com ela. Só o nome: descrição, contagem, botões e todo o resto seguem `--fkc-font`.
 
 ---
 
