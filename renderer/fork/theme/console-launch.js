@@ -257,12 +257,8 @@
         dom.platLogo.removeAttribute('src');
         dom.platName.hidden = false;
       }
-      if (m.hoursLabel) {
-        dom.hours.textContent = m.hoursLabel;
-        dom.hours.hidden = false;
-      } else {
-        dom.hours.hidden = true;
-      }
+      dom.hours.textContent = m.hoursLabel;
+      dom.hours.hidden = !m.hoursLabel;
       // Dynamic progress/status fields
       el.classList.toggle('is-err', isErr);
       el.classList.toggle('is-done', isDone);
@@ -271,7 +267,7 @@
       dom.barFill.classList.toggle('is-done', isDone);
       dom.badge.textContent = state.disc && state.phase === 'ready' ? t('Em execução') : stepInfo.badge;
       dom.status.textContent = state.status || stepInfo.statusDefault;
-      if (root.FORK_EMULADORES) root.FORK_EMULADORES.pintar(dom.emu, m.emuExe);
+      root.FORK_EMULADORES?.pintar(dom.emu, m.emuExe);
       dom.pct.textContent = `${stepInfo.pct}%`;
       dom.bar.setAttribute('aria-valuenow', String(stepInfo.pct));
       dom.barFill.style.transform = `scaleX(${Math.max(0.02, stepInfo.pct / 100)})`;
@@ -292,13 +288,9 @@
         stepEl.classList.remove('is-active', 'is-done', 'is-pending', 'is-err');
         if (s) stepEl.classList.add(`is-${s.state}`);
       });
-      if (state.note) {
-        dom.note.textContent = state.note;
-        dom.note.classList.toggle('is-err', isErr);
-        dom.note.hidden = false;
-      } else {
-        dom.note.hidden = true;
-      }
+      dom.note.textContent = state.note || '';
+      dom.note.classList.toggle('is-err', isErr);
+      dom.note.hidden = !state.note;
       if (isErr && state.cmd) {
         dom.cmd.textContent = state.cmd;
         dom.cmd.hidden = false;
