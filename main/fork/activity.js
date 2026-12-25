@@ -616,7 +616,7 @@ function byPlatform() {
 // Party Superstars on 30/11/2026): when its id is no longer in the library, it goes to the one game of the same title
 // on the same system. Stricter than the Playnite case: never across systems.
 // (1.38) Same for a session pulled from another device before its game was here ("cloud:<name>", system "cloud"): Palworld had 35.
-const PC_SHELF = id => id === 'pc' || id === 'local' || id === 'fangames' || id === 'custom' || id === 'recomp' || /^pc-/.test(id);
+const PC_SHELF = id => id === 'pc' || id === 'local' || id === 'fangames' || id === 'custom' || id === 'recomp' || id === 'web' || /^pc-/.test(id);
 
 function relinkOrphans(shelves = []) {
   const byKey = new Map();
@@ -854,7 +854,7 @@ function timeline(opts = {}) {
   };
 }
 
-const PC_SYSTEM_IDS = new Set(['pc', 'steam', 'epic', 'gog', 'ubisoft', 'ea', 'xboxpc', 'battlenet', 'local', 'fangames', 'custom', 'recomp']);
+const PC_SYSTEM_IDS = new Set(['pc', 'steam', 'epic', 'gog', 'ubisoft', 'ea', 'xboxpc', 'battlenet', 'local', 'fangames', 'custom', 'recomp', 'web']);
 
 function richOverview({ days = 30, deviceId = '' } = {}) {
   const allSessions = visible(); // [FORK] the active account's

@@ -855,8 +855,9 @@ async function buildLibrary() {
   mine.push(...pcFound.quiver, ...pcFound.custom); // [FORK]
   const localRaw = fork.localShelfEntries(); // [FORK] Jogos Locais platform
   const recompRaw = fork.recompShelfEntries(mine); // [FORK] RecompLauncher's games: the Recompilações shelf
-  for (const g of [...epic, ...mine, ...localRaw, ...recompRaw]) { const t = ownTitle(g.id); if (t) { g.fileTitle = g.title; g.title = t; } } // (beta.5: renamed in Details)
-  pcgames.remember([...epic, ...mine, ...localRaw, ...recompRaw]); // [FORK] recompRaw
+  const webRaw = fork.webShelfEntries(); // [FORK] jogos que rodam no navegador: a estante Web
+  for (const g of [...epic, ...mine, ...localRaw, ...recompRaw, ...webRaw]) { const t = ownTitle(g.id); if (t) { g.fileTitle = g.title; g.title = t; } } // (beta.5: renamed in Details)
+  pcgames.remember([...epic, ...mine, ...localRaw, ...recompRaw, ...webRaw]); // [FORK] recompRaw, webRaw
   // (Steam art by title only for Epic's store games: a recomp or a program added by hand often shares its name with an
   // unrelated Steam game, "Quarantine" got a puzzle game's cover; they keep the made-up case)
   const pcGame = g => { const sid = STORE_SRC.has(g.source) ? pcgames.steamIdOf(g.title) : null, l = sid ? steamart.local(sid) : {};
@@ -905,6 +906,7 @@ async function buildLibrary() {
   const recompGame = g => { const x = pcGame(g), c = !pccovers.cover(g.id) && fork.recompCover(g.id); if (c) x.art.front = fileUrl(c);
     x.recomp = { version: g.version || g.tag || '', latest: g.latest || '', update: !!g.update, repo: g.repo || '', manual: !!g.manual, rebuild: g.rebuild || null, ...(g.catalog ? { platforms: g.catalog.platforms, genres: g.catalog.genres, released: g.catalog.released, blurb: g.catalog.blurb } : {}) }; return x; };
   if (recompRaw.length) shelves.push({ id: 'recomp', kind: 'steam', name: 'Recompilações', games: recompRaw.map(recompGame).sort((a, b) => String(a.title).localeCompare(String(b.title), undefined, { sensitivity: 'base' })) }); // [FORK]
+  if (webRaw.length) shelves.push({ id: 'web', kind: 'steam', name: 'Web', games: webRaw.map(g => ({ ...pcGame(g), platform: 'web', added: g.added })).sort((a, b) => String(a.title).localeCompare(String(b.title), undefined, { sensitivity: 'base' })) }); // [FORK]
   if (onCustom.length) shelves.push({ id: 'custom', kind: 'steam', name: 'Custom', games: onCustom.map(pcGame).sort((a, b) => String(a.title).localeCompare(String(b.title), undefined, { sensitivity: 'base' })) });
   const apps = [];
   for (const a of APPS) { const c = cfg.apps[a.id]; if (!c || !c.enabled || !c.path) continue; apps.push({ kind: 'app', id: 'app-' + a.id, appId: a.id, title: a.name, path: c.path, art: { icon: fileUrl(await iconQuick(c.path)) } }); }
@@ -2162,6 +2164,7 @@ const STORE_NAME = { epic: 'Epic Games', ubisoft: 'Ubisoft', ea: 'EA', xbox: 'Xb
 async function hydratePcGamesOnDemand() {
   const f = await fork.pcScan(cfg.pc || {}), list = [...f.epic, ...f.stores, ...f.quiver, ...f.custom]; // [FORK] fora do processo principal
   try { list.push(...fork.localShelfEntries()); } catch {}
+  list.push(...fork.webShelfEntries()); // [FORK]
   try { list.push(...fork.recompShelfEntries(list)); } catch (e) { log('Recomp games', e.message); } // [FORK]
   for (const g of list) { const t = ownTitle(g.id); if (t) { g.fileTitle = g.title; g.title = t; } }
   if (list.length) pcgames.remember(list);
@@ -2208,7 +2211,7 @@ handle('launch:pc', async ({ id }) => { fork.recompBusyCheck(id); /* [FORK] */ c
     onExit(info);
   };
   let r; try { r = launcher.launchApp(g.exe, handleAppExit, launcher.buildArgs(g.args || '', '')); } catch (e) { taskbarShow('the game did not start'); throw e; } runKind = 'app'; pendingPower = null; launcher.setRunningName(g.title); log('PC launch:', g.source, g.title);
-  if (cfg.ui.homeMenu !== false) homemenu.begin({ systemId: 'pc', exe: g.exe, systemName: g.source === 'local' ? 'Jogos Locais' : g.source === 'recomp' ? 'Recompilações' /* [FORK] */ : g.source === 'quiver' ? 'Quiver' : g.source === 'gog' ? 'GOG' : 'Custom', title: g.title, hotkeys: {} });
+  if (cfg.ui.homeMenu !== false) homemenu.begin({ systemId: 'pc', exe: g.exe, systemName: g.source === 'local' ? 'Jogos Locais' : g.source === 'recomp' ? 'Recompilações' /* [FORK] */ : g.source === 'web' ? 'Web' /* [FORK] */ : g.source === 'quiver' ? 'Quiver' : g.source === 'gog' ? 'GOG' : 'Custom', title: g.title, hotkeys: {} });
   if (seamless.on()) historyTrack(g.id); // (beta.12, Seamless play: its playtime too)
   watchPad({ mouse: false, appPid: r.pid, fullscreenKey: null, home: true, gameDir });
   return { ...r, cover: coverWhileStarting(10) };

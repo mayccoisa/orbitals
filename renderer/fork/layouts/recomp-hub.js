@@ -442,7 +442,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     megadrive: 'megadrive.png', genesis: 'megadrive.png', mastersystem: 'mastersystem.png', saturn: 'saturn.png', dreamcast: 'dreamcast.png',
     arcade: 'arcade.png', mame: 'arcade.png', xbox: 'xbox.png', x360: 'x360.png', xbox360: 'x360.png', xboxpc: 'xboxpc.png',
     steam: 'steam.png', epic: 'epic.png', gog: 'gog.png', ea: 'ea.png', ubisoft: 'ubisoft.png', uplay: 'ubisoft.png', battlenet: 'battlenet.png',
-    local: 'local.svg', fangames: 'fangames.svg', recomp: 'recomp.svg', pc: 'pc.png', all: 'media.png'
+    local: 'local.svg', fangames: 'fangames.svg', web: 'web.svg', recomp: 'recomp.svg', pc: 'pc.png', all: 'media.png'
   };
   function platLogoOf(idOrShelf, game) {
     if (window.FORK_CONSOLE && typeof window.FORK_CONSOLE.platLogo === 'function') {

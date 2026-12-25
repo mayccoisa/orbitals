@@ -85,6 +85,7 @@ let libScan = null; // [FORK] varredura da biblioteca
 let gameInstallDir = async () => ''; // pasta de instalação de um jogo de PC (mods e Abrir pasta local)
 let recomp = null; // RecompLauncher's games on the Recompilações shelf (docs/RECOMP-LAUNCHER-PLAN.md)
 let recompManual = null; // recomps kept by hand in folders the owner chose (slice 3)
+let webGames = null; // Jogos Web (docs/PLATAFORMA-WEB-PLAN.md)
 let recompUpdater = null; // [FORK] atualização + compilação em segundo plano das recompilações
 let recompManualTimer = null;
 let onboarding = null; // Onboarding (docs/ONBOARDING-PLAN.md): the step where the first setup stopped
@@ -991,6 +992,7 @@ async function probeCovers() {
 
 // [FORK] chamado por buildLibrary (main.js) antes e depois de ler cada console
 const libraryScanStep = (def, shelf) => { if (libScan) libScan.step(def, shelf); };
+const webShelfEntries = () => (webGames ? webGames.entries() : []);
 const localShelfEntries = () => (localLib ? localLib.getShelfEntries() : []);
 // RecompLauncher's games, minus the ones another source (Quiver, added by hand) already shows: the program is the key
 // o ícone de um jogo local, da memória: o buildLibrary chama jogo a jogo e nunca espera o disco
@@ -2348,6 +2350,11 @@ function registerIpc() {
   handle('fork:files:extract', o => files.extract({ path: str(obj(o).path, 2000) }));
   handle('fork:files:cancel', o => files.cancel({ id: Number(obj(o).id) || 0 }));
   handle('fork:files:status', () => files.status());
+  // jogos Web: o endereço só entra aqui, e a tela nunca o recebe de volta na Biblioteca
+  handle('fork:webgames:add', o => webGames.add({ url: str(obj(o).url, 2001), title: str(obj(o).title, 200) }));
+  handle('fork:webgames:get', o => { const g = webGames.find(str(obj(o).id, 24)); return g ? { ok: true, id: g.id, title: g.title, url: g.url } : { ok: false }; });
+  handle('fork:webgames:update', o => webGames.update({ id: str(obj(o).id, 24), ...(typeof obj(o).title === 'string' ? { title: str(o.title, 200) } : {}), ...(typeof obj(o).url === 'string' ? { url: str(o.url, 2001) } : {}) }));
+  handle('fork:webgames:remove', o => webGames.remove(str(obj(o).id, 24)));
   handle('fork:web:open', o => webApps.open({ id: str(obj(o).id, 24), force: obj(o).force === true, url: str(obj(o).url, 2000) }));
   handle('fork:web:visible', o => webApps.visible({ on: obj(o).on === true }));
   handle('fork:web:key', o => webApps.key({ key: str(obj(o).key, 12) }));
@@ -2906,6 +2913,16 @@ function init(d) {
     onChanged: () => { d.onLocalLibraryChanged(); send('library:changed', { localLib: 1, recomp: 1 }); },
     notify: recompNotify
   }));
+  webGames = require('./web-games').createWebGames({
+    dataDir,
+    exe: process.execPath,
+    exeArgs: d.app.isPackaged ? [] : [d.app.getAppPath()],
+    profileId: () => (profiles ? profiles.activeId() : ''),
+    local: !!process.env.ORBITALS_WEB_LOCAL,
+    log: d.log,
+    onChanged: () => { d.onLocalLibraryChanged(); send('library:changed', { webGames: 1 }); }
+  });
+  webGames.load().then(n => { if (n) { d.onLocalLibraryChanged(); send('library:changed', { webGames: 1 }); } }).catch(e => logf('jogos Web: lista ilegível:', e.message));
   recompUpdater = require('./recomp-updater').createRecompUpdater({
     recomp,
     recompManual,
@@ -3608,6 +3625,7 @@ module.exports = {
   pcScan: pc => pcScan.scan(pc), pcStores: pc => pcScan.status(pc), pcFindQuiver: () => pcScan.findQuiver(), // jogos das lojas, numa thread
   libraryScanStep,
   recompShelfEntries,
+  webShelfEntries,
   recompCover,
   recompBusyCheck: id => { if (recompUpdater && recompUpdater.isWorkingOn(id)) throw new Error(t('Este jogo está sendo atualizado ou recompilado. Espere terminar para jogar.')); },
   localFolderCover,

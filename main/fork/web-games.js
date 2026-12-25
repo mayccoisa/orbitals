@@ -1,0 +1,94 @@
+'use strict';
+// [FORK] Jogos Web (docs/PLATAFORMA-WEB-PLAN.md): a lista de jogos que rodam no navegador e a linha de comando que abre cada
+// um. A janela do jogo é outro processo do Orbitals (web-game-host.js), então o resto do app a trata como um jogo de PC.
+// O endereço pode ser um convite pessoal: nunca vai para o log nem para a linha de comando, que leva só o id.
+const path = require('path');
+const crypto = require('crypto');
+const fsx = require('./util/fsx');
+
+const FILE = 'fork-web-games.json', MAX = 200, MAX_URL = 2000;
+const ID = /^web-[a-f0-9]{16}$/;
+const PROFILE = /^[\w-]{1,40}$/;
+
+/** Só https, sem usuário e senha no endereço. Sem o https:// na frente, completa. '' = não serve. */
+function cleanUrl(text, { local = false } = {}) {
+  const s = String(text || '').trim();
+  if (!s || s.length > MAX_URL || /[\s\u0000-\u001f]/.test(s)) return '';
+  try {
+    const u = new URL(/^[a-z][a-z\d+.-]*:/i.test(s) && !/^[^/:]+:\d+([/?#]|$)/.test(s) ? s : 'https://' + s);
+    if (u.username || u.password) return '';
+    if (local && u.protocol === 'http:' && u.hostname === '127.0.0.1') return u.href; // página de teste do roteiro
+    return u.protocol === 'https:' && u.hostname.includes('.') ? u.href : '';
+  } catch { return ''; }
+}
+
+/** Nome provisório, só do endereço do site: "play.meu-jogo.com" vira "Meu Jogo". */
+function nameFromUrl(url) {
+  const parts = new URL(url).hostname.split('.').filter((p, i, all) => i >= all.length - 2 || !/^(www|play|app|game|games|beta|web)$/i.test(p));
+  const base = (parts.length > 1 ? parts[parts.length - 2] : parts[0]) || 'web';
+  const word = parts.length > 2 && /^(com|co|net|org|gov)$/i.test(base) ? parts[parts.length - 3] : base;
+  return word.split(/[-_]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
+}
+
+const cleanTitle = v => String(v || '').replace(/[\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+function cleanGame(g, opts) {
+  if (!g || !ID.test(g.id)) return null;
+  const url = cleanUrl(g.url, opts);
+  return url ? { id: g.id, title: cleanTitle(g.title) || nameFromUrl(url), url, addedAt: Number(g.addedAt) || 0 } : null;
+}
+
+function createWebGames({ dataDir, exe, exeArgs = [], profileId = () => '', local = false, log = () => {}, onChanged = () => {} }) {
+  const file = path.join(dataDir, FILE), opts = { local };
+  let games = [], saving = Promise.resolve();
+
+  async function load() {
+    const d = await fsx.readJson(file, null);
+    const seen = new Set();
+    games = (d && Array.isArray(d.games) ? d.games : []).map(g => cleanGame(g, opts)).filter(g => g && !seen.has(g.id) && seen.add(g.id)).slice(0, MAX);
+    return games.length;
+  }
+  // a memória só muda depois que o disco aceitou: um erro ao gravar não deixa um jogo que some na próxima abertura
+  function commit(next) {
+    const run = saving.then(async () => { const list = next(games); await fsx.writeJsonAtomic(file, { v: 1, games: list }); games = list; onChanged(); });
+    saving = run.catch(e => log('[fork:web-jogos] não gravou:', e.code || e.name));
+    return run;
+  }
+  const find = id => games.find(g => g.id === String(id || '')) || null;
+
+  async function add({ url, title } = {}) {
+    const u = cleanUrl(url, opts);
+    if (!u) return { ok: false, error: 'url' };
+    const same = games.find(g => g.url === u);
+    if (same) return { ok: false, error: 'dup', id: same.id, title: same.title };
+    if (games.length >= MAX) return { ok: false, error: 'max' };
+    const g = cleanGame({ id: 'web-' + crypto.randomBytes(8).toString('hex'), title, url: u, addedAt: Date.now() }, opts);
+    await commit(list => [...list, g]);
+    return { ok: true, id: g.id, title: g.title };
+  }
+  async function update({ id, title, url } = {}) {
+    const g = find(id);
+    if (!g) return { ok: false, error: 'id' };
+    const u = url === undefined ? g.url : cleanUrl(url, opts);
+    if (!u) return { ok: false, error: 'url' };
+    const n = { ...g, url: u, title: title === undefined ? g.title : cleanTitle(title) || g.title };
+    await commit(list => list.map(x => (x.id === g.id ? n : x)));
+    return { ok: true, id: n.id, title: n.title };
+  }
+  async function remove(id) {
+    if (!find(id)) return { ok: false, error: 'id' };
+    await commit(list => list.filter(x => x.id !== id));
+    return { ok: true };
+  }
+
+  /** Para a lista de jogos de PC: abrir um jogo Web é abrir o próprio Orbitals com o id dele. */
+  function entries() {
+    const p = profileId(), profile = PROFILE.test(p) ? p : 'default';
+    const q = a => '"' + a + '"';
+    return games.map(g => ({ id: g.id, title: g.title, source: 'web', platform: 'web', exe, dir: '', added: g.addedAt,
+      args: [...exeArgs.map(q), `--web-game=${g.id}`, `--web-profile=${profile}`].join(' ') }));
+  }
+  const site = id => { const g = find(id); return g ? new URL(g.url).hostname : ''; };
+  return { load, add, update, remove, entries, find, site, count: () => games.length };
+}
+
+module.exports = { createWebGames, cleanUrl, nameFromUrl, cleanGame, FILE, ID, PROFILE };

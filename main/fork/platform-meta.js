@@ -120,6 +120,16 @@ const DEFAULTS = {
     textLight: true,
     brandStyle: 'local'
   },
+  web: {
+    name: 'Web',
+    short: 'WEB',
+    tagline: 'Jogos no navegador · Sem instalar',
+    description: 'Jogos que rodam direto do site, sem instalar nada. O login fica salvo em cada perfil do Orbitals.',
+    accent: '#38bdf8',
+    cardBg: 'linear-gradient(160deg, #075985 0%, #0c2a43 58%, #0b0d14 100%)',
+    textLight: true,
+    brandStyle: 'local'
+  },
   fangames: {
     name: 'Fan Games',
     short: 'FAN GAMES',

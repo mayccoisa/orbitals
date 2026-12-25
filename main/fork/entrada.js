@@ -23,7 +23,9 @@ try {
 // Antes do main.js, para valer em todo programa aberto pelo app: ele não herda o vigia de falhas do Orbitals.
 try { require('./util/crashpad-env').install(); } catch (e) { console.warn('[fork:entrada] vigia de falhas segue herdado:', e && e.message); }
 
-require('../../main.js');
+// Aberto por um jogo Web (--web-game=<id>): só a janela do jogo, sem o main.js.
+const jogoWeb = process.argv.some(a => a.startsWith('--web-game='));
+if (jogoWeb) { if (!require('./web-game-host').run()) require('electron').app.exit(1); } else require('../../main.js');
 
 // O Node grava o cache na saída do processo, que o Electron nem sempre deixa rodar: grava também depois do boot
 // (5 s) e depois dos módulos carregados sob demanda (60 s).

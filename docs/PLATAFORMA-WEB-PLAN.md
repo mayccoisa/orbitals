@@ -20,19 +20,21 @@ O endereço de um convite é pessoal: ele fica só nos dados do usuário. Nunca 
 
 ## O motor
 
-A página dos Apps (`web-page.js`) não serve como está: o foco fica na tela do Orbitals, que traduz o controle em setas, e
-`Permissions-Policy: gamepad=()` impede a página de ler o controle. Para jogo, o motor é o mesmo (`WebContentsView`, isolado,
-sem ponte com o app), com outras regras:
+A janela do jogo é **outro processo do próprio Orbitals**, aberto com `--web-game=<id>` (`main/fork/web-game-host.js`, chamado
+pelo `entrada.js` antes do `main.js`). Para o resto do app ela é um jogo de PC comum: sessão, Guia, controle, tela de início e
+volta para a Biblioteca já funcionam por processo, sem código novo. A página dos Apps (`web-page.js`) não serve: nela o foco
+fica na tela do Orbitals e o `gamepad` é bloqueado de propósito.
 
-- a página recebe o foco, o teclado, o mouse e o controle de verdade (sem o bloqueio do `gamepad`, que continua nos Apps);
-- enquanto o jogo está na frente, a tela do Orbitals não reage ao controle: senão cada botão valeria duas vezes;
-- o Guia abre por cima, tira o controle da página e devolve ao fechar;
-- tela cheia, trava do mouse e som pedidos pelo jogo são aceitos; câmera, microfone, localização e download, não;
-- partição própria por perfil do Orbitals (`persist:web-<perfil>`);
-- sair do jogo pelo Guia ou pelo atalho, nunca pelo B, que é um botão do jogo;
-- não há um processo para vigiar: a sessão começa ao abrir a página e termina ao fechá-la.
+- a página recebe foco, teclado, mouse e controle de verdade; não há Node nem ponte com o app;
+- tela cheia, trava do mouse, som e tela sempre acesa são aceitos; câmera, microfone, localização, avisos e download, não;
+- os dados do navegador ficam em `<dados>/fork-web/<perfil>`: o login de um perfil não aparece no outro;
+- sem internet, mostra um aviso e tenta de novo a cada 5 s; a janela tem sempre o nome do jogo;
+- o B é um botão do jogo: sair é pelo Guia ou pelo atalho.
 
-Riscos a provar na fatia 1: login do Google, que costuma recusar navegador embutido, e GeForce NOW ou Xbox Cloud, que podem
+Prova de 25/12/2026 com página local: carregou em 0,36 s, em tela cheia, com `getGamepads`, WebGL 2 e WebGPU, e o processo
+saiu em 0,2 s ao fechar.
+
+Riscos que só o dono prova, com a conta dele: login do Google, que costuma recusar navegador embutido, e GeForce NOW ou Xbox Cloud, que podem
 aceitar só navegadores conhecidos.
 
 Alternativa já provada em 25/12/2026, se um serviço recusar a janela do Orbitals: Edge 159 com `--app` e `--user-data-dir`
@@ -45,18 +47,23 @@ Trocar de motor é decisão do dono.
 
 - Só `https:`, sem usuário nem senha no endereço. O endereço é conferido no main, ao adicionar e ao abrir.
 - A página não tem Node nem ponte com o app. Janela nova só abre para login, na mesma partição.
+- A linha de comando leva só o id do jogo e o do perfil. O nome sugerido sai do nome do site: a página do convite não é
+  consultada, porque abrir o convite pode gastá-lo.
 - A tela pede para abrir pelo id do jogo, nunca por endereço ou caminho.
 - O log registra o id do jogo, nunca o endereço.
 
 ## Fatias
 
-1. **Base**: `main/fork/web-games.js` (lista, conferência do endereço, página de jogo), estante `web` na Biblioteca, sessão,
+1. **Base (feita)**: `main/fork/web-games.js` (lista, conferência do endereço, página de jogo), estante `web` na Biblioteca, sessão,
    resumo e Guia. Testes de unidade com endereços hostis.
 2. **Adicionar, editar e remover** nos dois modos, com nome, capa e o emblema da plataforma. Prints para o dono.
 3. **Resto do produto**: filtros e busca, Atividades, coleções, favoritos, página do jogo, notas da plataforma, inglês. Os
    lugares que já tratam `fangames` são a lista de conferência (`activity`, `hub-sync`, `platform-meta`, `local-library`,
    `savevault`, `main.js` e os menus dos dois modos).
 4. **Nuvem** (D7) e teste no Ally com o dono: Rune Hunters e depois Palworld.
+
+Já vistos nos prints da fatia 1, para a fatia 3: a capa provisória diz APP, e a página do jogo ainda mostra Saves, Mods, No disco
+e Save no Cofre.
 
 Memory Card, conquistas, mods e atualização não valem para jogo Web: as ações não aparecem.
 
@@ -67,4 +74,5 @@ do dono não é aberto por nenhuma IA nem por teste: ele pode valer uma vez só.
 
 ## Próximo passo
 
-Fatia 1, começando pelos dois riscos do motor. D3 (serviço do Palworld) não segura as fatias 1 a 3.
+Fatia 2: a janela de adicionar pelo endereço, editar e remover, nos dois modos. Os pedidos já existem na ponte (`webGameAdd`,
+`webGameGet`, `webGameUpdate`, `webGameRemove`). O roteiro `fluxos-web.mjs` cobre adicionar, jogar duas vezes e remover.
