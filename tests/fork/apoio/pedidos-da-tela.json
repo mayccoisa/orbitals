@@ -84,6 +84,7 @@
   "fork:local:setConfig": {"pede":[{"x":1}],"chama":[["localLib.setConfig",{"x":1}]],"volta":{"ok":true,"state":{"ok":true,"de":"localLib.setConfig"}}},
   "fork:local:applyDriveTags": {"pede":[],"chama":[["localLib.applyDriveTagsToAll"]],"volta":{"ok":true,"de":"localLib.applyDriveTagsToAll"}},
   "fork:local:scan": {"pede":[],"chama":[["localLib.scanNow"]],"volta":{"ok":true,"de":"localLib.scanNow"}},
+  "fork:local:found": {"pede":[],"chama":[["localLib.getLastFound"]],"volta":{"ok":true,"de":"localLib.getLastFound"}},
   "fork:local:import": {"pede":[{"items":["a","b"]}],"chama":[["localLib.importGames",["a","b"]],["localLib.getShelfEntries"],["exeIcons.ensureIconsForGames",[{"id":"g1","exe":"C:\\j\\a.exe"}]]],"volta":{"ok":true,"de":"localLib.importGames"}},
   "fork:local:pickAndAddExe": {"pede":[],"chama":[["deps.openDialog","[janela]",{"title":"Selecionar executável do jogo (.exe)","properties":["openFile"],"filters":[{"name":"Executáveis do Windows","extensions":["exe"]}]}],["localLib.addManualExe",{"exePath":"C:\\escolhida\\arquivo.exe"}]],"volta":{"ok":true,"de":"localLib.addManualExe"}},
   "fork:local:pickFolderToScan": {"pede":[],"chama":[["deps.openDialog","[janela]",{"title":"Selecionar pasta de jogo para localizar executáveis","properties":["openDirectory"]}],["localLib.scanFolderCandidates","C:\\escolhida\\arquivo.exe"]],"volta":{"ok":true,"de":"localLib.scanFolderCandidates"}},

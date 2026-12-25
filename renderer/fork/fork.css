@@ -4860,6 +4860,7 @@ body.reduce-motion .fk-upd-fp-bar.indeterminate .fk-upd-fp-fill {
   padding: 22px 28px 36px !important;
 }
 .fk-loc-body-inner {
+  width: 100%; /* o pai é flex: sem isto o painel encolhia para o tamanho do texto, no meio da tela */
   max-width: 1480px;
   margin: 0 auto;
   display: flex;
@@ -5545,7 +5546,14 @@ body.perf-handheld #forkHub.fk-hub-leaving { transition: none; }
 .fk-loc-banner-txt b { font-size: 16px; font-weight: 600; color: var(--fkc-ink); }
 .fk-loc-banner-txt small { font-size: 13.5px; color: var(--fkc-ink-2); }
 
-.fk-loc-panel-head { display: flex; align-items: center; gap: 16px; }
+#fkLocModalTabHost { display: flex; flex-direction: column; gap: 16px; }
+.fk-loc-panel-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.fk-loc-panel-ttl { flex: 1 1 260px; min-width: 0; }
+.fk-loc-panel-ttl p { margin: 3px 0 0; font-size: 14px; color: var(--fkc-ink-2); }
+.fk-loc-panel-acts { display: flex; gap: 10px; flex-wrap: wrap; }
+.fk-locs-btn.is-ico { width: 40px; padding: 0; justify-content: center; flex: none; }
+.fk-loc-screen-back .fk-select-inline { min-height: 40px; max-width: 100%; padding: 0 12px; border: 0; border-radius: 12px; background: #1e2025; color: var(--fkc-ink); color-scheme: dark; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+.fk-loc-screen-back .fk-select-inline:hover { background: #292b30; }
 .fk-loc-panel-head h3,
 .fk-loc-sec-head h3 { margin: 0; font-size: 20px; font-weight: 600; color: var(--fkc-ink); }
 .fk-loc-sec { display: flex; flex-direction: column; gap: 14px; padding: 20px 22px; border-radius: 18px; background: var(--fkc-surface); border: 1px solid var(--fkl-line); }
@@ -5553,6 +5561,7 @@ body.perf-handheld #forkHub.fk-hub-leaving { transition: none; }
 .fk-loc-sec-head p { margin: 4px 0 0; font-size: 14px; color: var(--fkc-ink-2); }
 .fk-loc-group-hdr { margin-top: 6px; font-size: 12px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--fkc-ink-2); }
 .fk-loc-note { padding: 16px 18px; border-radius: 14px; background: var(--fkl-soft); font-size: 14px; color: var(--fkc-ink-2); }
+.fk-loc-note.is-busy { padding: 48px 18px; text-align: center; }
 .fk-loc-check { display: flex; align-items: center; gap: 10px; font-size: 14.5px; color: var(--fkc-ink); cursor: pointer; }
 
 .fk-loc-rows { display: flex; flex-direction: column; gap: 8px; }

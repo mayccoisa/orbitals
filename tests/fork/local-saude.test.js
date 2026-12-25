@@ -441,3 +441,19 @@ test('vigia: jogo que mudou de lugar não dispara o aviso de jogo novo', () => {
   const src = fs.readFileSync(path.join(__dirname, '../../main/fork/local-watch.js'), 'utf8');
   assert.match(src, /!g\.jaExiste && !g\.mudouDeLugar/);
 });
+
+// Aviso de jogos novos (dono, 25/12/2026): clicar abria uma tela procurando tudo de novo. A lista da última busca fica guardada.
+test('saude: a última busca abre pronta, sem ler o disco, e acompanha o que já foi importado', async () => {
+  const tmp = mkTemp();
+  try {
+    const { m, lib } = await libWithGames(tmp, [{ dir: 'Celeste', exe: 'Celeste.exe' }]);
+    writeExe(path.join(lib, 'Hades', 'Hades.exe'), 90); writeExe(path.join(lib, 'Tunic', 'Tunic.exe'), 80);
+    const scan = await m.scanNow();
+    const novos = () => m.getLastFound().filter(x => !x.jaExiste).map(x => x.nome);
+    assert.deepEqual(novos(), ['Hades', 'Tunic']);
+    await m.importGames(scan.found.filter(x => x.nome === 'Hades'));
+    assert.deepEqual(novos(), ['Tunic'], 'o importado sai dos novos sem buscar de novo');
+    await m.removeFolder(lib);
+    assert.deepEqual(m.getLastFound(), [], 'pasta que saiu das monitoradas não oferece jogo');
+  } finally { rm(tmp); }
+});
