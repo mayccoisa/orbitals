@@ -37,6 +37,7 @@ contextBridge.exposeInMainWorld('home', {
     btPair: deviceId => invoke('guide:btPair', { deviceId }),
     setWifi: enabled => invoke('guide:setWifi', { enabled: !!enabled }),
     setAirplane: enabled => invoke('guide:setAirplane', { enabled: !!enabled }),
+    corner: (action, value) => invoke('guide:corner', { action: String(action || ''), value }),
     toggleFps: () => invoke('guide:toggleFps'),
     fpsCycleLevel: () => invoke('guide:fpsCycleLevel'),
     fpsCyclePosition: () => invoke('guide:fpsCyclePosition'),

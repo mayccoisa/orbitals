@@ -44,7 +44,7 @@ class P {
   }
 }`;
 
-function emuladores(dados) {
+export function emuladores(dados) {
   const base = path.join(dados, 'emus-e2e'), exes = { eden: path.join(base, 'Eden', 'eden.exe'), ryu: path.join(base, 'ryujinx-1.4.0-win_x64', 'publish', 'Ryujinx.exe') };
   if (!fs.existsSync(exes.eden)) {
     for (const e of Object.values(exes)) fs.mkdirSync(path.dirname(e), { recursive: true });
@@ -54,13 +54,13 @@ function emuladores(dados) {
   }
   return exes;
 }
-const aberturas = exe => { try { return fs.readFileSync(exe + '.log', 'utf8').trim().split('\n').filter(Boolean); } catch (e) { if (e.code !== 'ENOENT') throw e; return []; } };
-const configurar = (page, emulator, emulators) => page.evaluate(`(async () => { const c = BS_FORK_BRIDGE.getConfig(); Object.assign(c.systems.sw, ${JSON.stringify({ emulator, emulators })}); await boxshelf.saveConfig(c); await BS_FORK_BRIDGE.rescanLibrary(); })()`);
+export const aberturas = exe => { try { return fs.readFileSync(exe + '.log', 'utf8').trim().split('\n').filter(Boolean); } catch (e) { if (e.code !== 'ENOENT') throw e; return []; } };
+export const configurar = (page, emulator, emulators) => page.evaluate(`(async () => { const c = BS_FORK_BRIDGE.getConfig(); Object.assign(c.systems.sw, ${JSON.stringify({ emulator, emulators })}); await boxshelf.saveConfig(c); await BS_FORK_BRIDGE.rescanLibrary(); })()`);
 const gravado = dados => { const s = JSON.parse(fs.readFileSync(path.join(dados, 'config.json'), 'utf8')).systems.sw; return [path.basename(s.emulator || ''), ...(s.emulators || []).map(x => path.basename(x))].join(','); };
 const cabe = (page, sel) => page.evaluate(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(sel)})].find(x => x.getClientRects().length); if (!e) return 'não apareceu: ' + ${JSON.stringify(sel)};
   const r = e.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth + 1 || r.top < 0 || r.bottom > innerHeight + 1 ? 'fora da tela: ' + ${JSON.stringify(sel)} : e.scrollWidth > e.clientWidth + 1 ? 'texto cortado: ' + ${JSON.stringify(sel)} : null; })()`);
 
-async function abrirPagina(page, con) {
+export async function abrirPagina(page, con) {
   if (con) {
     if (!(await ate(page, `!!(window.FORK_CONSOLE && FORK_CONSOLE.isMounted() && window.FORK_NOW_PLAYING === null)`, 15000))) return 'o Console não voltou depois do jogo';
     await page.waitForTimeout(500);
@@ -74,7 +74,7 @@ async function abrirPagina(page, con) {
   return (await ate(page, `!!document.querySelector('.fkd-game [data-dg="play"], [data-dg="play"]')`, 5000)) ? null : 'a página do jogo não abriu no Desktop';
 }
 // espera o emulador falso anotar a abertura e o Orbitals voltar
-async function abriuCom(page, exe, antes) {
+export async function abriuCom(page, exe, antes) {
   for (let i = 0; i < 60 && aberturas(exe).length === antes; i++) await page.waitForTimeout(250);
   const l = aberturas(exe); if (l.length !== antes + 1) return `${path.basename(exe)} não abriu (${l.length - antes} aberturas)`;
   await ate(page, `window.FORK_NOW_PLAYING === null && !document.getElementById('app').classList.contains('launching')`, 20000);

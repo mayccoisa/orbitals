@@ -90,6 +90,7 @@
     sincronos: { consumePass: () => false }
   });
   registrar('FORK_ACTIVITY', 'fork/activity/dashboard.js', {
+    deps: ['fork/activity/apps-usage.js'],
     css: ['fork/activity/activity.css'],
     metodos: ['open', 'renderInto'],
     semCarga: ['close'],

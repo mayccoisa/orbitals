@@ -360,3 +360,14 @@
 .fk-retro-where-bar { width: 100%; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
 .fk-retro-where-bar span { display: block; height: 100%; border-radius: 999px; }
 .fk-retro-foot-note { margin: 8px 0 0; font-size: 11.5px; color: rgba(241, 245, 249, 0.50); }
+
+/* [FORK] Apps: tempo de uso, separado das horas de jogo (apps-usage.js) */
+.fk-apps-note { font-size: 12px; color: rgba(241, 245, 249, 0.62); }
+.fk-apps-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.fk-apps-row { display: grid; grid-template-columns: 36px minmax(120px, 220px) 1fr auto; align-items: center; gap: 14px; padding: 7px 0; }
+.fk-apps-ico { width: 36px; height: 36px; border-radius: 9px; display: grid; place-items: center; background: rgba(255, 255, 255, 0.07); color: #e2e8f0; }
+.fk-apps-name { min-width: 0; font-size: 14px; font-weight: 500; color: #f8fafc; }
+.fk-apps-name small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: rgba(241, 245, 249, 0.62); }
+.fk-apps-bar { height: 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.fk-apps-bar i { display: block; height: 100%; border-radius: inherit; background: #38bdf8; }
+.fk-apps-time { min-width: 64px; text-align: right; font-size: 14px; font-weight: 600; color: #f8fafc; }

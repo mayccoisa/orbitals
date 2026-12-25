@@ -684,6 +684,7 @@ test('in-game Guide (homemenu.js + home.js): takes focus over fullscreen games, 
     }
   };
   homeSandbox.window = homeSandbox;
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'renderer/fork/guide/corner.js'), 'utf8'), homeSandbox); // mesma ordem do home.html
   vm.runInNewContext(homeSrc, homeSandbox);
 
   openCb({ inGame: true, title: 'Dressmaker', system: 'Steam', actions: ['resume', 'quit'], paused: true });

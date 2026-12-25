@@ -204,6 +204,8 @@ let discordHub = null;
 let files = null; // Arquivos do Console (file-manager.js)
 let thumbHelper = null; // miniaturas fora do processo principal (thumb-helper.js)
 let webApps = null; // YouTube de TV (web-apps.js)
+let appUsage = null; // tempo de uso dos Apps (app-usage.js)
+let appOpen = ''; // programa de vídeo aberto pelo Orbitals
 let diagnostics = null;
 let freezeTracker = null; // docs/TRAVADAS-PLAN.md slice 1: names the fork work running when the main process freezes
 // Wraps a manager's methods so calls from the fork (game hooks, timers in this file, IPC) are timed by the tracker.
@@ -547,10 +549,12 @@ function achievementEffects(d, event) {
   if (cfg.screenshotKind !== 'clean') achievementShot.depois(event, 700); // o cartão já terminou de entrar (0,45 s)
 }
 
+/** O vídeo que está tocando vai para o canto; sem vídeo, a página fecha para não ficar por trás do jogo. */
+function videoToCorner() { if (vivo(webApps)) webApps.gameStarted().catch(e => logf('vídeo no canto:', e.message)); }
 function onGameStart(id) {
   resetSessionCaptures();
   sessionActive = true;
-  if (vivo(webApps)) webApps.close(); // o vídeo não fica tocando por trás do jogo
+  videoToCorner();
   allyCtx({ inGame: true }, 'jogo abriu');
   if (bootCoord) bootCoord.setInGame(true);
   if (notifications) notifications.setInGame(true);
@@ -575,9 +579,15 @@ function onGameStart(id) {
     }
   } catch (e) { logf('replay start failed:', e.message); }
 }
+/** Programa de vídeo (Stremio, Nuvio) aberto por Apps: só conta o tempo de uso. */
+function onAppStart(id) { onAppEnd(); if (appUsage) { appOpen = String(id); appUsage.start(appOpen, 'programa'); } }
+function onAppEnd() { if (appOpen) appUsage.stop(appOpen, 'programa'); appOpen = ''; }
+/** O Orbitals foi para a bandeja: sem jogo aberto, ninguém mais alcança o vídeo do canto, então ele fecha. */
+function onTray() { if (!sessionActive && vivo(webApps)) webApps.cornerDo({ action: 'close' }).catch(e => logf('vídeo no canto:', e.message)); }
 function onGameTrack(id) {
   resetSessionCaptures();
   sessionActive = true;
+  videoToCorner();
   allyCtx({ inGame: true }, 'jogo em andamento');
   if (bootCoord) bootCoord.setInGame(true);
   if (notifications) notifications.setInGame(true);
@@ -609,6 +619,7 @@ function onGamePlaying(decision) {
 function onGamePid(pid) {
   try { if (consoleBoot) consoleBoot.onGamePid(pid).catch(e => logf('consoleBoot pid failed:', e.message)); } catch (e) { logf('consoleBoot pid failed:', e.message); }
   try { if (perfOverlay) perfOverlay.raise(); } catch (e) { logf('perfOverlay pid failed:', e.message); }
+  try { if (vivo(webApps)) webApps.cornerRaise(); } catch (e) { logf('vídeo no canto:', e.message); }
 }
 function onGameUndo() {
   resetSessionCaptures();
@@ -1260,6 +1271,7 @@ function registerIpc() {
   handle('fork:activity:byGame', o => activity.byGame(str(obj(o).id), Math.min(500, Math.max(1, Number(obj(o).limit) || 50)))); // [FORK] limit: o destaque do Início pede mais para os 14 dias
   handle('fork:activity:mostPlayed', o => activity.mostPlayed(str(obj(o).systemId, 32) || null));
   handle('fork:activity:timeline', o => activity.timeline(obj(o)));
+  handle('fork:activity:apps', () => appUsage.summary());
   handle('fork:activity:rich', o => activity.richOverview(obj(o)));
   handle('fork:activity:retrospective', o => activity.retrospective(obj(o)));
   handle('fork:activity:allGames', () => activity.allGamesStats());
@@ -2356,6 +2368,12 @@ function registerIpc() {
   handle('fork:webgames:update', o => webGames.update({ id: str(obj(o).id, 24), ...(typeof obj(o).title === 'string' ? { title: str(o.title, 200) } : {}), ...(typeof obj(o).url === 'string' ? { url: str(o.url, 2001) } : {}) }));
   handle('fork:webgames:remove', o => webGames.remove(str(obj(o).id, 24)));
   handle('fork:web:open', o => webApps.open({ id: str(obj(o).id, 24), force: obj(o).force === true, url: str(obj(o).url, 2000) }));
+  handle('fork:web:corner', () => webApps.toCorner());
+  handle('guide:corner', o => { // sem página aberta, o módulo dos sites nem carrega
+    if (!vivo(webApps)) return { on: false };
+    const { action, value } = obj(o);
+    return webApps.cornerDo({ action: str(action, 12), value: typeof value === 'number' ? value : str(value, 16) });
+  });
   handle('fork:web:visible', o => webApps.visible({ on: obj(o).on === true }));
   handle('fork:web:key', o => webApps.key({ key: str(obj(o).key, 12) }));
   handle('fork:web:text', o => webApps.text({ text: str(obj(o).text, 200), submit: obj(o).submit === true }));
@@ -3247,6 +3265,7 @@ function init(d) {
     onProgress: p => send('fork:filesProgress', p),
     log: d.log
   }));
+  appUsage = require('./app-usage').createAppUsage({ dataDir, log: d.log, getProfileId: () => (profiles ? profiles.activeId() : '') });
   webApps = sobDemanda('web-apps', () => {
     const { powerSaveBlocker } = require('electron');
     let awake = null;
@@ -3269,6 +3288,8 @@ function init(d) {
         })
       }) : null,
       browser: require('./web-browser').createBrowserStore({ dataDir, log: d.log }),
+      corner: require('./web-corner').createCorner({ dataDir, log: d.log }),
+      onUse: (id, on) => (on ? appUsage.start(id) : appUsage.stop(id)),
       log: d.log
     });
   });
@@ -3541,6 +3562,7 @@ function dispose() {
   quitStep('dispose.files', () => { if (vivo(files)) files.dispose().catch(e => logf('files dispose', e.message)); });
   quitStep('dispose.thumbHelper', () => { if (thumbHelper) thumbHelper.dispose(); });
   quitStep('dispose.webApps', () => { if (vivo(webApps)) webApps.dispose(); });
+  quitStep('dispose.appUsage', () => { if (appUsage) appUsage.dispose(); });
   quitStep('dispose.discordHub', () => { if (vivo(discordHub)) discordHub.dispose(); });
   quitStep('dispose.steamUninstall', () => { if (vivo(steamUninstall)) steamUninstall.dispose(); });
   quitStep('dispose.steamDownloads', () => { if (vivo(steamDownloads)) steamDownloads.dispose(); });
@@ -3607,6 +3629,9 @@ module.exports = {
   onGameStart,
   onGuideClosed: () => { if (ally) ally.guideClosed(); },
   onGameTrack,
+  onAppStart,
+  onAppEnd,
+  onTray,
   onGamePid,
   onGamePlaying,
   playStartAfterFullscreen: o => activity.playStartAfterFullscreen(o),
