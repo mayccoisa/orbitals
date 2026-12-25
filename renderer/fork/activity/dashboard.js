@@ -227,13 +227,14 @@ window.FORK_ACTIVITY = (() => {
     const forkApi = window.boxshelf && window.boxshelf.fork;
     if (!forkApi || !container) return;
 
-    const [rich, metaRes, detected, retro] = await Promise.all([
+    const [rich, metaRes, detected, retro, appsUse] = await Promise.all([
       forkApi.activityRich ? forkApi.activityRich({ days: state.days, deviceId: state.deviceId || '' }) : Promise.resolve(null),
       forkApi.platformMetaGet(),
       forkApi.detectPlaynite ? forkApi.detectPlaynite() : Promise.resolve(null),
       state.tab === 'retro' && forkApi.activityRetrospective
         ? Promise.all([ensureRetroLoaded(), forkApi.activityRetrospective({ year: state.retroYear || 0, deviceId: state.deviceId || '' })]).then(([, data]) => data)
-        : Promise.resolve(null)
+        : Promise.resolve(null),
+      state.tab !== 'retro' && window.FORK_APPS_USAGE && forkApi.activityApps ? forkApi.activityApps().catch(e => { console.warn('[fork:activity] apps:', e.message); return null; }) : null
     ]);
     const r = rich || { totalSec: 0, totalSessions: 0, monthSec: 0, twoWeeksSec: 0, avgSecPerDay: 0, buckets: [], topGamesPeriod: [], topGamesAll: [], platforms: [], recentSessions: [] };
     const pMeta = (metaRes && metaRes.meta) || {};
@@ -387,6 +388,8 @@ window.FORK_ACTIVITY = (() => {
           </div>
             ` : `<div style="color:#94a3b8;font-size:13px">${t('Jogue um título ou importe do Playnite para preencher seus destaques!')}</div>`}
       </section>
+
+      ${appsUse ? window.FORK_APPS_USAGE.html(appsUse, { fmtDuration, esc }) : ''}
 
       <section class="fk-ov-card">
         <div class="fk-card-head"><h3 class="fk-act-h">${ICO_CLOCK}<span>${t('Sessões recentes')}</span></h3></div>

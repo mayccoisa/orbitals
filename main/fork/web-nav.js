@@ -100,9 +100,31 @@ function pageMove(dir) {
 function pageMedia(what) {
   const v = [...document.querySelectorAll('video,audio')].find(m => m.readyState > 0);
   if (!v) return false;
+  if ((what === 'play' && !v.paused) || (what === 'pause' && v.paused)) return true;
   if (what === 'left' || what === 'right') v.currentTime = Math.max(0, v.currentTime + (what === 'left' ? -10 : 10));
   else if (v.paused) v.play().catch(() => false); // sem o que tocar: fica pausado
   else v.pause();
+  return true;
+}
+
+/** O vídeo da página: { playing } ou null quando não há nenhum carregado. */
+function pageVideo() {
+  const v = [...document.querySelectorAll('video')].find(m => m.readyState > 0);
+  return v ? { playing: !v.paused && !v.ended } : null;
+}
+/** Volume só da página, de 0 a 1, mantido quando o vídeo troca. Sem número, volta ao da própria página. */
+function pageVolume(level) {
+  const all = () => document.querySelectorAll('video,audio');
+  const keep = m => { if (globalThis.orbitalsVolume != null && Math.abs(m.volume - globalThis.orbitalsVolume) > 0.004) m.volume = globalThis.orbitalsVolume; };
+  if (!globalThis.orbitalsKeep) {
+    globalThis.orbitalsKeep = true;
+    globalThis.orbitalsBefore = (all()[0] || { volume: 1 }).volume;
+    for (const ev of ['play', 'loadeddata', 'volumechange']) document.addEventListener(ev, e => keep(e.target), true); // evento de mídia não sobe: só na captura
+  }
+  const back = !Number.isFinite(level);
+  if (!back && globalThis.orbitalsVolume == null) globalThis.orbitalsBefore = (all()[0] || { volume: 1 }).volume;
+  globalThis.orbitalsVolume = back ? null : Math.max(0, Math.min(1, level));
+  for (const m of all()) { if (back) m.volume = globalThis.orbitalsBefore; else keep(m); }
   return true;
 }
 
@@ -204,4 +226,4 @@ function pageKeep() {
 const FOCUS_CSS = '[data-orbitals-focus]{outline:3px solid #fff!important;outline-offset:-1px!important;box-shadow:0 0 0 5px rgba(0,0,0,.55)!important;border-radius:6px}';
 const call = (fn, arg) => `(${fn.toString()})(${arg === undefined ? '' : JSON.stringify(arg)})`;
 
-module.exports = { pageMove, pageMedia, pageField, pageTapped, pageClick, pageSelect, pageCursor, pageScroll, pageCss, pageKeep, FOCUS_CSS, call };
+module.exports = { pageMove, pageMedia, pageVideo, pageVolume, pageField, pageTapped, pageClick, pageSelect, pageCursor, pageScroll, pageCss, pageKeep, FOCUS_CSS, call };

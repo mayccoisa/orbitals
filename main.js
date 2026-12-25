@@ -464,6 +464,7 @@ function createWindow() {
     if (decision === 'tray') {
       log('Window close -> minimized to system tray');
       win.hide();
+      fork.onTray(); // [FORK] vídeo no canto
       return;
     }
     if (decision === 'ask' && alive() && win.webContents) {
@@ -734,7 +735,7 @@ function onExit(info) {
   const quick = !!(info && !info.failedToStart && info.code !== -1 && !quitAt && runKind === 'game' && lastLaunch && info.ms < 5000);
   if (quick) { const def = CONSOLES.find(c => c.id === lastLaunch.systemId); info = { ...info, quick: true, emulatorName: (def && def.emulatorName) || 'The emulator', flatpakFix: flatpakFix(lastLaunch) }; log('Emulator closed right away:', info.emulatorName, 'code', info.code, info.ms + ' ms'); }
   if (quitAt) { log('game closed', Date.now() - quitAt, 'ms after Quit' + (Date.now() - quitAt > 2400 ? ' (had to be forced)' : '')); quitAt = 0; }
-  padwatch.stop(); homemenu.end(); if (info && (info.failedToStart || info.quick)) historyUndo(); else historyEnd();
+  padwatch.stop(); homemenu.end(); fork.onAppEnd(); /* [FORK] */ if (info && (info.failedToStart || info.quick)) historyUndo(); else historyEnd();
   if (coverTimer && coverTimer.keep) clearInterval(coverTimer.keep);
   // the emulator died inside the cover window: undo the temporary fullscreen too
   if (coverWindowed && alive()) { try { win.setFullScreen(false); } catch {} coverWindowed = false; }
@@ -2133,7 +2134,7 @@ handle('launch:app', async ({ appId, link }) => { coversForGame(); /* (beta.14) 
   const args = appId === 'stremio' && /^stremio:\/\/\/detail\/[^\s"]+$/.test(String(link || '')) ? [String(link)] : []; // a title from the museum's movie shelves opens on its page
   if (a.fullscreen !== false) { launching = true; try { await taskbarHide(); } finally { launching = false; } } // (beta.6; an app kept in a window keeps the taskbar. launching: a second press meanwhile is refused)
   else taskbarShow('an app in a window'); // (beta.10: still hidden from the last game, it stayed gone over the app's window)
-  let r; try { r = launcher.launchApp(a.path, onExit, args); } catch (e) { taskbarShow('the app did not start'); throw e; } runKind = 'app'; pendingPower = null;
+  let r; try { r = launcher.launchApp(a.path, onExit, args); } catch (e) { taskbarShow('the app did not start'); throw e; } runKind = 'app'; pendingPower = null; fork.onAppStart(appId); // [FORK] tempo de uso dos Apps
   // Media apps don't speak controller: drive the pointer from the pad and press the fullscreen key once the window is up.
   const meta = APPS.find(x => x.id === appId); if (meta && meta.name) launcher.setRunningName(meta.name);
   if (cfg.ui.homeMenu !== false) homemenu.begin({ systemId: 'media', exe: a.path, systemName: 'Media', title: meta ? meta.name : appId, hotkeys: {} });

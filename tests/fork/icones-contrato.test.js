@@ -50,7 +50,7 @@ test('ícones: a Atividade carrega o estilo dela junto, antes de aparecer, e abr
     } } };
     new Function('window', 'document', 'console', ler('fork/util/modulos-sob-demanda.js'))(w, doc, { warn() {} });
     assert.equal(await w.FORK_ACTIVITY.renderInto(), 'abriu');
-    assert.deepEqual(ordem, ['fork/activity/activity.css', 'fork/activity/dashboard.js']);
+    assert.deepEqual(ordem, ['fork/activity/activity.css', 'fork/activity/apps-usage.js', 'fork/activity/dashboard.js']);
   }
   const css = ler('fork/activity/activity.css');
   for (const c of ['fk-act-ico', 'fk-act-btn-ico', 'fk-act-dev-btn', 'fk-sess-cover', 'fk-retro-pill']) assert.ok(classes(css).has(c), c);

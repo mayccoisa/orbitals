@@ -14,6 +14,8 @@
   const ICON = {
     // [FORK] (ALLY-MODO-CONTROLE fatia 3) portátil visto de frente: tela no meio, direcional e botões nas laterais
     handheld: P('M2.5 9a3 3 0 0 1 3-3h13a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3h-13a3 3 0 0 1-3-3zM8 8.5h8v7H8zM4.8 12h1.4M5.5 11.3v1.4M18 11.2v.1M18.8 12.6v.1'),
+    corner: P('M4 6.5A1.5 1.5 0 0 1 5.5 5h13A1.5 1.5 0 0 1 20 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5zM12.5 8.5H17v4h-4.5z'), // [FORK] vídeo no canto
+    minus: P('M5 12h14'),
     tabHome: P('M4 10.8 12 4l8 6.8V19a1.5 1.5 0 0 1-1.5 1.5h-4.2v-5.3h-4.6v5.3H5.5A1.5 1.5 0 0 1 4 19z'),
     tabSettings: P('M12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6zM19.4 13.5l1.6 1.2-1.8 3.1-1.9-.6a7.4 7.4 0 0 1-1.6.9L15.3 20h-3.6l-.4-1.9a7.4 7.4 0 0 1-1.6-.9l-1.9.6-1.8-3.1 1.6-1.2a7 7 0 0 1 0-1.9L6 10.4l1.8-3.1 1.9.6c.5-.4 1-.7 1.6-.9L11.7 5h3.6l.4 1.9c.6.2 1.1.5 1.6.9l1.9-.6 1.8 3.1-1.6 1.2a7 7 0 0 1 0 1.9z'),
     tabPads: P('M6.5 8h11a4.5 4.5 0 0 1 4.3 5.8l-.9 3a2.6 2.6 0 0 1-4.3 1.1l-1.8-1.9H9.2l-1.8 1.9a2.6 2.6 0 0 1-4.3-1.1l-.9-3A4.5 4.5 0 0 1 6.5 8zM8 11v3M6.5 12.5h3M15.5 11.8h.01M17.5 13.2h.01'),
@@ -218,6 +220,8 @@
   const notesList = () => (guideNotes && guideNotes !== 'load' && Array.isArray(guideNotes.notes) ? guideNotes.notes : []);
 
   // [FORK] Amigos jogando no Guia: o main devolve o bloco pronto (guideBlock em main/fork/steam-friends.js).
+  // [FORK] vídeo no canto (docs/YOUTUBE-NO-CANTO-PLAN.md)
+  const corner = window.FORK_GUIDE_CORNER.create({ api: guideApi, changed: () => { if (open && (subView === 'corner' || (activeTab === 'home' && !subView))) renderSame(); }, failed: () => showToast('O vídeo não respondeu') });
   let guideFriends = null; // null: não pedido; 'load'; { show, label, friends }
   function loadGuideFriends() {
     if (guideFriends !== null || !guideApi || !guideApi.steamFriends) return;
@@ -588,6 +592,13 @@
   }
 
   // ---------- Build Interactive Blade Content ----------
+  /** [FORK] Linhas entraram ou saíram sozinhas: a seleção fica no mesmo item, não no mesmo número. */
+  function renderSame() {
+    const id = (rows[sel] || {}).id;
+    render();
+    const at = rows.findIndex(r => r.id === id);
+    if (at >= 0 && at !== sel) { sel = at; syncSelectionDom(false); }
+  }
   function render() {
     pads?.stop();
     if (subView !== 'ach') $('gameContext')?.replaceChildren?.();
@@ -1342,6 +1353,11 @@
         }
       ], 2);
 
+    } else if (subView === 'corner') {
+      const h = corner.title();
+      $('bladeTitle').textContent = h.title;
+      $('bladeSub').textContent = h.sub;
+      corner.rows({ addRow, addSep, leaveSubView });
     } else if (subView === 'mixer') {
       $('bladeTitle').textContent = 'Mídia e Mixer';
       $('bladeSub').textContent = sys.media && sys.media.active ? (sys.media.appName || 'Mídia ativa') : 'Volume por aplicativo';
@@ -1423,6 +1439,7 @@
         loadGuideNotes();
         addRow({ id: 'notes', icon: 'note', label: 'Anotações', badge: notesList().length ? String(notesList().length) : '', chevron: true, onChoose: () => openSubView('notes') });
         addSharedTopControls('vol-home', true);
+        corner.homeRow({ addRow, openSubView });
 
         const gameTiles = withAlly([
           {
@@ -1530,6 +1547,7 @@
       } else {
         // On Orbitals Game (any of the 3 layouts)
         addSharedTopControls('vol-home-shelf', true);
+        corner.homeRow({ addRow, openSubView });
 
         const shelfTiles = withAlly([
           {
@@ -2813,6 +2831,7 @@
     guideFriends = null;
     guideNotes = null;
     noteOpen = null;
+    corner.load();
 
     if (window.Sound && Sound.configure && info.sound) Sound.configure(info.sound);
     document.body.classList.remove('pointer');
@@ -2891,12 +2910,12 @@
     if (norm === 'up') return startRepeat('up', () => moveSel(-1));
     if (norm === 'down') return startRepeat('down', () => moveSel(1));
     if (norm === 'left') {
-      if (rows[sel] && rows[sel].kind === 'volume') return startRepeat('left', () => stepHorizontal(-1));
+      if (rows[sel] && rows[sel].onStep) return startRepeat('left', () => stepHorizontal(-1));
       if (rows[sel] && rows[sel]._grid) return startRepeat('left', () => moveGridHorizontal(-1));
       return;
     }
     if (norm === 'right') {
-      if (rows[sel] && rows[sel].kind === 'volume') return startRepeat('right', () => stepHorizontal(1));
+      if (rows[sel] && rows[sel].onStep) return startRepeat('right', () => stepHorizontal(1));
       if (rows[sel] && rows[sel]._grid) return startRepeat('right', () => moveGridHorizontal(1));
       if (rows[sel] && rows[sel].chevron && rows[sel].onChoose) return rows[sel].onChoose();
       return;

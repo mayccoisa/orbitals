@@ -103,7 +103,7 @@
     const btn = (id, label, def) => `<button type="button" class="fkc-btn" data-web="${id}" data-fx${def ? ' data-fx-default' : ''} data-fx-group="web" data-fx-id="web-${id}" data-fx-hints="ok:${t('Escolher')}">${label}</button>`;
     return `<div class="fkap-web-box a-${a.id}"><span class="fkap-web-ico">${ART[a.id]}</span><h2>${esc(a.name)}</h2>
       <p role="status">${esc(message || t('Abrindo…'))}</p>${state === 'error' ? `<div class="fkap-web-acts">${btn('retry', t('Tentar de novo'), true)}${btn('back', t('Voltar'))}</div>`
-        : state === 'note' ? `<div class="fkap-web-acts">${btn('force', t('Abrir assim mesmo'), true)}${btn('back', t('Voltar'))}</div>` : `<span class="fkap-web-load"></span><p class="fkap-web-tip">${a.tv ? t('View fecha.') : a.kind === 'browser' ? t('O analógico direito move o cursor, X abre as opções e View fecha.') : t('O analógico direito move o cursor, X pausa e View fecha.')}</p>`}</div>`;
+        : state === 'note' ? `<div class="fkap-web-acts">${btn('force', t('Abrir assim mesmo'), true)}${btn('back', t('Voltar'))}</div>` : `<span class="fkap-web-load"></span><p class="fkap-web-tip">${a.tv ? t('Y deixa o vídeo no canto e View fecha.') : a.kind === 'browser' ? t('O analógico direito move o cursor, X abre as opções e View fecha.') : a.corner ? t('O analógico direito move o cursor, X pausa, Y deixa o vídeo no canto e View fecha.') : t('O analógico direito move o cursor, X pausa e View fecha.')}</p>`}</div>`;
   }
   function openWeb(a, url) {
     closeWeb();
@@ -137,7 +137,7 @@
   }
   function onWebChanged(p) {
     if (!web || !p || p.id !== web.app.id) return;
-    if (p.state === 'closed') leaveWeb();
+    if (p.state === 'closed' || p.state === 'corner') leaveWeb();
     else if (p.state === 'error') fail(p.message);
     else if (p.state === 'note') ask('note', p.message);
     else if (p.state === 'ask') answer(p.ask || {});
@@ -154,6 +154,7 @@
     }
     if (w.close) { closeWeb(); return true; }
     if (w.menu) { menu(); return true; }
+    if (w.corner) { toCorner(); return true; }
     if (!w.key || (me.busy > 1 && w.key !== 'back')) return true; // direcional segurado: não empilha comando na página; o B sempre passa
     me.busy++;
     Promise.resolve(api().webKey(w.key)).then(r => { if (web === me && r && r.edit) type(r.edit); }, e => console.warn('[fork:web]', e.message)).finally(() => { me.busy--; });
@@ -211,6 +212,12 @@
       me.typing = false; syncWeb();
       if (v) api().webOpen(me.app.id, false, v);
     }
+  }
+  /** Y: o vídeo aberto vai para o canto e a tela do Orbitals volta. */
+  async function toCorner() {
+    const me = web, r = await Promise.resolve(api().webCorner()).catch(e => { console.warn('[fork:web]', e.message); return null; });
+    if (web !== me || !r || !r.empty) return;
+    await root.FORK_CONFIRM.pick({ title: t('Nenhum vídeo aberto'), text: t('Comece um vídeo e aperte Y para deixar ele no canto da tela.'), options: [{ id: 'ok', label: t('Entendi') }] });
   }
   async function type(edit) {
     const me = web;

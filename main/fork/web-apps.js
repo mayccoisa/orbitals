@@ -12,12 +12,13 @@ const { toUrl } = require('./web-browser');
 const TV_UA = 'Mozilla/5.0 (SMART-TV; Linux; Tizen 6.0) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/4.0 Chrome/108.0.0.0 TV Safari/537.36';
 // site: página comum. B volta uma página, o analógico direito move o cursor e o texto entra pelo teclado na tela.
 // spatial: o site não entende bem as setas, então o Orbitals anda pelos itens (web-nav.js).
+// corner: endereço de quem está com um vídeo aberto, que pode ir para o canto (web-corner.js).
 // edge: motor do Edge. hosts com ponto na frente valem para o domínio inteiro; sem hosts, qualquer endereço (Navegador).
 const edge = { edge: true, site: true, spatial: true };
 const APPS = {
-  youtube: { url: 'https://www.youtube.com/tv', ua: TV_UA, hosts: ['www.youtube.com', 'youtube.com', 'consent.youtube.com', 'accounts.google.com', 'accounts.youtube.com'] },
+  youtube: { url: 'https://www.youtube.com/tv', ua: TV_UA, corner: /#\/(watch|shorts)/, hosts: ['www.youtube.com', 'youtube.com', 'consent.youtube.com', 'accounts.google.com', 'accounts.youtube.com'] },
   ytmusic: { url: 'https://music.youtube.com/', site: true, spatial: true, hosts: ['music.youtube.com', 'www.youtube.com', 'consent.youtube.com', 'accounts.google.com', 'accounts.youtube.com', 'myaccount.google.com'] },
-  stremio: { url: 'https://web.stremio.com/', site: true, spatial: true, server: true, hosts: ['web.stremio.com'] },
+  stremio: { url: 'https://web.stremio.com/', site: true, spatial: true, server: true, corner: /#\/player\//, hosts: ['web.stremio.com'] },
   netflix: { ...edge, url: 'https://www.netflix.com/browse', hosts: ['.netflix.com'] },
   prime: { ...edge, url: 'https://www.primevideo.com/', hosts: ['.primevideo.com', '.amazon.com', '.amazon.com.br'] },
   disney: { ...edge, url: 'https://www.disneyplus.com/', hosts: ['.disneyplus.com'] },
@@ -37,12 +38,15 @@ function allowed(app, url) {
   } catch { return false; }
 }
 
-function createWebApps({ getWin, onChanged = () => {}, log = () => {}, WebContentsView = null, keepAwake = () => {}, server = null, edge: engine = null, browser = null }) {
+function createWebApps({ getWin, onChanged = () => {}, log = () => {}, WebContentsView = null, keepAwake = () => {}, server = null, edge: engine = null, browser = null, corner = null, onUse = () => {} }) {
   let cur = null; // { id, app, page, win, state, shown, wanted, pointer, asks }
 
   const emit = (id, state, extra) => onChanged({ id, state, ...extra });
   const alive = c => !!(c && c.page && c.page.alive());
   const live = () => alive(cur) && cur.shown;
+
+  /** Tempo de uso (D9): conta com a página à mostra, na tela cheia ou no canto. */
+  function used(c, on) { if (c && !!c.used !== on) { c.used = on; onUse(c.id, on); } }
 
   // Toque ou clique na página leva o foco do Windows para ela, e aí o controle para de chegar ao Orbitals. O foco volta
   // logo depois do clique; se ele caiu num campo de texto, a tela abre o teclado.
@@ -65,6 +69,7 @@ function createWebApps({ getWin, onChanged = () => {}, log = () => {}, WebConten
     const mine = f => (...a) => { if (cur === me) f(...a); };
     return {
       load: mine(() => {
+        if (me.corner) soft(me);
         if (me.state === 'ready') { if (me.shown) me.page.focusShell(); return; } // outra página do mesmo site (login)
         me.state = 'ready';
         show(me);
@@ -87,6 +92,7 @@ function createWebApps({ getWin, onChanged = () => {}, log = () => {}, WebConten
     if (!app || (app.edge && !engine)) return { ok: false, error: t('App desconhecido.') };
     const target = app.browser ? toUrl(url) : app.url;
     if (!target) return { ok: false, error: t('Escreva um endereço ou uma busca.') };
+    if (cur && cur.id === id && alive(cur) && cur.corner) return fromCorner();
     if (cur && cur.id === id && alive(cur)) { if (app.browser) cur.page.load(target); visible({ on: true }); return { ok: true, state: cur.state }; }
     close();
     const win = getWin();
@@ -119,10 +125,11 @@ function createWebApps({ getWin, onChanged = () => {}, log = () => {}, WebConten
   }
 
   function show(c) {
-    if (!alive(c)) return;
+    if (!alive(c) || c.corner) return;
     const on = c.wanted && c.state === 'ready';
     if (c.app.edge) { if (c.shown !== on) c.page.show(on); } else c.page.show(c.wanted); // a do Edge é uma janela: só aparece pronta
     c.shown = on;
+    used(c, on);
     if (on) c.page.focusShell();
   }
   /** Janela do Orbitals por cima: a página some sem fechar e sem perder o ponto do vídeo. */
@@ -131,6 +138,77 @@ function createWebApps({ getWin, onChanged = () => {}, log = () => {}, WebConten
     cur.wanted = !!on;
     show(cur);
     return { ok: true };
+  }
+
+  // ---- vídeo no canto (docs/YOUTUBE-NO-CANTO-PLAN.md) ----
+  const soft = c => c.page.run(nav.pageVolume, corner.prefs().volume / 100).catch(e => log('[fork:canto] volume', e.message));
+  const video = c => c.page.run(nav.pageVideo).catch(e => { log('[fork:canto] vídeo', e.message); return null; });
+
+  /** Leva o vídeo aberto para o canto. playing: só se ele estiver tocando. */
+  async function toCorner({ playing = false } = {}) {
+    const me = cur;
+    if (!corner || !alive(me) || me.state !== 'ready' || !me.app.corner) return { ok: false };
+    if (me.corner) return { ok: true };
+    if (me.going) return me.going;
+    return (me.going = (async () => {
+      const v = me.app.corner.test(me.page.url()) ? await video(me) : null;
+      if (cur !== me || !v || (playing && !v.playing)) return { ok: false, empty: true };
+      const win = await corner.open(me.win);
+      if (cur !== me) { corner.close(); return { ok: false }; }
+      me.corner = { hidden: false };
+      me.shown = me.pointer = false;
+      me.page.moveTo(win);
+      corner.show(true);
+      used(me, true);
+      emit(me.id, 'corner');
+      if (me.app.site) me.page.run(nav.pageCursor).catch(e => log('[fork:canto] cursor', e.message));
+      await soft(me);
+      return { ok: true };
+    })().catch(e => { log('[fork:canto] não abriu:', e.message); return { ok: false }; }).finally(() => { me.going = null; }));
+  }
+  function fromCorner() {
+    const me = cur;
+    me.corner = null;
+    me.wanted = true;
+    me.page.moveTo(null);
+    corner.close();
+    me.page.run(nav.pageVolume, null).catch(e => log('[fork:canto] volume', e.message));
+    show(me);
+    emit(me.id, 'ready');
+    return { ok: true, state: 'ready' };
+  }
+  /** Um jogo abriu: o vídeo que está tocando vai para o canto; o resto fecha, para não ficar tocando por trás. */
+  async function gameStarted() {
+    const me = cur;
+    if (!me || me.corner) { if (me) corner.raise(); return; }
+    const r = await toCorner({ playing: true });
+    if (!r.ok && cur === me) close();
+  }
+  async function cornerState() {
+    const me = cur;
+    if (!alive(me) || !me.corner) return { on: false };
+    const v = await video(me);
+    return { on: true, id: me.id, hidden: me.corner.hidden, playing: !!(v && v.playing), ...corner.prefs() };
+  }
+  /** Pedidos do Guia: playpause, hide, show, close, volume (0 a 100), corner e size. */
+  async function cornerDo({ action, value } = {}) {
+    const me = cur;
+    if (!alive(me) || !me.corner) return { on: false };
+    if (action === 'close') { close(); return { on: false }; }
+    if (action === 'playpause') await me.page.run(nav.pageMedia, 'playpause').catch(e => log('[fork:canto] tocar', e.message));
+    else if (action === 'hide' || action === 'show') { // escondido não toca: som sem imagem pareceria defeito
+      const hide = action === 'hide';
+      me.corner.hidden = hide;
+      await me.page.run(nav.pageMedia, hide ? 'pause' : 'play').catch(e => log('[fork:canto] tocar', e.message));
+      if (cur !== me || !me.corner) return { on: false };
+      if (me.corner.hidden !== hide) return cornerState(); // outro pedido chegou no meio: vale o último
+      corner.show(!hide);
+      used(me, !hide);
+    } else if (action === 'volume' || action === 'corner' || action === 'size') {
+      await corner.set({ [action]: value });
+      if (action === 'volume' && cur === me && me.corner) await soft(me);
+    }
+    return cornerState();
   }
 
   function press(page, name) {
@@ -273,16 +351,18 @@ function createWebApps({ getWin, onChanged = () => {}, log = () => {}, WebConten
     cur = null;
     clearTimeout(c.tap);
     keepAwake(false);
+    used(c, false);
     if (c.app.server && server) server.stop();
     try {
       if (!c.win.isDestroyed()) for (const ev of ['did-navigate', 'render-process-gone']) c.win.webContents.removeListener(ev, c.onReload);
       c.page.close();
     } catch (e) { log('[fork:web] fechar', e.message); }
+    if (c.corner) corner.close();
     emit(c.id, state, message ? { message } : {});
     return { ok: true };
   }
 
-  return { open, visible, key, point, text, answer, go, browserState, favorite, clear, close: () => close(), dispose: () => { close(); if (engine) engine.dispose(); } };
+  return { toCorner: () => toCorner(), gameStarted, cornerRaise: () => { if (cur && cur.corner) corner.raise(); }, cornerState, cornerDo, open, visible, key, point, text, answer, go, browserState, favorite, clear, close: () => close(), dispose: () => { close(); if (engine) engine.dispose(); } };
 }
 
 module.exports = { createWebApps, allowed, APPS, KEYS };

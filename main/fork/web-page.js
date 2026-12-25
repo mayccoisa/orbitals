@@ -31,12 +31,13 @@ function createShellPage({ id, app, win, allowed, on, log, WebContentsView }) {
   const View = WebContentsView || require('electron').WebContentsView;
   const view = new View({ webPreferences: { partition: 'persist:orbitals-' + id, nodeIntegration: false, contextIsolation: true, sandbox: true, backgroundThrottling: false, spellcheck: false } });
   const wc = view.webContents;
-  let added = false, painted = false;
+  let added = false, painted = false, small = null; // small: a janela do canto, enquanto a página está nela
   const alive = () => !wc.isDestroyed();
   const load = url => wc.loadURL(url).catch(e => { if (e.code !== 'ERR_ABORTED') log('[fork:web]', id, e.code || e.message); });
   function fit() {
-    if (!alive() || win.isDestroyed()) return;
-    const { width, height } = win.getContentBounds();
+    const at = small || win;
+    if (!alive() || at.isDestroyed()) return;
+    const { width, height } = at.getContentBounds();
     view.setBounds({ x: 0, y: 0, width, height });
   }
 
@@ -61,7 +62,7 @@ function createShellPage({ id, app, win, allowed, on, log, WebContentsView }) {
   wc.on('did-fail-load', (_ev, code, _desc, _url, isMainFrame) => { if (isMainFrame && code !== -3) on.fail(code); }); // -3: navegação trocada por outra
   wc.on('render-process-gone', () => on.gone());
   wc.on('input-event', (_ev, i) => { if (/^(mouseUp|gestureTap|touchEnd)$/.test(i.type)) on.tap(); });
-  if (!app.site) wc.on('focus', () => { if (!win.isDestroyed()) win.webContents.focus(); });
+  if (!app.site) wc.on('focus', () => { if (!small && !win.isDestroyed()) win.webContents.focus(); });
   wc.on('destroyed', () => on.closed()); // a própria página se fechou ("Sair do YouTube")
 
   return {
@@ -69,6 +70,19 @@ function createShellPage({ id, app, win, allowed, on, log, WebContentsView }) {
     load, alive,
     show(on) { if (on) fit(); view.setVisible(on); },
     focusShell: () => { if (!win.isDestroyed()) win.webContents.focus(); },
+    url: () => wc.getURL(),
+    /** Troca de janela sem recarregar: o vídeo segue do mesmo ponto. Sem janela, volta para a do Orbitals. */
+    moveTo(to) {
+      const from = small || win, next = to || win;
+      if (!alive() || from === next || next.isDestroyed()) return false;
+      if (!from.isDestroyed()) { from.removeListener('resize', fit); from.contentView.removeChildView(view); }
+      small = to || null;
+      next.contentView.addChildView(view);
+      next.on('resize', fit);
+      fit();
+      view.setVisible(true);
+      return true;
+    },
     loading: () => wc.isLoadingMainFrame(),
     canBack: () => wc.navigationHistory.canGoBack(),
     back: () => wc.navigationHistory.goBack(),
@@ -78,7 +92,8 @@ function createShellPage({ id, app, win, allowed, on, log, WebContentsView }) {
     insert: v => wc.insertText(v),
     erase: async () => wc.delete(),
     close() {
-      if (!win.isDestroyed()) { win.removeListener('resize', fit); if (added) win.contentView.removeChildView(view); }
+      const at = small || win;
+      if (!at.isDestroyed()) { at.removeListener('resize', fit); if (added) at.contentView.removeChildView(view); }
       if (alive()) wc.close();
     }
   };
