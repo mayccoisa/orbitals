@@ -9,7 +9,7 @@ const { t } = require('./i18n');
 const { isInside } = require('./util/safe-path');
 const { createCoverResolver } = require('./achievement-covers');
 const { createIconCache, createFileWatcher, fetchRarity, statsFiles } = require('./steam-achievement-watch');
-const { hunterLevel, uniqueGames, createEnricher } = require('./achievement-extras');
+const { hunterLevel, uniqueGames, betterGame, steamTwinId, createEnricher } = require('./achievement-extras');
 
 const text = (v, max = 512) => String(v == null ? '' : v).slice(0, max);
 const normKey = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
@@ -182,26 +182,46 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
     serial = serial.catch(error => log('[fork:achievements] Previous write:', error.message)).then(() => fsx.writeJsonAtomic(stateFile, { version: 1, games: [...games.values()] }));
     return serial;
   }
-  function libraryMatch(game) {
-    const targetTitle = normKey(game && game.title);
-    let titleFallback = null;
+  // A Biblioteca indexada numa passada só: casar cada registro percorrendo tudo travava o app por até 0,9 s. Vale até o fim
+  // do mesmo giro do Node, então nunca fica velha.
+  let index = null;
+  function libraryIndex() {
+    if (index) return index;
+    const ix = { steam: new Map(), store: new Map(), id: new Map(), title: new Map() };
+    const first = (map, key, value) => { if (key && !map.has(key)) map.set(key, value); };
+    let order = 0;
     for (const shelf of getShelves() || []) for (const item of shelf.games || []) {
-      const steamId = String(item.appid || ((item.id || '').match(/steam[-_:](\d+)/i) || [])[1] || '');
-      const providerId = String(item.id || '').replace(/^(?:pc:)?(?:steam|epic|gog)[-_:]/i, '');
-      if ((game.provider === 'Steam' && steamId === game.providerGameId) ||
-        (game.provider.toLowerCase() === String(item.source).toLowerCase() && providerId === game.providerGameId) || item.id === game.libraryId) return { item, shelf };
-      if (targetTitle && normKey(item.title) === targetTitle) {
-        const hasArt = !!(item.art && (item.art.front || item.art.hero) || (item.info && item.info.bg));
-        if (!titleFallback || (!titleFallback.hasArt && hasArt)) titleFallback = { item, shelf, hasArt };
-      }
+      const hit = { item, shelf, order: order++ };
+      first(ix.steam, String(item.appid || ((item.id || '').match(/steam[-_:](\d+)/i) || [])[1] || ''), hit);
+      first(ix.store, `${String(item.source).toLowerCase()}|${String(item.id || '').replace(/^(?:pc:)?(?:steam|epic|gog)[-_:]/i, '')}`, hit);
+      first(ix.id, item.id, hit);
+      const title = normKey(item.title);
+      hit.hasArt = !!(item.art && (item.art.front || item.art.hero) || (item.info && item.info.bg));
+      const same = title && ix.title.get(title);
+      if (title && (!same || (!same.hasArt && hit.hasArt))) ix.title.set(title, hit);
     }
-    return titleFallback ? { item: titleFallback.item, shelf: titleFallback.shelf } : null;
+    setImmediate(() => { index = null; });
+    return index = ix;
   }
-  function findGame(id) { return games.get(id) || [...games.values()].find(g => {
-    // O vínculo persistido já é suficiente, mesmo durante a primeira varredura da biblioteca.
-    if (g.libraryId === id) return true;
-    const match = libraryMatch(g); return match && match.item.id === id;
-  }); }
+  function libraryMatch(game) {
+    if (!game) return null;
+    const ix = libraryIndex();
+    const exact = [game.provider === 'Steam' && ix.steam.get(String(game.providerGameId)), ix.store.get(`${game.provider.toLowerCase()}|${game.providerGameId}`), game.libraryId && ix.id.get(game.libraryId)]
+      .filter(Boolean).sort((a, b) => a.order - b.order)[0];
+    const hit = exact || ix.title.get(normKey(game.title));
+    return hit ? { item: hit.item, shelf: hit.shelf } : null;
+  }
+  // O mesmo jogo pode ter mais de um registro (o da Steam e o importado): toda tela mostra o mesmo, pela regra de betterGame
+  function findGame(id) {
+    if (games.has(id)) return games.get(id);
+    let best = null;
+    for (const g of games.values()) {
+      // O vínculo persistido já é suficiente, mesmo durante a primeira varredura da biblioteca.
+      if (g.libraryId !== id) { const match = libraryMatch(g); if (!match || match.item.id !== id) continue; }
+      if (betterGame(g, best)) best = g;
+    }
+    return best || undefined;
+  }
   async function publicGame(g) {
     const match = libraryMatch(g);
     const cover = await covers.resolve(g, match && match.item);
@@ -586,7 +606,8 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
     await load();
     try { await refreshGame(id); } catch (error) { log('[fork:achievements] Native source:', error.message); }
     if (session !== active || !settings.tracking) return;
-    const g = findGame(id);
+    const shown = findGame(id);
+    const g = (shown && games.get(`Steam:${steamTwinId(shown)}`)) || shown; // o vigia lê a Steam, mesmo se o importado tem mais conquistas
     active.key = g ? (g.provider === 'Steam' ? g.key : '') : (steamAppIdOf(id) ? `Steam:${steamAppIdOf(id)}` : '');
     if (!active.key) {
       if (diagnostics) diagnostics.warn('achievement.session.no_steam_game', { id, found: !!g, provider: g && g.provider });
@@ -627,20 +648,17 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
   }
   async function summaryMap() {
     await load();
-    const byId = {};
-    const byAppId = {};
-    const byTitle = {};
+    const best = { byId: new Map(), byAppId: new Map(), byTitle: new Map() };
+    const put = (map, key, g) => { if (key && betterGame(g, map.get(key))) map.set(key, g); };
     for (const g of games.values()) {
-      const s = stats(g);
-      if (!s.total) continue;
-      const entry = { earned: s.earned, total: s.total };
+      if (!stats(g).total) continue;
       const match = libraryMatch(g);
-      if (match && match.item && match.item.id) byId[match.item.id] = entry;
-      if (g.providerGameId) byAppId[String(g.providerGameId)] = entry;
-      const nt = normKey(g.title);
-      if (nt && (!byTitle[nt] || s.total > byTitle[nt].total)) byTitle[nt] = entry;
+      put(best.byId, match && match.item && match.item.id, g);
+      put(best.byAppId, g.providerGameId && String(g.providerGameId), g);
+      put(best.byTitle, normKey(g.title), g);
     }
-    return { byId, byAppId, byTitle };
+    const plain = map => Object.fromEntries([...map].map(([key, g]) => { const s = stats(g); return [key, { earned: s.earned, total: s.total }]; }));
+    return { byId: plain(best.byId), byAppId: plain(best.byAppId), byTitle: plain(best.byTitle) };
   }
   async function getSettings() { await load(); return cleanSettings(settings); }
   function stop() { enricher.stop(); clearInterval(pollTimer); pollTimer = null; if (session && session.watcher) session.watcher.stop(); session = null; }

@@ -22,16 +22,20 @@ function hunterLevel(tiers) {
 const steamTwinId = g => ((g.provider === 'Steam' || g.provider === 'Local') && /^\d{1,10}$/.test(String(g.providerGameId || '')) ? String(g.providerGameId) : '');
 const earnedOf = g => g.achievements.reduce((n, a) => n + (a.unlocked ? 1 : 0), 0);
 
-/** O mesmo jogo na Steam e no histórico conta uma vez: fica o que tem mais conquistas ganhas; no empate, o da Steam. */
+/** Entre dois registros do mesmo jogo vale o que tem mais conquistas ganhas; no empate, o da Steam. */
+function betterGame(g, cur) {
+  if (!cur) return true;
+  const mine = earnedOf(g), its = earnedOf(cur);
+  return mine > its || (mine === its && g.provider === 'Steam' && cur.provider !== 'Steam');
+}
+
+/** O mesmo jogo na Steam e no histórico conta uma vez. */
 function uniqueGames(list) {
   const best = new Map();
-  const seen = new Map();
   for (const g of list) {
     const id = steamTwinId(g);
     if (!id) continue;
-    const mine = { g, earned: earnedOf(g) };
-    const cur = seen.get(id);
-    if (!cur || mine.earned > cur.earned || (mine.earned === cur.earned && g.provider === 'Steam')) { seen.set(id, mine); best.set(id, g); }
+    if (betterGame(g, best.get(id))) best.set(id, g);
   }
   return list.filter(g => { const id = steamTwinId(g); return !id || best.get(id) === g; });
 }
@@ -122,4 +126,4 @@ function createEnricher({ getGames, readIcons, fetchRarity, isBusy = () => false
   return { run, stop: () => { stopped = true; } };
 }
 
-module.exports = { hunterLevel, uniqueGames, createEnricher, steamTwinId, TROPHY_POINTS };
+module.exports = { hunterLevel, uniqueGames, betterGame, createEnricher, steamTwinId, TROPHY_POINTS };

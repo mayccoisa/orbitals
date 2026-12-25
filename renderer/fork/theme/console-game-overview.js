@@ -111,13 +111,15 @@
   // Cartão da Visão geral (parte pura, testada); sem dado, o cartão continua e diz que está vazio
   const none = (value, sub) => ({ empty: true, value, sub });
   const msOf = x => (Number(x) < 1e12 ? Number(x) * 1000 : Number(x));
+  const TIERS = ['platinum', 'gold', 'silver', 'bronze'];
+  const tierLabel = ([k, n]) => (k === 'platinum' ? (n ? t('Platina') : '') : k === 'gold' ? t('Ouro {n}', { n }) : k === 'silver' ? t('Prata {n}', { n }) : t('Bronze {n}', { n }));
   function panelData(id, d) {
     const { activity, achievements: a, captures: c, chart = [], when = String, dur = String } = d || {};
     if (id === 'achievements') {
       if (!(a && a.total)) return none(t('Sem conquistas'), t('Este jogo não tem conquistas nesta fonte.'));
       const n = Number(a.earned) || 0, pct = Math.floor(n / a.total * 100);
       const last = (a.achievements || []).filter(x => x && x.unlocked && x.unlockedAt).sort((x, y) => msOf(y.unlockedAt) - msOf(x.unlockedAt))[0];
-      return { value: t('{n} de {total}', { n, total: a.total }), small: pct + '%', bar: pct, sub: last ? t('Última: {nome} · {quando}', { nome: last.name, quando: when(msOf(last.unlockedAt)) }) : '' };
+      return { value: t('{n} de {total}', { n, total: a.total }), small: pct + '%', bar: pct, ...(a.tiers ? { tiers: TIERS.map(k => [k, Number(a.tiers[k]) || 0]) } : {}), sub: last ? t('Última: {nome} · {quando}', { nome: last.name, quando: when(msOf(last.unlockedAt)) }) : '' };
     }
     if (id === 'activity') {
       const n = Number(activity && activity.sessions) || 0, week = chart.reduce((x, b) => x + b.sec, 0);
@@ -130,17 +132,18 @@
     return { value: String(n), sub: at ? t('última {quando}', { quando: when(at) }) : '', thumbs: items.map(x => x.thumbUrl || (x.kind === 'video' ? '' : x.url)).filter(Boolean).slice(0, 2) };
   }
 
-  function paintPanel(owner, x, p, esc) {
+  function paintPanel(owner, x, p, esc, trophy) {
     const el = owner.el.querySelector(`[data-gcard="${x.id}"]`);
     if (!el) return;
-    const head = headHtml(x, esc);
+    const tiers = p.tiers && trophy ? `<span class="fkg-pn-tiers" aria-hidden="true">${p.tiers.map(([k, n]) => `<span class="${n ? '' : 'is-none'}" data-tier="${k}">${trophy(k)}${n}</span>`).join('')}</span>` : '';
+    const head = tiers ? `<span class="fkg-pn-top">${headHtml(x, esc)}${tiers}</span>` : headHtml(x, esc);
     const v = `<span class="fkg-pn-v">${esc(p.value)}${p.small ? `<small>${esc(p.small)}</small>` : ''}</span>`, sub = p.sub ? `<span class="fkg-pn-s">${esc(p.sub)}</span>` : '';
     const col = `<span class="fkg-pn-col">${head}<span>${v}${sub}</span></span>`;
     el.innerHTML = p.chart ? `${col}<span class="fkg-week" aria-hidden="true">${p.chart.map(b => `<span${b.today ? ' class="is-today"' : ''}><b style="height:${b.pct}%"></b><i>${esc(b.ini)}</i></span>`).join('')}</span>`
       : p.thumbs ? col + p.thumbs.map(u => `<img src="${esc(u)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`).join('')
       : `${head}<span>${v}${p.empty ? '' : `<span class="fkg-card-bar"><span style="width:${p.bar}%"></span></span>`}${sub}</span>`;
     el.classList.toggle('is-empty', !!p.empty);
-    el.setAttribute('aria-label', [x.label, p.value, p.sub].filter(Boolean).join(', '));
+    el.setAttribute('aria-label', [x.label, p.value, ...(p.tiers || []).map(tierLabel), p.sub].filter(Boolean).join(', '));
   }
 
   // Preenche a linha de tempo, os cartões e os números das abas; nada aqui segura a abertura da página
@@ -170,7 +173,7 @@
       // a semana termina hoje; a inicial do dia vai embaixo da barra e hoje se destaca pela cor do texto
       const chart = (buildDayChart ? buildDayChart(recent, 7, Date.now()) : []).map((b, i, all) => Object.assign(b, { ini: new Date(b.day).toLocaleDateString(LOC(), { weekday: 'narrow' }).toUpperCase(), today: i === all.length - 1 }));
       const data = { activity, achievements, captures, chart, when: low, dur: fmtDuration };
-      tabs.filter(x => PANELS.includes(x.id)).forEach(x => paintPanel(owner, x, panelData(x.id, data), esc));
+      tabs.filter(x => PANELS.includes(x.id)).forEach(x => paintPanel(owner, x, panelData(x.id, data), esc, h.tierTrophy));
       mark('achievements', achievements && achievements.total ? `${Number(achievements.earned) || 0}/${achievements.total}` : 0);
       mark('activity', Number(activity && activity.sessions) || 0);
       mark('captures', (captures && (captures.totalFiltered || (captures.items || []).length)) || 0);
@@ -183,6 +186,26 @@
     if (!((g.art || {}).manual || []).length) once('manualN', () => api.manualsGet && api.manualsGet(g.id)).then(m => { if (!(m && m.custom)) mark('manual', 0); });
   }
 
-  root.FORK_CONSOLE_GAME_OVERVIEW = Object.assign({ stageHtml, fillStage, longDate, markTab }, TR);
+  // Conquista nova com a página aberta: o cartão, o número da aba e a lista mudam juntos, sem tirar o foco de onde está
+  function watchAch(owner, h, reload) {
+    const api = (root.boxshelf || {}).fork;
+    if (!api || !api.onAchievementsChanged) return () => {};
+    let timer = null;
+    const off = api.onAchievementsChanged(() => {
+      clearTimeout(timer);
+      timer = setTimeout(async () => {
+        try {
+          const old = await owner.cache.get('ach'), now = await h.loadAch();
+          if (!h.isCurrent() || !now || (old && old.earned === now.earned && old.total === now.total)) return;
+          owner.cache.set('ach', Promise.resolve(now));
+          fillStage(owner, h);
+          reload();
+        } catch (e) { console.warn('[fork:console-game] conquistas:', e && e.message); }
+      }, 300);
+    });
+    return () => { clearTimeout(timer); if (typeof off === 'function') off(); };
+  }
+
+  root.FORK_CONSOLE_GAME_OVERVIEW = Object.assign({ stageHtml, fillStage, watchAch, longDate, markTab }, TR);
   if (typeof module !== 'undefined' && module.exports) module.exports = Object.assign({ relDay, longDate, kickerParts, actionIds, panelData, tabsHtml, markTab, stageHtml }, TR);
 })(typeof window !== 'undefined' ? window : globalThis);
