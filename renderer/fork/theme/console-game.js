@@ -322,7 +322,7 @@
     const shId = String((owner.shelf && owner.shelf.id) || '').toLowerCase();
     return (shId === 'ps3' || shId === 'x360') && api && api.achievementsRefreshGame ? api.achievementsRefreshGame(id) : cached;
   };
-  const stageHelpers = () => ({ esc, gameInfo, platName, tabs: tabsOf(st.game), loadAch: loadAch(), isFavorite, hasMenu: !!gmenu(), config: () => (st && st.ctx.getConfig ? st.ctx.getConfig() : null), once, fmtDuration, fmtWhen, buildDayChart, findVaultEntry, setPanel, isCurrent: owner => st === owner });
+  const stageHelpers = () => ({ esc, tierTrophy, gameInfo, platName, tabs: tabsOf(st.game), loadAch: loadAch(), isFavorite, hasMenu: !!gmenu(), config: () => (st && st.ctx.getConfig ? st.ctx.getConfig() : null), once, fmtDuration, fmtWhen, buildDayChart, findVaultEntry, setPanel, isCurrent: owner => st === owner });
   function shellHtml() {
     return `<div class="fkg-bg" aria-hidden="true"><div class="fkg-art"></div></div><div class="fkg-scroll">
       ${ov() ? ov().stageHtml(st, stageHelpers()) : `<h1 class="fkg-title" id="fkg-title">${esc(st.game.title)}</h1>`}
@@ -778,7 +778,16 @@
     mountEl.appendChild(el);
     if (root.FORK_RECOMP) root.FORK_RECOMP.wire(el, game);
     engine.pushLayer(el, onAction, 'game');
-    if (ov()) ov().fillStage(st, Object.assign(stageHelpers(), { isCurrent: isLive(st) }));
+    if (ov()) {
+      const h = Object.assign(stageHelpers(), { isCurrent: isLive(st) }), owner = st;
+      ov().fillStage(st, h);
+      st.offAch = ov().watchAch(st, h, () => {
+        if (owner.tab !== 'achievements') return;
+        const f = engine.focused(), id = f && f.closest('.fkg-panel') && f.getAttribute('data-fx-id');
+        loadTab('achievements');
+        if (id) owner.cache.get('ach').then(() => { const el2 = h.isCurrent() && owner.el.querySelector(`.fkg-panel [data-fx-id="${CSS.escape(id)}"]`); if (el2) engine.focus(el2, 'restore'); });
+      });
+    }
     engine.focus(el.querySelector('[data-play]'), 'restore');
     setTab(initialTab, 'open');
     if (root.FORK_MODS_CLOUD && root.FORK_MODS_CLOUD.offer && !isNi(game)) { // mods que outro aparelho enviou para a conta (MODS-NUVEM-PLAN, D5)
@@ -802,6 +811,7 @@
     }
     const { el, engine, opener, ctx, offFocus } = st;
     if (typeof offFocus === 'function') offFocus();
+    if (st.offAch) st.offAch();
     if (ov()) ov().stopPreview(st);
     stopVideo(st);
     st = null;

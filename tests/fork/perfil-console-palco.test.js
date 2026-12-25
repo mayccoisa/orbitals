@@ -92,6 +92,8 @@ test('cartão sem dado continua na tela e diz que está vazio; com dado mostra o
   assert.equal(ov.panelData('captures', { captures: { totalFiltered: 0, items: [] } }).empty, true);
   const ach = ov.panelData('achievements', { achievements: { earned: 19, total: 20, achievements: [{ name: 'Antiga', unlocked: true, unlockedAt: 1000 }, { name: 'Mestre da arena', unlocked: true, unlockedAt: 2000 }, { name: 'Bloqueada', unlocked: false }] }, when: () => 'há 4 dias' });
   assert.deepEqual(ach, { value: '19 de 20', small: '95%', bar: 95, sub: 'Última: Mestre da arena · há 4 dias' });
+  // o cartão separa por nível (dono, 25/12/2026); fonte sem nível continua só com o total
+  assert.deepEqual(ov.panelData('achievements', { achievements: { earned: 26, total: 26, tiers: { platinum: 1, gold: 2, silver: 5, bronze: 19, totalGold: 2 } } }).tiers, [['platinum', 1], ['gold', 2], ['silver', 5], ['bronze', 19]]);
   const act = ov.panelData('activity', { activity: { sessions: 11, totalSec: 67980 }, chart: [{ sec: 3600 }, { sec: 7200 }], dur: s => `${s / 3600} h` });
   assert.equal(act.value, '18.883333333333333 h');
   assert.equal(act.sub, '11 sessões · esta semana 3 h');

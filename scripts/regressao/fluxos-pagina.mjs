@@ -121,6 +121,41 @@ async function semDados(page, h) {
   } finally { await page.setViewportSize(antes); await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); }
 }
 
+// Bug do dono (25/12/2026): 26/26 fora do jogo e 25/26 dentro, sem atualizar. O main responde 25 e depois 26 pelo mesmo canal.
+async function conquistaChega(page, h) {
+  const { app } = h, canal = 'fork:achievements:game', antes = page.viewportSize() || await page.evaluate('({ width: innerWidth, height: innerHeight })');
+  const responder = n => app.evaluate(({ ipcMain, BrowserWindow }, { canal: c, n: ganhas }) => {
+    const mapa = ipcMain._invokeHandlers;
+    if (!global.__e2eAch) global.__e2eAch = mapa.get(c);
+    if (!ganhas) { mapa.set(c, global.__e2eAch); global.__e2eAch = null; return; }
+    const achievements = Array.from({ length: 26 }, (_, i) => ({ id: 'A' + i, name: 'Conquista ' + i, description: '', unlocked: i < ganhas, unlockedAt: i < ganhas ? 1787705287000 + i : null, rarity: i < 2 ? 5 : i < 7 ? 20 : 60, icon: '' }));
+    mapa.set(c, async () => ({ ok: true, data: { key: 'x', title: 'x', earned: ganhas, total: 26, count: 26, tiers: { platinum: ganhas === 26 ? 1 : 0, gold: 2, silver: 5, bronze: ganhas - 7, totalGold: 2, totalSilver: 5, totalBronze: 19 }, achievements } }));
+    for (const w of BrowserWindow.getAllWindows()) w.webContents.send('fork:achievementsChanged', { type: 'changed' });
+  }, { canal, n });
+  const mostra = `(q => [((v => v ? v.firstChild.textContent.trim() : '')(document.querySelector('[data-gcard="achievements"] .fkg-pn-v'))), q('[data-gtab="achievements"] small'), [...document.querySelectorAll('[data-gcard="achievements"] [data-tier]')].map(e => e.textContent.trim()).join(' ')].join(' | '))(s => (document.querySelector(s) || { textContent: '' }).textContent.trim())`;
+  const esperar = async (certo, onde) => ((await ate(page, `${mostra} === ${JSON.stringify(certo)}`, 5000)) ? null : `${onde}: mostra "${await page.evaluate(mostra)}", esperado "${certo}"`);
+  try {
+    await responder(25);
+    let e = (await paginaCon(page)) || (await esperar('25 de 26 | 25/26 | 0 2 5 18', 'antes')); if (e) return e;
+    await responder(26);
+    e = await esperar('26 de 26 | 26/26 | 1 2 5 19', 'página aberta quando a conquista chega'); if (e) return e;
+    for (const [width, height] of TELAS) {
+      await page.setViewportSize({ width, height }); await page.waitForTimeout(400);
+      e = (await page.evaluate(MEDIDA)) || (await page.evaluate(`(c => { const b = c.getBoundingClientRect(), n = [...c.querySelectorAll('.fkg-pn-t, .fkg-pn-v, .fkg-pn-tiers > span, .fkg-pn-s')].filter(x => x.getClientRects().length);
+        const fora = n.find(x => { const r = x.getBoundingClientRect(); return r.right > b.right + 1 || r.bottom > b.bottom + 1 || x.matches('.fkg-pn-t') && x.scrollWidth > x.clientWidth + 1; }); return fora ? 'não cabe no cartão: ' + fora.className + ' ' + fora.textContent.trim() : null; })(document.querySelector('[data-gcard="achievements"]'))`));
+      if (e) return `${width}×${height}: ${e}`;
+      if (h.telas) await page.screenshot({ path: path.join(h.telas, `conquistas-cartao-${width}.png`) });
+    }
+    await responder(25);
+    e = (await esperar('25 de 26 | 25/26 | 0 2 5 18', 'volta a 25')) || (await clicar(page, '.fkg [data-gcard="achievements"]')); if (e) return e;
+    if (!(await ate(page, `!!document.querySelector('.fkg-panel .fx-focus') && document.querySelectorAll('.fkg-ach.is-locked').length === 1`, 5000))) return 'a lista não abriu com uma bloqueada';
+    const foco = `(f => f ? f.dataset.fxId : '')(document.querySelector('.fkg-panel .fx-focus'))`, onde = await page.evaluate(foco);
+    await responder(26);
+    if (!(await ate(page, `document.querySelectorAll('.fkg-ach').length > 0 && !document.querySelector('.fkg-ach.is-locked')`, 5000))) return 'a lista aberta não se atualizou';
+    return (await ate(page, `${foco} === ${JSON.stringify(onde)}`, 2000)) ? null : `a atualização tirou o foco da lista: ${onde} virou "${await page.evaluate(foco)}"`;
+  } finally { await responder(0); await page.setViewportSize(antes); await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); }
+}
+
 // um jogo da semente, nunca um dos Jogos Locais E2E (que sobem para o topo depois do core 2 e não têm conquistas)
 const SEMEADO = `(() => { const locais = new Set(((BS_FORK_BRIDGE.getShelves() || []).find(x => x.id === 'local') || { games: [] }).games.map(g => g.id));
   const c = [...document.querySelectorAll('#rcMain .rc-card[data-gid]')].find(e => !locais.has(e.dataset.gid)); if (!c) return 'nenhum jogo da semente no Início'; c.click(); return null; })()`;
@@ -218,6 +253,11 @@ export const FLUXOS_PAGINA = [
     id: 'fluxo-console-jogo-vazio', tema: 'console', toca: TOCA_C,
     descricao: 'Console: jogo sem dados mantém as mesmas oito abas marcadas como vazias; abas, cartões e avisos cabem em 1280×720, 1366×768 e 1920×1080',
     rodar: semDados
+  },
+  {
+    id: 'fluxo-console-jogo-conquista-chega', tema: 'console', toca: TOCA_C,
+    descricao: 'Console: com a página do jogo aberta, a conquista que chega muda junto o cartão, o número da aba e a lista, sem tirar o foco; o cartão separa por platina, ouro, prata e bronze e cabe em três tamanhos',
+    rodar: conquistaChega
   },
   {
     id: 'fluxo-console-jogo-captura-setas', tema: 'console', toca: TOCA_C,
