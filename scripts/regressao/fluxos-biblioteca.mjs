@@ -175,6 +175,54 @@ async function varredura(page, h, tema, botao) {
   } finally { fs.rmSync(novo, { recursive: true, force: true }); }
 }
 
+// Aviso "12 jogos novos" (dono, 25/12/2026): abria uma tela procurando tudo de novo, com os botões amontoados no meio.
+// A busca de fundo fica presa de propósito: a lista guardada tem de aparecer antes dela, já com espaço e largura certos.
+async function jogosNovos(page, h, tema) {
+  const { app } = h, antes = page.viewportSize() || await page.evaluate('({ width: innerWidth, height: innerHeight })');
+  const canais = ['fork:local:found', 'fork:local:scan', 'fork:local:checkIntegrity', 'fork:local:state', 'fork:local:import'];
+  await app.evaluate(({ ipcMain }, lista) => {
+    const mapa = ipcMain._invokeHandlers, g = global.__e2eNovos = { orig: lista.map(c => [c, mapa.get(c)]), importados: [] };
+    const jogos = () => Array.from({ length: 12 }, (_, i) => ({ nome: 'Jogo novo ' + (i + 1), caminhoExe: 'C:\\J' + (i % 2) + '\\Jogo novo ' + (i + 1) + '\\jogo.exe', pastaRaiz: 'C:\\J' + (i % 2) + '\\Jogo novo ' + (i + 1), pastaMonitoradaPai: 'C:\\J' + (i % 2), jaExiste: false, selecionado: true }));
+    const estado = { pastas: ['C:\\J0', 'C:\\J1'], pastasFanGames: [], gamesCount: 0, games: [], historicoImportacoes: [], stats: [] };
+    mapa.set('fork:local:found', async () => ({ ok: true, data: jogos() }));
+    mapa.set('fork:local:state', async () => ({ ok: true, data: estado }));
+    mapa.set('fork:local:checkIntegrity', async () => ({ ok: true, data: { totalChecked: 0, broken: [] } }));
+    mapa.set('fork:local:scan', () => new Promise(r => { g.soltar = () => r({ ok: true, data: { ok: true, found: jogos(), stats: [] } }); }));
+    mapa.set('fork:local:import', async (_e, o) => { g.importados.push(...((o && o.items) || []).map(x => x.nome)); return { ok: true, data: { ok: true, imported: g.importados.length, state: estado } }; });
+  }, canais);
+  const T = '#fkLocalLibModal', medida = `(() => { const t = document.querySelector('${T}'), v = e => e.getClientRects().length, r = e => e.getBoundingClientRect();
+    const c = r(t.querySelector('.fk-loc-body')), l = r(t.querySelector('.fk-loc-rows')); if (l.width < Math.min(1480, t.querySelector('.fk-loc-body').clientWidth - 56) - 2) return 'o painel encolheu: ' + Math.round(l.width) + ' de ' + Math.round(c.width);
+    const b = [...t.querySelectorAll('#fkLocModalTabHost .fk-loc-panel-head button, #fkLocModalTabHost .fk-loc-actions button, #fkLocModalTabHost .fk-loc-actions select')].filter(v);
+    for (const x of b) { const a = r(x); if (a.height < 40) return 'botão baixo: ' + x.textContent.trim(); if (a.right > innerWidth || x.scrollWidth > x.clientWidth + 1) return 'cortado: ' + x.textContent.trim();
+      for (const y of b) { if (x === y) continue; const d = r(y), dx = Math.max(a.left - d.right, d.left - a.right), dy = Math.max(a.top - d.bottom, d.top - a.bottom); if (Math.max(dx, dy) < 8) return 'grudados: ' + x.textContent.trim() + ' e ' + y.textContent.trim(); } }
+    return null; })()`;
+  const marcados = `document.querySelectorAll('${T} [data-scan-idx]:checked').length`;
+  try {
+    const m = tema === 'console' ? await bibConsole(page, /^(Plataformas|Platforms)/) : await inicio(page, 'recomp-hub'); if (m) return m;
+    await page.evaluate("FORK_HUB.openTool('local-scan')");
+    if (!(await ate(page, `document.querySelectorAll('${T} [data-scan-idx]').length === 12`, 3000))) return 'os 12 jogos do aviso não apareceram antes da busca terminar';
+    if (!(await ate(page, `!!document.querySelector('${T} [data-loc="importSel"].fk-pad-focus')`, 2000))) return 'o foco não foi para Importar';
+    for (const [width, height] of [[1280, 720], [1366, 768], [1920, 1080]]) {
+      await page.setViewportSize({ width, height }); await page.waitForTimeout(300);
+      const e = await page.evaluate(medida); if (e) return `${width}×${height}: ${e}`;
+      if (h.telas) await page.screenshot({ path: path.join(h.telas, `jogos-novos-${tema}-${width}.png`) });
+    }
+    let e = await clicar(page, `${T} [data-loc="selAllNew"]`); if (e) return e;
+    if (await page.evaluate(marcados)) return 'Desmarcar todos deixou jogo marcado';
+    e = await clicar(page, `${T} [data-scan-idx="3"]`); if (e) return e;
+    await app.evaluate(() => global.__e2eNovos.soltar());
+    if (!(await ate(page, `!document.querySelector('${T} [data-loc="scan"]').disabled`, 4000))) return 'a busca de fundo não terminou';
+    if ((await page.evaluate(marcados)) !== 1) return 'a busca de fundo mudou o que a pessoa marcou';
+    e = await clicar(page, `${T} [data-loc="importSel"]`); if (e) return e;
+    if (!(await ate(page, `!document.querySelector('${T} [data-scan-idx]')`, 4000))) return 'a importação não voltou para a biblioteca';
+    const imp = await app.evaluate(() => global.__e2eNovos.importados);
+    return imp.length === 1 && imp[0] === 'Jogo novo 4' ? null : 'importou ' + JSON.stringify(imp);
+  } finally {
+    await app.evaluate(({ ipcMain }) => { const g = global.__e2eNovos; if (g.soltar) g.soltar(); for (const [c, fn] of g.orig) ipcMain._invokeHandlers.set(c, fn); });
+    await page.evaluate(`(() => { const t = document.querySelector('${T}'); if (t && t._fkClose) t._fkClose(); })()`); await page.setViewportSize(antes);
+  }
+}
+
 export const FLUXOS_BIBLIOTECA = [
   {
     id: 'fluxo-console-config-escanear', tema: 'console', toca: [...VAR, 'renderer/fork/theme/console-settings', 'renderer/fork/layouts/manager'],
@@ -516,5 +564,15 @@ export const FLUXOS_BIBLIOTECA = [
     id: 'fluxo-console-varredura', tema: 'console', toca: [...CON, ...VAR],
     descricao: 'Console: Varrer agora mostra o aviso, a janela com o andamento, o resultado e o histórico com o saldo; jogo novo de pasta só entra se a pessoa escolher',
     rodar: async (page, h) => (await bibConsole(page, /^(Plataformas|Platforms)/)) || (await varredura(page, h, 'console', '[data-lib-rescan]')) || frequencia(page, 'console')
+  },
+  {
+    id: 'fluxo-desk-jogos-novos', tema: 'padrao', toca: ['renderer/fork/local/', 'renderer/fork/fork.css', 'main/fork/local-library'],
+    descricao: 'Desktop: o aviso de jogos novos abre a lista pronta, com os botões espaçados em três tamanhos; a busca de fundo não desfaz as marcas e Importar leva só o marcado',
+    rodar: (page, h) => jogosNovos(page, h, 'padrao')
+  },
+  {
+    id: 'fluxo-console-jogos-novos', tema: 'console', toca: ['renderer/fork/local/', 'renderer/fork/fork.css', 'main/fork/local-library'],
+    descricao: 'Console: o aviso de jogos novos abre a lista pronta, com os botões espaçados em três tamanhos; a busca de fundo não desfaz as marcas e Importar leva só o marcado',
+    rodar: (page, h) => jogosNovos(page, h, 'console')
   },
 ];

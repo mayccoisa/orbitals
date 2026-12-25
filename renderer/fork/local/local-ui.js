@@ -223,26 +223,36 @@ window.FORK_LOCAL_LIB = (() => {
   function newFound() { return state.scanned.filter(g => !g.jaExiste && !g.mudouDeLugar); }
   function movedFound() { return state.scanned.filter(g => g.mudouDeLugar); }
 
+  // Guarda o que a pessoa desmarcou: a conferência de fundo troca a lista com ela na tela
+  function applyFound(found) {
+    const off = new Set(newFound().filter(g => !g.selecionado).map(g => g.pastaRaiz));
+    state.scanned = (found || []).map(g => (off.has(g.pastaRaiz) ? { ...g, selecionado: false } : g));
+  }
+
+  const panelHead = (title, sub, acts) => `
+      <div class="fk-loc-panel-head">
+        <button type="button" class="fk-locs-btn is-ico" data-loc="backToGrid" aria-label="${t('Voltar para a biblioteca')}" title="${t('Voltar para a biblioteca')}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <div class="fk-loc-panel-ttl"><h3>${title}</h3>${sub ? `<p>${sub}</p>` : ''}</div>
+        <div class="fk-loc-panel-acts">${acts}</div>
+      </div>`;
+
   function renderNewPanel() {
     const opts = folderOptions();
     const novos = newFound().filter(g => state.filterFolder === 'ALL' || g.pastaMonitoradaPai === state.filterFolder);
     const moved = movedFound();
-    const sel = newFound().filter(g => g.selecionado).length;
+    const all = newFound(), sel = all.filter(g => g.selecionado).length, busy = state.busy || state.checking;
+    const sub = all.length ? t({ one: '1 jogo novo. Marque se ele entra na biblioteca.', other: '{n} jogos novos. Marque os que entram na biblioteca.' }, { n: all.length }) : '';
     return `
-      <div class="fk-loc-panel-head">
-        <button type="button" class="fk-locs-btn" data-loc="backToGrid">${t('Voltar para a biblioteca')}</button>
-        <h3>${t('Jogos novos nas suas pastas')}</h3>
-      </div>
-      <div class="fk-loc-actions">
-        <button type="button" class="fk-locs-btn" data-loc="scan" ${state.busy ? 'disabled' : ''}>${state.busy ? t('Procurando…') : t('Procurar de novo')}</button>
+      ${panelHead(t('Jogos novos nas suas pastas'), sub, `
+        <button type="button" class="fk-locs-btn" data-loc="scan" ${busy ? 'disabled' : ''}>${busy ? t('Procurando…') : t('Procurar de novo')}</button>
+        ${all.length ? `<button type="button" class="fk-locs-btn is-main" data-loc="importSel" ${sel === 0 || state.busy ? 'disabled' : ''}>${t('Importar ({n})', { n: sel })}</button>` : ''}`)}
+      ${all.length ? `<div class="fk-loc-actions">
         ${opts.length > 2 ? `
           <select id="locScanFilter" class="fk-select-inline" aria-label="${t('Filtrar por pasta')}">
             ${opts.map(p => `<option value="${esc(p)}" ${state.filterFolder === p ? 'selected' : ''}>${p === 'ALL' ? t('Todas as pastas') : esc(p)}</option>`).join('')}
           </select>` : ''}
-        <span class="fk-loc-grow"></span>
-        ${novos.length ? `<button type="button" class="fk-locs-btn" data-loc="selAllNew">${t('Marcar todos')}</button>` : ''}
-        <button type="button" class="fk-locs-btn is-main" data-loc="importSel" ${sel === 0 ? 'disabled' : ''}>${t('Importar ({n})', { n: sel })}</button>
-      </div>
+        <button type="button" class="fk-locs-btn" data-loc="selAllNew">${sel === all.length ? t('Desmarcar todos') : t('Marcar todos')}</button>
+      </div>` : ''}
       ${moved.length ? `
         <div class="fk-loc-group-hdr">${t('Mudaram de lugar: já estão na biblioteca')}</div>
         <div class="fk-loc-rows">
@@ -266,7 +276,7 @@ window.FORK_LOCAL_LIB = (() => {
                 <div class="fk-loc-rowx-sub fk-loc-path">${esc(g.caminhoExe)}</div>
               </div>
             </label>`).join('')}
-        </div>` : `<div class="fk-loc-note">${state.busy || state.checking ? t('Procurando jogos nas pastas monitoradas…') : state.scanned.length ? t('Nenhum jogo novo. Tudo o que está nas pastas já está na biblioteca.') : t('Clique em "Procurar de novo" para olhar as pastas monitoradas.')}</div>`}
+        </div>` : `<div class="fk-loc-note${busy ? ' is-busy' : ''}">${busy ? t('Procurando jogos nas pastas monitoradas…') : all.length ? t('Nenhum jogo novo nesta pasta.') : state.scanned.length ? t('Nenhum jogo novo. Tudo o que está nas pastas já está na biblioteca.') : t('Clique em "Procurar de novo" para olhar as pastas monitoradas.')}</div>`}
     `;
   }
 
@@ -305,15 +315,9 @@ window.FORK_LOCAL_LIB = (() => {
         <div class="fk-loc-rowx-acts">${acts}</div>
       </div>`;
     return `
-      <div class="fk-loc-panel-head">
-        <button type="button" class="fk-locs-btn" data-loc="backToGrid">${t('Voltar para a biblioteca')}</button>
-        <h3>${t('Corrigir jogos')}</h3>
-      </div>
-      <div class="fk-loc-actions">
+      ${panelHead(t('Corrigir jogos'), '', `
         <button type="button" class="fk-locs-btn" data-loc="checkNow" ${state.checking ? 'disabled' : ''}>${state.checking ? t('Conferindo…') : t('Conferir de novo')}</button>
-        <span class="fk-loc-grow"></span>
-        ${moved.length ? `<button type="button" class="fk-locs-btn is-main" data-loc="acceptFix" ${sel === 0 ? 'disabled' : ''}>${t('Aceitar marcados ({n})', { n: sel })}</button>` : ''}
-      </div>
+        ${moved.length ? `<button type="button" class="fk-locs-btn is-main" data-loc="acceptFix" ${sel === 0 ? 'disabled' : ''}>${t('Aceitar marcados ({n})', { n: sel })}</button>` : ''}`)}
       ${moved.length ? `
         <div class="fk-loc-group-hdr">${t('Mudaram de lugar')}</div>
         <div class="fk-loc-rows">
@@ -454,6 +458,7 @@ window.FORK_LOCAL_LIB = (() => {
 
   // ── Conferência (D3): ao abrir a tela e no "Conferir agora" ───────────────────────────────────
   // Um stat por jogo; a busca de lugar novo só roda se alguém sumiu; a varredura de novos vem junto.
+  let scanGen = 0; // muda a cada importação ou busca pedida pela pessoa
   async function checkHealth() {
     const f = api();
     if (!f || !f.localCheckIntegrity || state.checking) return;
@@ -465,9 +470,9 @@ window.FORK_LOCAL_LIB = (() => {
       const lost = (state.integrity && state.integrity.broken) || [];
       state.relinkItems = lost.length && f.localSearchLost ? (((await f.localSearchLost()) || {}).items || []) : [];
       if (f.localScan && !state.busy) {
-        const r = await f.localScan();
+        const gen = scanGen, r = await f.localScan();
         // importação ou busca manual começou durante o await: o resultado dela vale, não este
-        if (!state.busy) state.scanned = (r && r.found) || [];
+        if (!state.busy && gen === scanGen) applyFound(r && r.found);
         if (state.data && r && r.stats) state.data.stats = r.stats;
       }
       buildFixItems();
@@ -654,7 +659,7 @@ window.FORK_LOCAL_LIB = (() => {
           <span><b>B / Esc</b> ${state.addMenuOpen ? t('Fechar menu') : t('Voltar')}</span>
           <span><b>LB / RB</b> ${t('Trocar seção')}</span>
           ${state.tab === 'library' && state.libView === 'new'
-            ? '<span><b>X</b> ' + t('Importar') + '</span><span><b>Y</b> ' + t('Marcar todos') + '</span>'
+            ? '<span><b>X</b> ' + t('Importar') + '</span><span><b>Y</b> ' + (newFound().some(g => !g.selecionado) ? t('Marcar todos') : t('Desmarcar todos')) + '</span>'
             : state.tab === 'library' && state.libView === 'fix'
               ? '<span><b>X</b> ' + t('Aceitar marcados') + '</span>'
               : state.tab === 'folders' ? '<span><b>X</b> ' + t('Adicionar pasta') + '</span><span><b>Y</b> ' + t('Adicionar') + '</span>'
@@ -903,11 +908,13 @@ window.FORK_LOCAL_LIB = (() => {
         } else if (a === 'scan') {
           await runScan();
         } else if (a === 'selAllNew') {
-          newFound().forEach(g => { g.selecionado = true; });
+          const mark = newFound().some(g => !g.selecionado);
+          newFound().forEach(g => { g.selecionado = mark; });
           draw();
         } else if (a === 'importSel') {
           const sel = newFound().filter(g => g.selecionado);
-          if (!sel.length || state.checking) return;
+          if (!sel.length || state.busy) return;
+          scanGen++;
           state.busy = true;
           state.statusMsg = t('Importando {n} jogo(s)…', { n: sel.length });
           draw();
@@ -945,11 +952,12 @@ window.FORK_LOCAL_LIB = (() => {
     const f = api();
     if (!f || !f.localScan || state.busy || state.checking) return;
     state.busy = true;
-    state.statusMsg = msg || t('Procurando jogos nas pastas monitoradas…');
+    scanGen++;
+    state.statusMsg = msg || (state.libView === 'new' ? '' : t('Procurando jogos nas pastas monitoradas…')); // a lista já diz que procura
     if (modalEl) draw();
     try {
       const r = await f.localScan();
-      state.scanned = (r && r.found) || [];
+      applyFound(r && r.found);
       if (state.data && r && r.stats) state.data.stats = r.stats;
       buildFixItems();
       const novos = newFound().length;
@@ -1110,9 +1118,19 @@ window.FORK_LOCAL_LIB = (() => {
       document.body.appendChild(modalEl);
     }
     draw();
+    if (state.libView === 'new') openFound();
     // D3: ao abrir, confere se os jogos continuam no lugar e procura novos (tudo assíncrono no main)
     Promise.resolve(loadState(false)).then(() => { if (modalEl) checkHealth(); });
     loadChecks();
+  }
+
+  // O aviso de jogos novos já tem a lista: mostra na hora, com o foco nela, e a conferência segue por trás
+  async function openFound() {
+    const f = api(), found = f && f.localFound ? await f.localFound().catch(e => { console.warn('[fork:local] last scan failed:', e); return null; }) : null;
+    if (!modalEl || state.libView !== 'new') return;
+    if (found) { applyFound(found); draw(); }
+    const el = modalEl.querySelector('[data-loc="importSel"]:not([disabled])') || firstBodyTarget();
+    if (el) setFocusEl(el);
   }
 
   const consumePass = id => (window.FORK_LOCAL_GRID ? window.FORK_LOCAL_GRID.consumePass(id) : false);

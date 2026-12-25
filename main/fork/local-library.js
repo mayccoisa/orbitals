@@ -331,6 +331,16 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
     return once('scan', scanRun);
   }
 
+  // O último resultado fica na memória: o aviso de jogos novos abre a lista pronta, sem procurar tudo de novo
+  let lastFound = null;
+  function getLastFound() {
+    if (!lastFound) return null;
+    const s = getState(), roots = new Set(s.games.map(g => normalizePath(g.installDir)));
+    const folders = new Set([...s.pastas, ...(s.pastasFanGames || [])].map(normalizePath));
+    return lastFound.filter(x => folders.has(normalizePath(x.pastaMonitoradaPai)))
+      .map(x => (!x.jaExiste && roots.has(normalizePath(x.pastaRaiz)) ? { ...x, jaExiste: true, mudouDeLugar: false, selecionado: false } : { ...x }));
+  }
+
   async function scanRun() {
     const s = getState();
     const fanFolders = Array.isArray(s.pastasFanGames) ? s.pastasFanGames : [];
@@ -400,6 +410,7 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
       .map(({ _depth, _size, _score, ...clean }) => clean)
       .sort((a, b) => a.nome.localeCompare(b.nome, undefined, { sensitivity: 'base' }));
 
+    lastFound = found;
     return { ok: true, found, stats: await getFolderStats() };
   }
 
@@ -1108,6 +1119,7 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
     setConfig,
     applyDriveTagsToAll,
     scanNow,
+    getLastFound,
     importGames,
     clearHistory,
     checkIntegrity,

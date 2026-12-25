@@ -359,6 +359,7 @@ contextBridge.exposeInMainWorld('boxshelf', {
     localSetConfig: patch => call('fork:local:setConfig', patch || {}),
     localApplyDriveTags: () => call('fork:local:applyDriveTags'),
     localScan: () => call('fork:local:scan'),
+    localFound: () => call('fork:local:found'), // [FORK] última busca, sem ler o disco
     localImport: items => call('fork:local:import', { items: Array.isArray(items) ? items : [] }),
     localPickAndAddExe: () => call('fork:local:pickAndAddExe'),
     localPickFolderToScan: () => call('fork:local:pickFolderToScan'),
