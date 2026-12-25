@@ -419,5 +419,6 @@ module.exports = {
   "Não deu para limpar agora. Tente de novo.": "Couldn't clear it right now. Try again.",
   "Download concluído": "Download finished",
   "O download não terminou": "The download didn't finish",
+  "Este emulador não está mais na lista desta plataforma. Confira em Configurações, Biblioteca.": "This emulator is no longer on this platform's list. Check Settings, Library.",
   "O disco do emulador não respondeu. Abra o Orbitals de novo para conferir.": "The emulator's drive didn't answer. Open Orbitals again to check."
 };

@@ -562,6 +562,9 @@ while ($true) {
       elseif ($w[0] -eq 'R3HOME') { if ($homeOn) { $r3Home = [int]$w[1]; if ($w.Length -gt 2) { $r3Mask = [int]$w[2] }; $r3Held = @(0,0,0,0,0,0) } }
       # [FORK] CHORDS <mask:key:action;...>: atualiza combos de controle do emulador ao vivo
       elseif ($w[0] -eq 'CHORDS') { $chords = ParseChords $(if ($w.Length -gt 1) { $w[1] } else { '' }) }
+      # [FORK] HOLDFG: qual janela está na frente (o Guia abre por cima dela e devolve o foco depois)
+      elseif ($w[0] -eq 'HOLDFG') { $fgH = [XI]::GetForegroundWindow(); $fgP = [int][XI]::FgPid(); $fgN = ''; try { $fgN = [string](Get-Process -Id $fgP -ErrorAction Stop).ProcessName } catch {}
+        Write-Output ("HELDFG " + [long]$fgH + " " + $fgP + " " + $(if ([XI]::FgIsShell()) { 1 } else { 0 }) + " " + $(if ([XI]::FullscreenOf([int[]]@($fgP))) { 1 } else { 0 }) + " " + $fgN) }
       elseif ($w[0] -eq 'MOUSE') { $mouse = ($w[1] -eq '1'); if (-not $mouse) { ReleaseClick } }
       elseif ($w[0] -eq 'SUSPEND') { $tag = $w[1]; $cnt = SuspendGame; Write-Output ("SUSPEND-DONE " + $tag + " " + $cnt) }
       elseif ($w[0] -eq 'RESUME') { $tag = $w[1]; ResumeGame; Write-Output ("RESUME-DONE " + $tag) }
@@ -832,6 +835,7 @@ function start(comboName, holdMs, onQuit, opts = {}) {
         if (line.endsWith('1')) focusWant = null;
         if (!isFocusReclaimSuppressed()) log('padwatch: gave Orbitals Game the focus', line.endsWith('1') ? 'ok' : '(Windows refused)');
       }
+      if (line.startsWith('HELDFG ')) { const [, h, p, sh, fs, ...n] = line.split(' '), f = fgWait; fgWait = null; if (f) f({ hwnd: h, pid: +p, shell: sh === '1', full: fs === '1', name: n.join(' ') }); } // [FORK]
       if (line === 'FULLSCREEN-SKIPPED') log('padwatch: app never came to the front, fullscreen key not sent');
     }
   });
@@ -980,7 +984,7 @@ function suppressFocusReclaim(ms) {
 }
 const isFocusReclaimSuppressed = () => Date.now() < suppressFocusReclaimUntil;
 // hwnd: a window handle as a decimal string. Also replayed once by the next helper that starts within a few seconds.
-function focusOnce(hwnd) { if (!hwnd || isFocusReclaimSuppressed()) return false; return command('FOCUS ' + String(hwnd)); } // just now (not repeated for the next helper, unlike focusWindow)
+function focusOnce(hwnd, asked /* [FORK] pedido da pessoa: vale mesmo com a trava de foco */) { if (!hwnd || (!asked && isFocusReclaimSuppressed())) return false; return command('FOCUS ' + String(hwnd)); } // just now (not repeated for the next helper, unlike focusWindow)
 const focusPending = () => !!(focusWant && !isFocusReclaimSuppressed() && Date.now() - focusWant.at < 8000);
 function focusWindow(hwnd) {
   if (!hwnd) return false;
@@ -994,6 +998,16 @@ function focusWindow(hwnd) {
 }
 // bring the running game's window to the front (and park the mouse pointer) — after Orbitals Game's launch cover lifts.
 // keepPointer: the Home menu closing over a media app, where the pointer stays where the user left it
+// [FORK] a janela que está na frente agora: { hwnd, pid, shell, full, name }, ou null sem o ajudante ou sem resposta em 0,6 s
+let fgWait = null;
+function frontApp() {
+  return new Promise(res => {
+    if (fgWait) fgWait(null);
+    if (!command('HOLDFG')) return res(null);
+    const done = v => { clearTimeout(tm); if (fgWait === done) fgWait = null; res(v); }, tm = setTimeout(() => done(null), 600);
+    fgWait = done;
+  });
+}
 function front(keepPointer) { return command(keepPointer ? 'FRONT keep' : 'FRONT'); }
 // keys: ['f10'], ['shift+f1'], 'wait300' between steps; resolves when the helper has sent them
 function sendKeys(keys) {
@@ -1058,4 +1072,4 @@ const isRunning = () => !!proc;
 let selfHwnd = '0'; function setSelf(hwnd) { selfHwnd = String(hwnd || '0'); }
 // the last Home came from a Nintendo pad (slot 4): the Home menu then follows its A/B layout under Confirm "Match my controller"
 let homeNin = false; const homeFromNintendo = () => homeNin;
-module.exports = { guideSample, init, start, stop, isRunning, setMenu, setShelfPad, setMouseMode, setR3Home, setPadChords, serializePadChords, rumblePad, suspendGame, resumeGame, hasSuspended, suspendedPids, getConnectedPads, sendKeys, COMBOS, front, focusWindow, focusOnce, focusPending, suppressFocusReclaim, isFocusReclaimSuppressed, homeFromNintendo, setSelf, cover, taskbar, taskbarSync, taskbarGuard };
+module.exports = { guideSample, init, start, stop, isRunning, setMenu, setShelfPad, setMouseMode, setR3Home, setPadChords, serializePadChords, rumblePad, suspendGame, resumeGame, hasSuspended, suspendedPids, getConnectedPads, sendKeys, COMBOS, front, frontApp, focusWindow, focusOnce, focusPending, suppressFocusReclaim, isFocusReclaimSuppressed, homeFromNintendo, setSelf, cover, taskbar, taskbarSync, taskbarGuard };

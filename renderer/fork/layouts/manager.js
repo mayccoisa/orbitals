@@ -943,7 +943,7 @@ window.FORK_HUB = (() => {
         return false;
       },
       playSfx: name => bridge() && bridge().playSfx && bridge().playSfx(name),
-      launchGame: (game, shelf, chosen) => {
+      launchGame: (game, shelf, chosen, emu) => { // emu: { exe, nome } da setinha do Jogar
         const copies = chosen ? null : gameStores(game);
         if (copies && copies[0].installed) return pickStore(game, c => makeContext().launchGame(c.game, c.shelf, true));
         if (game && game.installed === false) return installGame(game);
@@ -954,6 +954,8 @@ window.FORK_HUB = (() => {
         if (game && game.source === 'local' && LL && LL.guardLaunch && !LL.consumePass(game.id)) {
           return LL.guardLaunch(game, () => makeContext().launchGame(game, shelf));
         }
+        const proprio = (((bridge().getConfig && bridge().getConfig()) || {}).games || {})[game && game.id]; // emulador escolhido só para este jogo
+        if (emu && (!emu.padrao || (proprio && proprio.emulator))) { closeHubForLaunch(); bridge().launchGame(game, shelf, emu); return; } // a conferência da BIOS é do emulador padrão
         checkMissingBios(game, shelf, () => {
           closeHubForLaunch();
           bridge().launchGame(game, shelf);

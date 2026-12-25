@@ -529,7 +529,7 @@ function inferEmuKind(sysId, exePath, emuName) {
     if (/ppsspp/.test(exeBase)) return 'ppsspp';
     if (/duckstation/.test(exeBase)) return 'duckstation';
     if (/azahar|citra|lime3ds/.test(exeBase)) return 'azahar';
-    if (/eden|yuzu|suyu|sudachi|ryujinx/.test(exeBase)) return 'eden';
+    if (/eden|yuzu|suyu|sudachi/.test(exeBase)) return 'eden'; // o Ryujinx não: Atualizar poria o Eden na pasta dele
     if (/cemu/.test(exeBase)) return 'cemu';
     if (/rpcs3/.test(exeBase)) return 'rpcs3';
     return '';

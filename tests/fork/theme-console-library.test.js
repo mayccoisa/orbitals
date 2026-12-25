@@ -100,7 +100,7 @@ test('D11: a Biblioteca e Coleções nunca iniciam jogo; só o perfil do jogo ch
   const colSrc = fs.readFileSync(path.join(DIR, 'console-collections.js'), 'utf8');
   assert.ok(!/launchGame|launchById/.test(colSrc), 'Coleções abre o perfil, não inicia');
   const gameSrc = fs.readFileSync(path.join(DIR, 'console-game.js'), 'utf8');
-  assert.ok(/ctx\.launchGame\(c \? c\.game : game, c \? c\.shelf : shelf, !!c\)/.test(gameSrc)); // a loja escolhida, ou o próprio jogo
+  assert.ok(/ctx\.launchGame\(c \? c\.game : game, c \? c\.shelf : shelf, !!c, emu\)/.test(gameSrc)); // a loja escolhida, ou o próprio jogo; emu: o emulador da setinha
   const shell = fs.readFileSync(path.join(DIR, 'console.js'), 'utf8');
   assert.ok(/w\.openDetails\s*=/.test(shell), 'a casca troca openDetails pelo perfil novo');
 });

@@ -67,6 +67,15 @@ let captures = null;
 let localLib = null;
 let pcScan = null;
 let emuStatus = null;
+const EMULADORES = require('../../renderer/fork/util/emuladores.js');
+// "Jogar com X": o caminho vem da tela, então só vale um emulador da lista desta plataforma. Linha de comando editada à mão
+// é a do emulador padrão: outro programa abre com a dele.
+function playWith(sc, wanted, expand, def) {
+  const exe = EMULADORES.daPlataforma(sc, wanted);
+  if (!exe) throw new Error(t('Este emulador não está mais na lista desta plataforma. Confira em Configurações, Biblioteca.'));
+  const same = EMULADORES.nome(exe) === EMULADORES.nome(sc.emulator);
+  return { ...sc, emulator: expand(exe), gameArgs: same || !def ? sc.gameArgs : EMULADORES.linhas(sc)[EMULADORES.nome(exe)] || def.gameArgs, playWith: true };
+}
 let exeIcons = null; // [FORK] Ícones extraídos de .exe + cor dominante para Jogos Locais sem capa
 let lastScannedLocalFolder = ''; // última pasta escolhida via dialog.showOpenDialog para importação com revisão
 let localWatch = null; // [FORK] Jogos Locais: monitored folders watched, new games become a notification
@@ -633,7 +642,9 @@ function assembleSessionSummary({
   const meta = metaLookup(rec.id);
   const title = rec.title || meta.title || 'Jogo';
   const platformLabel = resolvePlatformLabel(meta, rec);
-  const platformId = (meta && (meta.source || meta.systemId)) || rec.systemId || '';
+  // jogo de emulador tem "rom" como origem: a plataforma dele é a da estante (senão o resumo mostrava o Windows)
+  const src = String((meta && meta.source) || '').toLowerCase();
+  const platformId = (src && src !== 'rom' && src !== 'emulator') ? src : (meta && meta.systemId) || rec.systemId || '';
   const cover = coverLookup(rec.id);
   const hero = heroLookup(rec.id);
   const dur = rec.durationSec > 0 || !totalPlaytimeText ? formatSessionDuration(rec.durationSec) : '';
@@ -3588,6 +3599,8 @@ module.exports = {
   extraRoots,
   localShelfEntries,
   localShelfIcon,
+  emulatorLabel: exe => EMULADORES.conhecido(exe), playWith, // vários emuladores por plataforma
+  emulatorIcons: async (sc, icon) => Object.fromEntries(await Promise.all(EMULADORES.lista(sc).filter(x => !x.padrao).map(async x => [EMULADORES.chave(x.exe), await icon(x.exe)]))),
   emuStatus: job => emuStatus(job), isFile: p => fsx.isFile(p), // emuladores: numa thread e sem travar
   pcScan: pc => pcScan.scan(pc), pcStores: pc => pcScan.status(pc), pcFindQuiver: () => pcScan.findQuiver(), // jogos das lojas, numa thread
   libraryScanStep,

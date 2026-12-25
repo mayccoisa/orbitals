@@ -186,7 +186,7 @@
           <ul class="fkd-checks">
             ${checks.map(c => `
               <li class="${c.ok ? 'ok' : 'miss'}">
-                <div><b>${esc(c.label)}</b><small>${esc(c.sub)}</small></div>
+                <div><b>${esc(c.label)}</b><small>${c.id === 'emu' && c.ok && root.FORK_EMULADORES && st && st.shelf ? root.FORK_EMULADORES.icone(st.shelf.emulator) : ''}${esc(c.sub)}</small></div>
                 <span class="fkd-check">${c.ok ? t('Tenho') : c.pending ? t('Verificando') : t('Falta')}</span>
               </li>`).join('')}
           </ul>
@@ -368,7 +368,7 @@
               ${tags.length ? `<div class="fkd-tags">${tags.map(x => `<span class="fkd-tag" data-tag="${x.id}">${esc(x.label)}</span>`).join('')}</div>` : ''}
               ${ni ? `<div class="fkd-act-top">${t('Você tem este jogo na {loja}.<br>Instalar abre a {loja}.', { loja: esc(store) })}</div>` : ''}
               <div class="fkd-act-row">
-                ${ni ? `<button type="button" class="fkd-play" data-dg="install">${ICONS.dl}<span>${t('Instalar')}</span></button>` : `<button type="button" class="fkd-play" data-dg="play">${ICONS.play}<span>${t('Jogar')}</span></button>`}
+                ${ni ? `<button type="button" class="fkd-play" data-dg="install">${ICONS.dl}<span>${t('Instalar')}</span></button>` : `<button type="button" class="fkd-play" data-dg="play">${ICONS.play}<span>${t('Jogar')}</span></button>${emus().length ? `<button type="button" class="fkd-play-more" data-dg="play-with" aria-haspopup="menu" title="${t('Jogar com outro emulador')}" aria-label="${t('Jogar com outro emulador')}">${ICONS.back}</button>` : ''}`}
                 ${updBtn}
                 ${localUpdBtn}
                 <button type="button" class="fkd-sq ${st.fav ? 'on' : ''}" data-dg="fav" aria-pressed="${st.fav}" title="${st.fav ? t('Tirar dos favoritos') : t('Favoritar')}" aria-label="${st.fav ? t('Tirar dos favoritos') : t('Favoritar')}">${st.fav ? ICONS.starOn : ICONS.star}</button>
@@ -392,11 +392,23 @@
     drawQueued = requestAnimationFrame(() => { drawQueued = 0; draw(); });
   }
 
+  // a setinha do Jogar: um emulador por linha, o padrão primeiro (docs/VARIOS-EMULADORES-PLAN.md)
+  const emus = () => (root.FORK_EMULADORES && st.ctx && st.ctx.getConfig ? root.FORK_EMULADORES.escolhas(st.ctx.getConfig(), st.game, st.shelf) : []);
+  function openEmus(btn) {
+    const { game, shelf, ctx } = st, l = emus(), r = btn.getBoundingClientRect();
+    const back = root.FORK_MODAL.open({
+      className: 'fkd-menu-back', ariaLabel: t('Jogar com qual emulador?'),
+      html: `<div class="fk-modal fkd-menu" role="menu" style="top:${Math.round(r.bottom + 8)}px;right:${Math.max(16, Math.round(innerWidth - r.right))}px">${l.map((x, i) => `<button type="button" role="menuitem" class="fkd-menu-item" data-emu="${i}">${root.FORK_EMULADORES.icone(x.exe)}<span>${esc(root.FORK_EMULADORES.rotulo(x))}</span>${x.padrao ? ` <small>${t('Padrão')}</small>` : ''}</button>`).join('')}</div>`
+    });
+    back.querySelectorAll('[data-emu]').forEach(b => b.addEventListener('click', () => { back._fkClose(); ctx.launchGame(game, shelf, false, l[+b.dataset.emu]); }));
+  }
+
   function wire() {
     const h = st.host;
     const on = (sel, fn) => { const el = h.querySelector(sel); if (el) el.addEventListener('click', fn); };
     on('[data-dg="back"]', () => goBack());
     on('[data-dg="play"]', () => { const { game, shelf, ctx } = st; if (ctx && ctx.launchGame) ctx.launchGame(game, shelf); });
+    on('[data-dg="play-with"]', ev => openEmus(ev.currentTarget));
     on('[data-dg="install"]', () => { const { game, ctx } = st; if (ctx && ctx.installGame) ctx.installGame(game); });
     on('[data-dg="steam-update"]', e => {
       const m = /^steam-(\d+)$/.exec(String((st && st.game && st.game.id) || ''));

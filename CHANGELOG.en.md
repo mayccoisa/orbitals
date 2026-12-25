@@ -4,7 +4,15 @@ What's new in each official **Orbitals Game** release (`mayccoisa/orbitals`), sh
 
 ## [1.40.0-nightling.3] · 2026-12-25
 
+### New
+- **More than one emulator per platform:** on Switch, for example, keep Eden as the default and Ryujinx (Ryubing) next to it. Play opens the default, and the small arrow beside it shows Play with for each of the others, in both modes. To add one or change the default, open Settings, Library.
+- **An icon for each emulator:** lists, Settings, the game page and the launch screen show the program's own icon next to its name.
+- **Ryujinx saves in Memory Card:** with Eden and Ryujinx on the same PC, saves from both show in Memory Card. Progress doesn't move from one emulator to the other.
+
 ### Improvements and Fixes
+- **Guide over a game opened elsewhere:** with a game or emulator that Orbitals didn't start, the Guide shortcut brought the Orbitals window to the front. The Guide now opens over the game and, when closed, the game gets the controller back, in both modes.
+- **Play from All games in Console mode:** the game could fail to start, saying it wasn't in a games folder. It now opens normally.
+- **Right platform in the session summary:** in Console mode, emulator games showed the Windows logo when a session ended. It now shows the platform, such as Switch or PS2.
 - **No more freeze after opening:** with games or emulators on a busy hard drive, the window stopped for several seconds while the Library was put together. That reading now runs in the background.
 - **More games in Recompilations:** a game already built in RecompLauncher could be left out, such as Super Mario Party Jamboree. It now shows in Recompilations too, next to the Switch version.
 - **The right profile on screen:** the name, avatar and favorites could belong to another profile in the house. Orbitals fixes this when it opens and keeps each person's favorites.

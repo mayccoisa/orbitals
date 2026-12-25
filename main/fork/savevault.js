@@ -12,6 +12,7 @@ const fsp = require('fs/promises');
 const path = require('path');
 const os = require('os');
 const { execFile } = require('child_process');
+const FORK_EMU = require('../../renderer/fork/util/emuladores.js');
 const fsx = require('./util/fsx');
 const { isInside, isSameOrInside, dangerousRootReason } = require('./util/safe-path');
 const { steamIdsForNames } = require('./ludusavi-manifest');
@@ -130,18 +131,23 @@ function detectCandidates(cfg = null) {
   const localAppData = process.env.LOCALAPPDATA || path.join(home, 'AppData', 'Local');
   const docs = path.join(home, 'Documents');
   const sys = (cfg && cfg.systems) || {};
-  const emuDir = id => (sys[id] && sys[id].emulator ? path.dirname(sys[id].emulator) : '');
+  const sw = FORK_EMU.lista(sys.sw).map(x => x.exe), ehRyu = exe => /ryujinx|ryubing/i.test(path.basename(exe));
+  const ryu = sw.filter(ehRyu).map(exe => path.join(path.dirname(exe), 'portable', 'bis', 'user', 'save'));
+  // o Eden pode não ser o padrão: procura na pasta de cada um da lista. A pasta do Ryujinx só vale para ele quando não há Eden
+  const eden = sw.filter(exe => !ehRyu(exe)).map(exe => path.join(path.dirname(exe), 'user', 'nand', 'user', 'save'));
+  const nas = (id, ...sub) => FORK_EMU.lista(sys[id]).map(x => path.join(path.dirname(x.exe), ...sub)); // o padrão primeiro, depois os outros
 
   return [
-    { id: 'emu:pcsx2', systemId: 'ps2', storeKind: 'emulator', title: 'PCSX2 · Memory Cards (PS2)', dirs: [path.join(docs, 'PCSX2', 'memcards'), emuDir('ps2') && path.join(emuDir('ps2'), 'memcards')] },
-    { id: 'emu:duckstation', systemId: 'psx', storeKind: 'emulator', title: 'DuckStation · Memory Cards (PS1)', dirs: [path.join(localAppData, 'DuckStation', 'memcards'), path.join(docs, 'DuckStation', 'memcards'), emuDir('psx') && path.join(emuDir('psx'), 'memcards')] },
+    { id: 'emu:pcsx2', systemId: 'ps2', storeKind: 'emulator', title: 'PCSX2 · Memory Cards (PS2)', dirs: [path.join(docs, 'PCSX2', 'memcards'), ...nas('ps2', 'memcards')] },
+    { id: 'emu:duckstation', systemId: 'psx', storeKind: 'emulator', title: 'DuckStation · Memory Cards (PS1)', dirs: [path.join(localAppData, 'DuckStation', 'memcards'), path.join(docs, 'DuckStation', 'memcards'), ...nas('psx', 'memcards')] },
     { id: 'emu:dolphin', systemId: 'gc', storeKind: 'emulator', title: 'Dolphin · Saves (GameCube / Wii)', dirs: [path.join(appData, 'Dolphin Emulator', 'GC'), path.join(docs, 'Dolphin Emulator', 'GC')] },
-    { id: 'emu:ppsspp', systemId: 'psp', storeKind: 'emulator', title: 'PPSSPP · SAVEDATA (PSP)', dirs: [emuDir('psp') && path.join(emuDir('psp'), 'memstick', 'PSP', 'SAVEDATA'), path.join(docs, 'PPSSPP', 'PSP', 'SAVEDATA')] },
-    { id: 'emu:rpcs3', systemId: 'ps3', storeKind: 'emulator', title: 'RPCS3 · Saves (PS3)', dirs: [emuDir('ps3') && path.join(emuDir('ps3'), 'dev_hdd0', 'home', '00000001', 'savedata')] },
-    { id: 'emu:eden', systemId: 'sw', storeKind: 'emulator', title: 'Eden / Switch · Saves', dirs: [emuDir('sw') && path.join(emuDir('sw'), 'user', 'nand', 'user', 'save'), path.join(appData, 'eden', 'nand', 'user', 'save'), path.join(appData, 'Ryujinx', 'bis', 'user', 'save')] },
-    { id: 'emu:shadps4', systemId: 'ps4', storeKind: 'emulator', title: 'shadPS4 · Saves (PS4)', dirs: [emuDir('ps4') && path.join(emuDir('ps4'), 'user', 'savedata'), path.join(appData, 'shadPS4', 'savedata')] },
-    { id: 'emu:xenia', systemId: 'x360', storeKind: 'emulator', title: 'Xenia · Content / Saves (Xbox 360)', dirs: [emuDir('x360') && path.join(emuDir('x360'), 'content'), path.join(docs, 'Xenia', 'content')] },
-    { id: 'emu:citra', systemId: 'n3ds', storeKind: 'emulator', title: 'Citra · Saves (3DS)', dirs: [path.join(appData, 'Citra', 'sdmc'), emuDir('n3ds') && path.join(emuDir('n3ds'), 'user', 'sdmc')] }
+    { id: 'emu:ppsspp', systemId: 'psp', storeKind: 'emulator', title: 'PPSSPP · SAVEDATA (PSP)', dirs: [...nas('psp', 'memstick', 'PSP', 'SAVEDATA'), path.join(docs, 'PPSSPP', 'PSP', 'SAVEDATA')] },
+    { id: 'emu:rpcs3', systemId: 'ps3', storeKind: 'emulator', title: 'RPCS3 · Saves (PS3)', dirs: [...nas('ps3', 'dev_hdd0', 'home', '00000001', 'savedata')] },
+    { id: 'emu:eden', systemId: 'sw', storeKind: 'emulator', title: 'Eden / Switch · Saves', dirs: [...eden, path.join(appData, 'eden', 'nand', 'user', 'save'), !eden.length && path.join(appData, 'Ryujinx', 'bis', 'user', 'save')] },
+    { id: 'emu:ryujinx', systemId: 'sw', storeKind: 'emulator', title: 'Ryujinx / Switch · Saves', dirs: [...ryu, path.join(appData, 'Ryujinx', 'bis', 'user', 'save')] },
+    { id: 'emu:shadps4', systemId: 'ps4', storeKind: 'emulator', title: 'shadPS4 · Saves (PS4)', dirs: [...nas('ps4', 'user', 'savedata'), path.join(appData, 'shadPS4', 'savedata')] },
+    { id: 'emu:xenia', systemId: 'x360', storeKind: 'emulator', title: 'Xenia · Content / Saves (Xbox 360)', dirs: [...nas('x360', 'content'), path.join(docs, 'Xenia', 'content')] },
+    { id: 'emu:citra', systemId: 'n3ds', storeKind: 'emulator', title: 'Citra · Saves (3DS)', dirs: [path.join(appData, 'Citra', 'sdmc'), ...nas('n3ds', 'user', 'sdmc')] }
   ];
 }
 
@@ -164,7 +170,8 @@ async function detectEmulatorSaveRoots(cfg = null) {
     }
     return null;
   });
-  return out.filter(Boolean);
+  // só o Ryujinx no PC: a entrada do Eden já aponta para os saves dele, e uma cópia basta
+  return out.filter((x, i) => x && !out.some((y, j) => y && j < i && y.savePath === x.savePath));
 }
 
 async function quickDirStats(dirPath, maxDepth = 3) {
@@ -1451,6 +1458,7 @@ async function runAutoBackupBatch({ cfg = null, shelves = [], onProgress = null,
 
 module.exports = {
   init,
+  detectEmulatorSaveRoots,
   listAll,
   registerEntry,
   toggleAutoBackup,
