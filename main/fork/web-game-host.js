@@ -12,7 +12,7 @@ const arg = (argv, name) => { const a = argv.find(x => x.startsWith(`--${name}=`
 const ALLOWED = new Set(['fullscreen', 'pointerLock', 'keyboardLock', 'clipboard-sanitized-write', 'screen-wake-lock']);
 const RETRY_MS = 5000, MAX_POPUPS = 3;
 // A página sugere como a janela nova deve ser (sem moldura, por cima de tudo, escondida): nada disso é aceito, porque
-// serviria para imitar a tela de login de outro site.
+// serviria para imitar a tela de login de outro site. Por isso a janela é criada aqui, só com estas opções (createWindow).
 const POPUP = { frame: true, alwaysOnTop: false, skipTaskbar: false, closable: true, focusable: true, movable: true, resizable: true, show: true, transparent: false,
   opacity: 1, kiosk: false, fullscreen: false, modal: false, center: true, x: undefined, y: undefined, width: 1000, height: 760, minWidth: 400, minHeight: 300, autoHideMenuBar: true, backgroundColor: '#0d0e11' };
 
@@ -36,22 +36,31 @@ function notice(text) {
   return 'data:text/html;charset=utf-8,' + encodeURIComponent(`<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>Orbitals</title><body style="margin:0;height:100vh;display:grid;place-items:center;background:#0d0e11;color:#e8eaed;font:400 3vh 'Segoe UI',sans-serif;text-align:center"><p style="max-width:60vw">${esc(text)}</p>`);
 }
 
-function guard(wc, log, local, popups) {
+function guard(wc, log, local, popups, site) {
   const ok = url => allowedUrl(url, local);
   const stop = (ev, url) => { if (!ok(url)) { ev.preventDefault(); log('endereço barrado'); } };
   wc.on('will-navigate', stop);
   wc.on('will-redirect', stop);
   wc.on('will-prevent-unload', ev => ev.preventDefault()); // "sair da página?" não segura o Fechar jogo
   // janela nova: é como os sites abrem o login. Mesma sessão, mesmas regras
-  wc.setWindowOpenHandler(({ url }) => (ok(url) && popups.size < MAX_POPUPS ? { action: 'allow', overrideBrowserWindowOptions: { ...POPUP, webPreferences: prefs() } } : { action: 'deny' }));
-  wc.on('did-create-window', w => {
-    popups.add(w); w.on('closed', () => popups.delete(w));
-    w.setMenu(null);
-    w.on('page-title-updated', (ev, title) => { ev.preventDefault(); w.setTitle(titleOf(w.webContents.getURL(), title)); }); // sem barra de endereço, o título diz de que site é a janela
-    guard(w.webContents, log, local, popups);
+  wc.setWindowOpenHandler(({ url }) => {
+    if (!ok(url) || popups.size >= MAX_POPUPS) return { action: 'deny' };
+    return { action: 'allow', overrideBrowserWindowOptions: { webPreferences: prefs() }, createWindow: o => popup(o.webContents, log, local, popups, hostOf(wc.getURL()) || site) };
   });
 }
-function titleOf(url, title) { try { const h = new URL(url).hostname; return h ? `${h} · ${title}` : title; } catch { return title; } } // about:blank ainda sem site
+/** A janela nova, sem herdar nada do que a página pediu. Sem barra de endereço, o título diz de que site ela é. */
+function popup(webContents, log, local, popups, opener) {
+  const { BrowserWindow } = require('electron');
+  const w = new BrowserWindow({ ...POPUP, title: opener, webContents, webPreferences: prefs() });
+  popups.add(w); w.on('closed', () => popups.delete(w));
+  w.setMenu(null);
+  w.on('page-title-updated', (ev, title) => { ev.preventDefault(); w.setTitle(titleOf(w.webContents.getURL(), title, opener)); });
+  guard(w.webContents, log, local, popups, opener);
+  return w.webContents;
+}
+const hostOf = url => { try { return new URL(url).hostname; } catch { return ''; } }; // ilegível: sem site
+/** Página em branco leva o nome de quem a abriu: o título que ela escolhe nunca aparece sozinho. */
+const titleOf = (url, title, opener = '') => `${hostOf(url) || opener || 'página sem endereço'} · ${title}`;
 const prefs = () => ({ nodeIntegration: false, contextIsolation: true, sandbox: true, webviewTag: false, spellcheck: false, backgroundThrottling: false });
 
 function run(argv = process.argv) {
@@ -84,7 +93,7 @@ function run(argv = process.argv) {
     const wc = win.webContents;
     let again = 0;
     win.on('page-title-updated', ev => ev.preventDefault()); // a janela tem sempre o nome do jogo
-    guard(wc, log, local, new Set());
+    guard(wc, log, local, new Set(), hostOf(game.url));
     const open = () => wc.loadURL(game.url).catch(e => { if (e.code !== 'ERR_ABORTED') log('não abriu:', e.code || e.name); });
     const failed = text => {
       clearTimeout(again);

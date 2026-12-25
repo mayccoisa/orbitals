@@ -19,6 +19,7 @@ What's new in each official **Orbitals Game** release (`mayccoisa/orbitals`), sh
 - **More games in Recompilations:** a game already built in RecompLauncher could be left out. It now shows in Recompilations too, next to the original version.
 
 ### Fixes
+- **Updating with YouTube Music open:** the update failed when YouTube Music had been opened by Orbitals. From this version on, future updates work with it open. **To install this one, quit YouTube Music first**, from the icon near the clock. On a ROG Ally in console mode, restart the device and update before playing music.
 - **No more freezes on startup:** with a sleeping or busy external drive, the window and the controller stopped for several seconds. That reading now runs in the background.
 - **Guide over a game opened elsewhere:** the shortcut brought the Orbitals window to the front. The Guide now opens over the game and, when closed, the game gets the controller back.
 - **Right platform in the session summary:** in Console mode, emulator games showed the Windows logo.

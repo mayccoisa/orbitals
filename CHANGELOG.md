@@ -19,6 +19,7 @@ Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayc
 - **Mais jogos em Recompilações:** um jogo já montado no RecompLauncher podia ficar de fora. Agora ele aparece também em Recompilações, ao lado da versão original.
 
 ### Correções
+- **Atualizar com o YouTube Music aberto:** a atualização falhava quando o YouTube Music tinha sido aberto pelo Orbitals. A partir desta versão, as próximas atualizações funcionam com ele aberto. **Para instalar esta, saia antes do YouTube Music**, pelo ícone perto do relógio. No ROG Ally em modo console, reinicie o aparelho e atualize antes de abrir música.
 - **Fim das travadas ao abrir:** com um HD externo adormecido ou ocupado, a janela e o controle paravam por vários segundos. Agora essa leitura roda por trás.
 - **Guia por cima do jogo aberto por fora:** o atalho trazia a janela do Orbitals para a frente. Agora o Guia abre por cima do jogo e, ao fechar, o jogo volta a receber o controle.
 - **Plataforma certa no resumo da sessão:** no modo Console, jogos de emulador apareciam com o logo do Windows.

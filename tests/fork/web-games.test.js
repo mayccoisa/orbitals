@@ -122,6 +122,20 @@ test('janela do jogo: pasta de dados do portátil, endereços e janelas novas', 
   for (const u of ['https://a.com/', 'about:blank']) assert.ok(h.allowedUrl(u, false), u);
   for (const u of ['http://127.0.0.1:80/', 'http://a.com', 'file:///C:/x', 'steam://run/1', 'ms-settings:', 'data:text/html,x', 'x']) assert.ok(!h.allowedUrl(u, false), u);
   assert.ok(h.allowedUrl('http://127.0.0.1:80/', true)); assert.ok(!h.allowedUrl('http://127.0.0.1:80@mal.example/', true));
+  assert.equal(h.titleOf('about:blank', 'accounts.google.com · Entrar', 'jogo.com'), 'jogo.com · accounts.google.com · Entrar');
   assert.deepEqual([h.POPUP.frame, h.POPUP.alwaysOnTop, h.POPUP.show, h.POPUP.closable, h.POPUP.opacity], [true, false, true, true, 1]);
-  assert.equal(h.titleOf('https://login.site.com/x', 'Entrar'), 'login.site.com · Entrar'); assert.equal(h.titleOf('about:blank', 'Entrar'), 'Entrar');
+  assert.equal(h.titleOf('https://login.site.com/x', 'Entrar'), 'login.site.com · Entrar'); assert.equal(h.titleOf('about:blank', 'Entrar'), 'página sem endereço · Entrar');
+});
+
+test('lista em outro formato vira cópia; se a cópia falhar, nada é gravado por cima', async t => {
+  const dataDir = pasta(t), arq = path.join(dataDir, FILE), estranha = '{"games":{"a":"https://guardar.com/"}}';
+  fs.writeFileSync(arq, estranha);
+  const w = createWebGames({ dataDir, exe: 'x' }), renomear = fs.promises.rename;
+  fs.promises.rename = (de, para) => (/corrupt/.test(para) ? Promise.reject(Object.assign(new Error('presa'), { code: 'EBUSY' })) : renomear(de, para));
+  try {
+    await assert.rejects(w.load()); await assert.rejects(w.add({ url: 'https://novo.com/' }));
+    assert.equal(fs.readFileSync(arq, 'utf8'), estranha, 'o arquivo continua como estava'); assert.equal(w.count(), 0);
+  } finally { fs.promises.rename = renomear; }
+  assert.ok((await w.add({ url: 'https://novo.com/' })).ok, 'com a cópia possível, volta a gravar');
+  const copia = fs.readdirSync(dataDir).find(f => f.includes('.corrupt-')); assert.equal(fs.readFileSync(path.join(dataDir, copia), 'utf8'), estranha);
 });

@@ -40,20 +40,22 @@ function cleanGame(g, opts) {
 
 function createWebGames({ dataDir, exe, exeArgs = [], profileId = () => '', local = false, readClipboard = () => '', log = () => {}, onChanged = () => {} }) {
   const file = path.join(dataDir, FILE), opts = { local };
-  let games = [], saving = Promise.resolve();
+  let games = [], saving = Promise.resolve(), unread = false;
 
   function load() { const run = saving.then(read); saving = run.catch(e => log('[fork:web-jogos] lista ilegível:', e.code || e.name)); return run; } // na fila: adicionar espera a leitura
   async function read() {
     const d = await fsx.readJson(file, null);
-    // arquivo estragado: guarda uma cópia antes que a próxima gravação passe por cima dos endereços
-    if (!d && (await fsx.exists(file))) { const bad = `${file}.corrupt-${Date.now()}`; await fsp.rename(file, bad); log('[fork:web-jogos] lista estragada guardada em', path.basename(bad)); }
+    const good = !!d && Array.isArray(d.games);
+    // arquivo estragado: guarda uma cópia antes que a próxima gravação passe por cima dos endereços. Sem a cópia, não grava
+    unread = !good && (await fsx.exists(file));
+    if (unread) { const bad = `${file}.corrupt-${Date.now()}`; await fsp.rename(file, bad); unread = false; log('[fork:web-jogos] lista estragada guardada em', path.basename(bad)); }
     const seen = new Set();
-    games = (d && Array.isArray(d.games) ? d.games : []).map(g => cleanGame(g, opts)).filter(g => g && !seen.has(g.id) && seen.add(g.id)).slice(0, MAX);
+    games = (good ? d.games : []).map(g => cleanGame(g, opts)).filter(g => g && !seen.has(g.id) && seen.add(g.id)).slice(0, MAX);
     return games.length;
   }
   // a memória só muda depois que o disco aceitou: um erro ao gravar não deixa um jogo que some na próxima abertura
   function commit(next) {
-    const run = saving.then(async () => { const list = next(games); await fsx.writeJsonAtomic(file, { v: 1, games: list }); games = list; onChanged(); });
+    const run = saving.then(async () => { if (unread) await read(); const list = next(games); await fsx.writeJsonAtomic(file, { v: 1, games: list }); games = list; onChanged(); });
     saving = run.catch(e => log('[fork:web-jogos] não gravou:', e.code || e.name));
     return run;
   }

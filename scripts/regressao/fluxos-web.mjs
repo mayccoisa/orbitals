@@ -13,13 +13,17 @@ const JOGO = 'Órbita no Navegador';
 const PAGINA = `<!doctype html><title>Outro nome</title><body style="background:#123">jogo<script>
 const v = localStorage.getItem('login') || 'novo'; localStorage.setItem('login', 'entrou');
 fetch('/pronto?' + new URLSearchParams({ login: v, pads: typeof navigator.getGamepads, node: typeof require + typeof process, app: typeof window.boxshelf, ua: /Electron|Orbitals/i.test(navigator.userAgent) }));
+if (!location.search.includes('fica')) for (let i = 0; i < 5; i++) window.open('/popup?i=' + i, '_blank', 'titleBarStyle=hidden,frame=no,alwaysOnTop=yes,thickFrame=no,maxHeight=90,show=no,opacity=0.1,width=300,height=80');
 if (location.search.includes('fica')) for (const e of ['focus', 'blur']) addEventListener(e, () => fetch('/foco?e=' + e)), setInterval(() => fetch('/pagina').catch(() => window.close()), 1000); /* o caso acabou: fecha */ else setTimeout(() => window.close(), 7000);</script>`;
 
+// janela nova pedida por uma página hostil: tem de nascer com barra de título, no tamanho do app, e no máximo três
+const POPUP = `<!doctype html><title>Entrar</title><body>login<script>setTimeout(() => fetch('/janela?' + new URLSearchParams({ barra: outerHeight - innerHeight, largura: outerWidth, altura: outerHeight, node: typeof require })), 800);</script>`;
+
 async function site() {
-  const visitas = [], foco = [];
-  const s = http.createServer((q, r) => { const u = new URL(q.url, 'http://x'); if (u.pathname === '/foco') foco.push(u.searchParams.get('e')); if (u.pathname === '/pronto') visitas.push(Object.fromEntries(u.searchParams)); r.setHeader('content-type', 'text/html; charset=utf-8'); r.end(u.pathname === '/pronto' || u.pathname === '/foco' ? 'ok' : PAGINA); });
+  const visitas = [], foco = [], janelas = [];
+  const s = http.createServer((q, r) => { const u = new URL(q.url, 'http://x'); if (u.pathname === '/foco') foco.push(u.searchParams.get('e')); if (u.pathname === '/pronto') visitas.push(Object.fromEntries(u.searchParams)); if (u.pathname === '/janela') janelas.push(Object.fromEntries(u.searchParams)); r.setHeader('content-type', 'text/html; charset=utf-8'); r.end(u.pathname === '/popup' ? POPUP : u.pathname === '/janela' || u.pathname === '/pronto' || u.pathname === '/foco' ? 'ok' : PAGINA); });
   await new Promise(r => s.listen(0, '127.0.0.1', r));
-  return { visitas, foco, url: `http://127.0.0.1:${s.address().port}/p/convite-secreto?lang=pt`, fechar: () => { s.closeAllConnections(); s.close(); } };
+  return { visitas, foco, janelas, url: `http://127.0.0.1:${s.address().port}/p/convite-secreto?lang=pt`, fechar: () => { s.closeAllConnections(); s.close(); } };
 }
 
 async function abrirJogo(page, con) {
@@ -57,6 +61,9 @@ async function jogar(page, { dados }, con) {
       await page.waitForTimeout(1200);
     }
     const [a, b] = s.visitas;
+    if (s.janelas.length !== 6) return `janelas novas abertas nas duas partidas: ${s.janelas.length}, o certo é 6 (três em cada)`;
+    const falsa = s.janelas.find(j => +j.barra < 25 || +j.largura < 900 || +j.altura < 600 || j.node !== 'undefined');
+    if (falsa) return 'a página conseguiu mudar a janela nova: ' + JSON.stringify(falsa);
     if (a.pads !== 'function' || a.node !== 'undefinedundefined' || a.app !== 'undefined' || a.ua !== 'false') return 'a página do jogo recebeu o que não devia, ou ficou sem o controle: ' + JSON.stringify(a);
     if (a.login !== 'novo' || b.login !== 'entrou') return `o login não ficou salvo entre as partidas (${a.login}, ${b.login})`;
     const log = fs.readdirSync(path.join(dados), { recursive: true }).filter(f => /\.log$/.test(String(f))).map(f => { try { return fs.readFileSync(path.join(dados, String(f)), 'utf8'); } catch { return ''; } }).join('');
