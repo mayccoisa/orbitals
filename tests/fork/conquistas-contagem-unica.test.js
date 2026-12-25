@@ -47,6 +47,25 @@ test('jogo sem par continua achado pelo vínculo, pelo título com arte e pela l
   assert.deepEqual(Object.keys((await m.summaryMap()).byId).sort(), ['gog-77', 'local:abc', 'pc:com-arte']);
 });
 
+// Revisão da 1.41.0: o registro ligado só pelo título não pode tomar o lugar do que é do próprio jogo
+for (const [nome, vira] of [['emulador primeiro', x => x], ['Steam primeiro', x => [...x].reverse()]]) {
+  test(`jogo de PS3 com o mesmo nome de um da Steam fica com as conquistas dele (${nome})`, async t => {
+    const estante = [{ id: 'ps3', games: [{ id: 'ps3:almas', title: 'Almas Escuras' }, { id: 'ps3:zerado', title: 'Zerado' }] }];
+    const m = await criar(t, vira([reg('RPCS3', 'BLUS1', 'Almas Escuras', 41, 5, { libraryId: 'ps3:almas' }), reg('Steam', 211420, 'Almas Escuras', 41, 30),
+      reg('RPCS3', 'BLUS2', 'Zerado', 41, 0, { libraryId: 'ps3:zerado' }), reg('Steam', 5, 'Zerado', 0, 0)]), estante);
+    const g = await m.game('ps3:almas'), z = await m.game('ps3:zerado'), mapa = await m.summaryMap();
+    assert.equal(`${g.provider} ${g.earned}/${g.total}`, 'RPCS3 5/41');
+    assert.equal(`${z.provider} ${z.earned}/${z.total}`, 'RPCS3 0/41');
+    assert.deepEqual(mapa.byId, { 'ps3:almas': { earned: 5, total: 41 }, 'ps3:zerado': { earned: 0, total: 41 } });
+  });
+}
+
+test('registro da Steam ainda sem lista não esconde o importado que tem', async t => {
+  const m = await criar(t, [reg('Steam', 7, 'Vazio na Steam', 0, 0), reg('Local', 7, 'Vazio na Steam', 12, 0)], PC([{ id: 'pc:steam-7', appid: '7', source: 'steam', title: 'Vazio na Steam' }]));
+  assert.equal((await m.game('pc:steam-7')).total, 12);
+  assert.deepEqual((await m.summaryMap()).byId['pc:steam-7'], { earned: 0, total: 12 });
+});
+
 test('casar o catálogo com a Biblioteca lê cada jogo da Biblioteca uma vez, não uma por registro', async t => {
   let lidos = 0;
   const N = 400;

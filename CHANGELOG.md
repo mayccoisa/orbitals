@@ -2,6 +2,23 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.41.0] - 2026-12-25
+
+### Destaques
+- **Coleções em tela cheia no modo Console:** uma coleção por vez, com o fundo dos próprios jogos, partículas leves e as capas ao lado. Suba e desça para trocar. Em Biblioteca, Coleções.
+- **Cada coleção com a sua cara:** luta, terror, corrida, RPG e as outras têm letra e ícone próprios.
+
+### Melhorias
+- **Troféus separados no cartão de Conquistas:** a página do jogo mostra o total e também quantos são de platina, ouro, prata e bronze.
+- **Aviso de jogos novos abre a lista pronta:** antes a tela procurava tudo de novo. Agora os jogos já aparecem marcados e prontos para importar, e os botões ganharam espaço.
+- **Saves de todos os emuladores do console:** ao fechar um jogo, o Memory Card copia também os saves do segundo emulador, como o Ryujinx ao lado do Eden.
+
+### Correções
+- **Ryujinx fechava ao abrir:** a tela de início aparecia e o Orbitals voltava para o menu. Agora o jogo abre.
+- **Jogo pausado depois de fechar o Guia:** o Ryujinx podia continuar pausado, parecendo travado.
+- **Conquistas com número diferente dentro e fora do jogo:** as duas telas mostram a mesma contagem, e a página aberta se atualiza quando uma conquista chega.
+- **Menos travadas:** a leitura das conquistas de uma biblioteca grande parava o app por cerca de meio segundo.
+
 ## [1.40.0] - 2026-12-25
 
 ### Destaques

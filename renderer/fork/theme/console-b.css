@@ -173,6 +173,13 @@ body.perf-low .fkg-bg { filter: none; opacity: .18; }
 .fkg-tiers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .fkg-tier-badge { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: var(--fkc-caption); font-weight: 500; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); }
 .fkg-tier-ico { width: 13px; height: 13px; flex: none; }
+/* Conquistas por nível, na linha do título do cartão (console-game-overview.js) */
+.fkg-pn-top, .fkg-pn-tiers, .fkg-pn-tiers > span { display: flex; align-items: center; gap: var(--u10); min-width: 0; }
+.fkg-pn-top { justify-content: space-between; }
+.fkg-pn-tiers { flex: none; font-size: max(14px, calc(20 * var(--gu))); font-weight: 500; line-height: 1; }
+.fkg-pn-tiers > span { gap: .25em; }
+.fkg-pn-tiers .fkg-tier-ico { width: 1.1em; height: 1.1em; }
+.fkg-pn-tiers .is-none { opacity: .45; }
 .fkg-tier-platinum { color: #7dd3fc; border-color: rgba(125, 211, 252, 0.34); background: rgba(125, 211, 252, 0.12); }
 .fkg-tier-gold { color: #fde68a; border-color: rgba(251, 191, 36, 0.32); background: rgba(251, 191, 36, 0.12); }
 .fkg-tier-silver { color: #e2e8f0; border-color: rgba(203, 213, 225, 0.28); background: rgba(203, 213, 225, 0.11); }

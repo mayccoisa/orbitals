@@ -99,12 +99,6 @@ body.perf-low .fkc > .fkg .fkg-bg { opacity: 1; transition: none; }
 .fkg-pn-v small { margin-left: 8px; font-size: max(14px, calc(20 * var(--gu))); font-weight: 400; color: var(--fkc-ink-2); }
 .fkg-pn-s { display: block; font-size: var(--u18); color: var(--fkc-ink-2); }
 .fkg-pn-t, .fkg-pn-v, .fkg-pn-s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* Conquistas por nível, na linha do título do cartão: quantas de cada; nível sem nenhuma fica apagado */
-.fkg-pn-top { display: flex; align-items: center; justify-content: space-between; gap: var(--u10); min-width: 0; }
-.fkg-pn-tiers { display: flex; flex: none; gap: max(8px, calc(14 * var(--gu))); font-size: max(14px, calc(20 * var(--gu))); font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; }
-.fkg-pn-tiers > span { display: inline-flex; align-items: center; gap: max(3px, calc(5 * var(--gu))); }
-.fkg-pn-tiers .fkg-tier-ico { width: max(15px, calc(22 * var(--gu))); height: max(15px, calc(22 * var(--gu))); }
-.fkg-pn-tiers .is-none { opacity: .45; }
 .fkg-card-bar { display: block; margin: var(--u12) 0; height: max(5px, calc(7 * var(--gu))); border-radius: 9px; background: rgba(243,239,232,.14); overflow: hidden; }
 .fkg-card-bar > span { display: block; height: 100%; background: #fff; }
 .fkg-week { flex: 1; display: grid; grid-template-columns: repeat(7, 1fr); gap: max(4px, calc(8 * var(--gu))); min-width: 0; }

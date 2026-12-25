@@ -42,7 +42,8 @@ function start(exe, args, onExit, env) { // env: the emulator's own environment 
   const viaCmd = process.platform === 'win32' && (/\.(bat|cmd)$/i.test(exe) || /^(ryujinx|ryubing)[^\\/]*\.exe$/i.test(path.basename(exe)));
   let child;
   if (viaCmd) {
-    const q = s => '"' + String(s).replace(/"/g, '') + '"';
+    const barra = /\.exe$/i.test(exe) ? '$1$1' : '$1'; // [FORK] num .exe, a barra no fim do argumento prenderia a aspa e engoliria o seguinte
+    const q = s => '"' + String(s).replace(/"/g, '').replace(/(\\+)$/, barra) + '"';
     child = spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', '"' + [exe, ...args].map(q).join(' ') + '"'], Object.assign(opts, { windowsVerbatimArguments: true }));
   } else child = spawn(exe, args, opts);
   running = child; child.bsName = path.basename(exe, path.extname(exe)); // (beta.10) its program name, never the path: the "already running" message names it

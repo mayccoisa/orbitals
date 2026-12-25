@@ -33,6 +33,9 @@ test('Ryujinx: abre pelo cmd, que dá um console a ele; o Eden continua direto',
     assert.ok(o.windowsVerbatimArguments && o.detached);
     assert.equal(c.closeKids, true, 'Sair pede para o Ryujinx fechar, não para o cmd');
   }
+  // pasta com barra no fim (--root-data-dir): a barra não pode prender a aspa e engolir a ROM
+  const ryu = path.join(dir, 'Ryujinx.exe');
+  assert.equal(abrir(ryu, ['-r', 'D:\\ryu\\', rom]).a.at(-1), `""${ryu}" "-r" "D:\\ryu\\\\" "${rom}""`);
   const eden = path.join(dir, 'eden.exe'); fs.writeFileSync(eden, '');
   const direto = abrir(eden, ['-f', '-g', rom]);
   assert.equal(direto.bin, eden);

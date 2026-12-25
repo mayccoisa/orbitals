@@ -26,6 +26,7 @@ const earnedOf = g => g.achievements.reduce((n, a) => n + (a.unlocked ? 1 : 0), 
 function betterGame(g, cur) {
   if (!cur) return true;
   const mine = earnedOf(g), its = earnedOf(cur);
+  if (!g.achievements.length !== !cur.achievements.length) return !!g.achievements.length; // sem lista perde de quem tem
   return mine > its || (mine === its && g.provider === 'Steam' && cur.provider !== 'Steam');
 }
 

@@ -2,6 +2,23 @@
 
 What's new in each official **Orbitals Game** release (`mayccoisa/orbitals`), shown inside the app when a new version is available. Versions before 1.28.0 are only in Portuguese.
 
+## [1.41.0] · 2026-12-25
+
+### Highlights
+- **Full-screen collections in Console mode:** one collection at a time, with a background made from its own games, light particles and the covers alongside. Move up and down to switch. In Library, Collections.
+- **Each collection has its own look:** fighting, horror, racing, RPG and the others have their own lettering and icon.
+
+### Improvements
+- **Trophies split on the Achievements card:** the game page shows the total and also how many are platinum, gold, silver and bronze.
+- **The new games notice opens a ready list:** the screen used to search for everything again. The games now show up checked and ready to import, and the buttons have room.
+- **Saves from every emulator of a console:** when a game closes, Memory Card also copies the saves of the second emulator, such as Ryujinx next to Eden.
+
+### Fixes
+- **Ryujinx closed on launch:** the launch screen showed and Orbitals went back to the menu. The game now opens.
+- **Game still paused after closing the Guide:** Ryujinx could stay paused and look frozen.
+- **Different achievement counts inside and outside the game:** both screens show the same count, and an open page updates when an achievement arrives.
+- **Fewer freezes:** reading the achievements of a large library stopped the app for about half a second.
+
 ## [1.40.0] · 2026-12-25
 
 ### Highlights

@@ -195,7 +195,7 @@
       clearTimeout(timer);
       timer = setTimeout(async () => {
         try {
-          const old = await owner.cache.get('ach'), now = await h.loadAch();
+          const old = await owner.cache.get('ach'), now = await api.achievementsGame(owner.game.id); // só lê: atualizar aqui avisaria de novo, sem fim
           if (!h.isCurrent() || !now || (old && old.earned === now.earned && old.total === now.total)) return;
           owner.cache.set('ach', Promise.resolve(now));
           fillStage(owner, h);

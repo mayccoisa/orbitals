@@ -209,18 +209,29 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
     const exact = [game.provider === 'Steam' && ix.steam.get(String(game.providerGameId)), ix.store.get(`${game.provider.toLowerCase()}|${game.providerGameId}`), game.libraryId && ix.id.get(game.libraryId)]
       .filter(Boolean).sort((a, b) => a.order - b.order)[0];
     const hit = exact || ix.title.get(normKey(game.title));
-    return hit ? { item: hit.item, shelf: hit.shelf } : null;
+    return hit ? { item: hit.item, shelf: hit.shelf, exact: !!exact } : null;
   }
-  // O mesmo jogo pode ter mais de um registro (o da Steam e o importado): toda tela mostra o mesmo, pela regra de betterGame
+  // O registro de um jogo da Biblioteca, igual em toda tela: o ligado ao próprio jogo vence o que só tem o mesmo título (a ROM
+  // de PS3 não mostra as conquistas da Steam), e quem tem lista vence quem não tem. O mesmo jogo da Steam pode ter dois
+  // registros (o da Steam e o importado): entre esses vale betterGame.
+  const rank = (g, exact) => (g.achievements.length ? 2 : 0) + (exact ? 1 : 0);
+  const sameSteam = (a, b) => { const id = steamTwinId(a); return !!id && id === steamTwinId(b); };
+  function pick(cur, g, exact) {
+    const level = rank(g, exact);
+    if (!cur) return { g, level };
+    if (sameSteam(g, cur.g)) return { g: betterGame(g, cur.g) ? g : cur.g, level: Math.max(level, cur.level) };
+    return level > cur.level ? { g, level } : cur;
+  }
   function findGame(id) {
     if (games.has(id)) return games.get(id);
     let best = null;
     for (const g of games.values()) {
       // O vínculo persistido já é suficiente, mesmo durante a primeira varredura da biblioteca.
-      if (g.libraryId !== id) { const match = libraryMatch(g); if (!match || match.item.id !== id) continue; }
-      if (betterGame(g, best)) best = g;
+      let exact = g.libraryId === id;
+      if (!exact) { const match = libraryMatch(g); if (!match || match.item.id !== id) continue; exact = match.exact; }
+      best = pick(best, g, exact);
     }
-    return best || undefined;
+    return best ? best.g : undefined;
   }
   async function publicGame(g) {
     const match = libraryMatch(g);
@@ -649,14 +660,18 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
   async function summaryMap() {
     await load();
     const best = { byId: new Map(), byAppId: new Map(), byTitle: new Map() };
-    const put = (map, key, g) => { if (key && betterGame(g, map.get(key))) map.set(key, g); };
+    // jogos diferentes na mesma chave: no id da Biblioteca vale pick; no número da loja, a Steam; no título, a lista maior
+    const put = (map, key, g, wins) => { const cur = key && map.get(key); if (key && (!cur || (sameSteam(g, cur) ? betterGame(g, cur) : wins(cur)))) map.set(key, g); };
+    const byId = new Map();
     for (const g of games.values()) {
       if (!stats(g).total) continue;
       const match = libraryMatch(g);
-      put(best.byId, match && match.item && match.item.id, g);
-      put(best.byAppId, g.providerGameId && String(g.providerGameId), g);
-      put(best.byTitle, normKey(g.title), g);
+      const id = match && match.item && match.item.id;
+      if (id) byId.set(id, pick(byId.get(id), g, match.exact));
+      put(best.byAppId, g.providerGameId && String(g.providerGameId), g, () => g.provider === 'Steam');
+      put(best.byTitle, normKey(g.title), g, cur => g.achievements.length > cur.achievements.length);
     }
+    for (const [id, x] of byId) best.byId.set(id, x.g);
     const plain = map => Object.fromEntries([...map].map(([key, g]) => { const s = stats(g); return [key, { earned: s.earned, total: s.total }]; }));
     return { byId: plain(best.byId), byAppId: plain(best.byAppId), byTitle: plain(best.byTitle) };
   }
