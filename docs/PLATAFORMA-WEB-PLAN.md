@@ -16,7 +16,10 @@ O endereço de um convite é pessoal: ele fica só nos dados do usuário. Nunca 
 | D4 | Motor: **janela do próprio Orbitals**, como a dos Apps. O dono escolheu esta no lugar do Edge do Windows, que era a recomendação. | Dono, 25/12 |
 | D5 | Adicionar pede **só o endereço**. Nome e capa são sugeridos e podem ser trocados. | Dono, 25/12 |
 | D6 | O login fica salvo **por perfil do Orbitals** e vale para todos os jogos Web daquele perfil. | Dono, 25/12 |
-| D7 | Os jogos Web **vão para os outros aparelhos** pela nuvem do Orbitals: nome, capa e endereço. O login não vai. | Dono, 25/12 |
+| D7 | Os jogos Web **vão para os outros aparelhos** pela nuvem do Orbitals: nome, capa e endereço. O login não vai. **Pendente**: precisa de um lugar novo no servidor (o site), que está fora desta versão. | Dono, 25/12 |
+| D8 | No controle, adicionar oferece **colar o endereço copiado** ou digitar. O texto copiado é lido no processo principal e a tela nunca o recebe. | Provisória |
+| D9 | Remover apaga o endereço guardado; as horas jogadas e o login do site continuam. | Provisória |
+| D10 | A estante Web aparece vazia na aba Plataformas, por último, como Jogos Locais: é a porta de entrada do primeiro jogo. | Provisória |
 
 ## O motor
 
@@ -56,14 +59,12 @@ Trocar de motor é decisão do dono.
 
 1. **Base (feita)**: `main/fork/web-games.js` (lista, conferência do endereço, página de jogo), estante `web` na Biblioteca, sessão,
    resumo e Guia. Testes de unidade com endereços hostis.
-2. **Adicionar, editar e remover** nos dois modos, com nome, capa e o emblema da plataforma. Prints para o dono.
-3. **Resto do produto**: filtros e busca, Atividades, coleções, favoritos, página do jogo, notas da plataforma, inglês. Os
+2. **Adicionar, editar e remover (feita)** nos dois modos, com nome, capa e o emblema da plataforma. Prints para o dono.
+3. **Resto do produto (feita)**: a página do jogo não mostra Saves, Mods, disco, Cofre nem Abrir pasta; o Memory Card pula jogos
+   Web; a capa provisória diz WEB; textos em inglês. Os
    lugares que já tratam `fangames` são a lista de conferência (`activity`, `hub-sync`, `platform-meta`, `local-library`,
    `savevault`, `main.js` e os menus dos dois modos).
 4. **Nuvem** (D7) e teste no Ally com o dono: Rune Hunters e depois Palworld.
-
-Já vistos nos prints da fatia 1, para a fatia 3: a capa provisória diz APP, e a página do jogo ainda mostra Saves, Mods, No disco
-e Save no Cofre.
 
 Memory Card, conquistas, mods e atualização não valem para jogo Web: as ações não aparecem.
 
@@ -74,5 +75,7 @@ do dono não é aberto por nenhuma IA nem por teste: ele pode valer uma vez só.
 
 ## Próximo passo
 
-Fatia 2: a janela de adicionar pelo endereço, editar e remover, nos dois modos. Os pedidos já existem na ponte (`webGameAdd`,
-`webGameGet`, `webGameUpdate`, `webGameRemove`). O roteiro `fluxos-web.mjs` cobre adicionar, jogar duas vezes e remover.
+Fatia 4. O app já troca listas com o servidor por conta (`hubSync.notasExchange`, `/api/device/notas`), mas nenhum lugar serve
+para os endereços: pô-los nas anotações ou nos saves mostraria um convite pessoal em outra tela. Falta criar
+`/api/device/web` no site, no molde das notas, e ligar aqui no molde de `gameNotes.syncWithCloud`. Até lá, no Ally o dono copia
+o endereço e usa "Colar endereço copiado".

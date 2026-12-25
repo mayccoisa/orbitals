@@ -437,6 +437,7 @@
       return `
         <button type="button" role="menuitem" class="fkdl-pop-item" data-rc-rescan="1">${ic.refresh}<span>${t('Escanear agora')}</span></button>
         <button type="button" role="menuitem" class="fkdl-pop-item" data-local-quick="addExe">${ic.plus}<span>${t('Adicionar jogo (.exe)')}</span></button>
+        <button type="button" role="menuitem" class="fkdl-pop-item" data-web-add="1">${ic.plus}<span>${t('Adicionar jogo Web')}</span></button>
         <button type="button" role="menuitem" class="fkdl-pop-item" data-open-local="1">${ic.folder}<span>${t('Pastas e Jogos Locais')}</span></button>
       `;
     }
@@ -447,6 +448,7 @@
         <button type="button" role="menuitem" class="fkdl-pop-item" data-open-local="1">${ic.folder}<span>${t('Pastas e Jogos Locais')}</span></button>
       `;
     }
+    if (filterSys === 'web') return `<button type="button" role="menuitem" class="fkdl-pop-item" data-web-add="1">${ic.plus}<span>${t('Adicionar jogo Web')}</span></button>`;
     if (filterSys) {
       return `<button type="button" role="menuitem" class="fkdl-pop-item" data-emu-refresh="${esc(filterSys)}">${ic.refresh}<span>${t('Atualizar jogos desta plataforma')}</span></button>`;
     }
@@ -525,12 +527,14 @@
     `;
   }
 
-  function listBodyHtml({ list, facets, filterState, drawerOpen, collapsed, showPlatforms, showInstall, defaultSort, gridView, useVgrid, gridInner, search, filterCount }) {
+  function listBodyHtml({ list, facets, filterState, drawerOpen, collapsed, showPlatforms, showInstall, defaultSort, gridView, useVgrid, gridInner, search, filterCount, web }) {
     const viewCls = gridView === 'list' ? ' is-list' : (gridView === 'compact' ? ' is-compact' : '');
     const pillsHtml = activePillsHtml(filterState, facets);
     const drawer = drawerHtml({ open: drawerOpen, filterState, facets, showPlatforms, showInstall, collapsed, defaultSort });
+    const webEmpty = web && !search && !(filterCount > 0);
     const emptyMsg = (search || filterCount > 0)
       ? t('Tente limpar a busca ou ajustar os filtros selecionados.')
+      : web ? t('Jogos que rodam direto no navegador, sem instalar. Você só precisa do endereço.')
       : t('Nenhum jogo nesta lista ainda.');
 
     return `
@@ -541,8 +545,9 @@
         </div>
       ` : `
         <div class="fkdl-empty">
-          <h3>${t('Nenhum jogo encontrado')}</h3>
+          <h3>${webEmpty ? t('Nenhum jogo Web ainda') : t('Nenhum jogo encontrado')}</h3>
           <p>${emptyMsg}</p>
+          ${webEmpty ? `<button type="button" class="fkdl-btn pri" data-web-add="1"><span>${t('Adicionar jogo Web')}</span></button>` : ''}
           ${(search || filterCount > 0) ? `<button type="button" class="fkdl-btn" data-fkdl-clear-all="1">${t('Limpar filtros')}</button>` : ''}
         </div>
       `}

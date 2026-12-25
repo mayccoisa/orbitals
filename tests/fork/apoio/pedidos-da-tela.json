@@ -306,6 +306,7 @@
   "fork:webgames:add": {"pede":[{"url":"https://x.com/a","title":"Jogo"}],"chama":[["webGames.add",{"url":"https://x.com/a","title":"Jogo"}]],"volta":{"ok":true,"de":"webGames.add"}},
   "fork:webgames:get": {"pede":[{"id":"web-0123456789abcdef"}],"chama":[["webGames.find","web-0123456789abcdef"]],"volta":{"ok":true,"id":null,"title":null,"url":null}},
   "fork:webgames:update": {"pede":[{"id":"web-0123456789abcdef","title":"Outro"}],"chama":[["webGames.update",{"id":"web-0123456789abcdef","title":"Outro"}]],"volta":{"ok":true,"de":"webGames.update"}},
+  "fork:webgames:paste": {"pede":[{"id":"web-0123456789abcdef"}],"chama":[["webGames.paste","web-0123456789abcdef"]],"volta":{"ok":true,"de":"webGames.paste"}},
   "fork:webgames:remove": {"pede":[{"id":"web-0123456789abcdef"}],"chama":[["webGames.remove","web-0123456789abcdef"]],"volta":{"ok":true,"de":"webGames.remove"}},
   "fork:web:go": {"pede":[{"to":"reload"}],"chama":[["webApps.go",{"to":"reload"}]],"volta":{"ok":true,"de":"webApps.go"}},
   "fork:web:browser": {"pede":[],"chama":[["webApps.browserState"]],"volta":{"ok":true,"de":"webApps.browserState"}},

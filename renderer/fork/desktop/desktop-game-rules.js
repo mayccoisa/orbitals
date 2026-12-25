@@ -20,6 +20,7 @@
     { id: 'mods', get label() { return t('Mods'); }, ready: true },
     { id: 'manual', get label() { return t('Manual & encartes'); }, ready: true }
   ];
+  const tabsOf = g => TABS.filter(x => !(g && (g.source === 'web' || g.installed === false) && (x.id === 'mods' || x.id === 'saves')));
   const STATUS_LABEL = { 'Not Played': () => t('Não joguei'), 'Plan to Play': () => t('Na fila'), Playing: () => t('Jogando'), 'On Hold': () => t('Em espera'), Played: () => t('Jogado'), Beaten: () => t('Zerado'), Completed: () => '100%', Abandoned: () => t('Abandonado') };
   const weekday = ms => new Date(ms).toLocaleDateString(loc(), { weekday: 'narrow' }); // D S T Q Q S S no pt
 
@@ -79,7 +80,7 @@
   }
 
   // Faixa de 4 números (D6). Sem dado: o cartão fica, com texto curto e muted (D9).
-  function statStrip({ totalSec = 0, sessions = 0, lastMs = 0, ach = null, sizeBytes = 0, notInstalled = false } = {}, fmtDuration, nowMs) {
+  function statStrip({ totalSec = 0, sessions = 0, lastMs = 0, ach = null, sizeBytes = 0, notInstalled = false, web = false } = {}, fmtDuration, nowMs) {
     const fmt = typeof fmtDuration === 'function' ? fmtDuration : s => `${Math.round((s || 0) / 60)} min`;
     const hasAch = !!(ach && Number(ach.total) > 0);
     const size = fmtBytes(sizeBytes);
@@ -87,7 +88,7 @@
       { id: 'time', label: t('Tempo de jogo'), value: totalSec > 0 ? fmt(totalSec) : t('Nunca jogado'), sub: sessions > 0 ? t({ one: '1 sessão', other: '{n} sessões' }, { n: sessions }) : '', muted: !(totalSec > 0) },
       { id: 'last', label: t('Última vez'), value: lastMs ? relDay(lastMs, nowMs) : t('Nunca jogado'), sub: '', muted: !lastMs },
       { id: 'ach', label: t('Conquistas'), value: hasAch ? t('{n} de {total}', { n: Number(ach.earned) || 0, total: Number(ach.total) }) : t('Sem conquistas'), sub: hasAch ? `${Math.round(((Number(ach.earned) || 0) / Number(ach.total)) * 100)}%` : '', muted: !hasAch },
-      { id: 'disk', label: t('No disco'), value: notInstalled ? t('Não instalado') : (size || t('Sem tamanho')), sub: '', muted: notInstalled || !size }
+      web ? { id: 'disk', label: t('Onde roda'), value: t('No navegador'), sub: '', muted: false } : { id: 'disk', label: t('No disco'), value: notInstalled ? t('Não instalado') : (size || t('Sem tamanho')), sub: '', muted: notInstalled || !size }
     ];
   }
 
@@ -105,7 +106,7 @@
   // "Sua cópia": o que já está pronto para este jogo. Emulador só entra para ROM.
   // vault: true | false | null (ainda consultando o Cofre, que pode levar alguns segundos).
   // Não instalado (IMPORTAR-LOJAS-PLAN D3): o que existe é a posse na conta; instalação e Cofre ficam para depois.
-  function copyChecks({ isRom = false, hasCover = false, vault = false, manual = false, emulatorName = '', hasEmulator = false, notInstalled = false, store = '' } = {}) {
+  function copyChecks({ isRom = false, hasCover = false, vault = false, manual = false, emulatorName = '', hasEmulator = false, notInstalled = false, store = '', web = false } = {}) {
     if (notInstalled) {
       return [
         { id: 'owned', label: t('Na conta'), ok: true, sub: store || 'Steam' },
@@ -118,6 +119,7 @@
       { id: 'vault', label: t('Save no Cofre'), ok: vault === true, pending: vault === null, sub: vault === null ? t('Verificando…') : vault ? t('Com cópia de segurança') : t('Sem cópia ainda') },
       { id: 'manual', label: t('Manual'), ok: manual, sub: manual ? t('Disponível para ler') : t('Sem manual') }
     ];
+    if (web) return out.filter(x => x.id !== 'vault');
     if (isRom) out.push({ id: 'emu', label: t('Emulador'), ok: !!hasEmulator, sub: hasEmulator ? (emulatorName || t('Configurado')) : t('Não configurado') });
     return out;
   }
@@ -163,8 +165,8 @@
   }
 
   // LB/RB dão a volta só nas abas prontas (D10: as desativadas ficam de fora).
-  function cycleTab(current, delta) {
-    const ids = TABS.filter(x => x.ready).map(x => x.id);
+  function cycleTab(current, delta, game) {
+    const ids = tabsOf(game).filter(x => x.ready).map(x => x.id);
     const i = Math.max(0, ids.indexOf(current));
     return ids[(i + (delta < 0 ? -1 : 1) + ids.length) % ids.length];
   }
@@ -196,7 +198,7 @@
     return groups;
   }
 
-  const api = { TABS, cycleTab, groupCapturesByDay, playStats, relDay, fmtBytes, statStrip, stateTags, copyChecks, techFacts, findVaultEntry };
+  const api = { TABS, tabsOf, cycleTab, groupCapturesByDay, playStats, relDay, fmtBytes, statStrip, stateTags, copyChecks, techFacts, findVaultEntry };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FORK_DESKTOP_GAME_RULES = api;
 })(typeof window !== 'undefined' ? window : globalThis);

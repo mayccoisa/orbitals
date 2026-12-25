@@ -214,7 +214,7 @@ async function stubSistema() {
 async function subir(tema) {
   novaPasta();
   gravarTema(tema);
-  const env = { ...process.env, ORBITALS_DATA_DIR: dados, ORBITALS_SEM_CHIP: '1', ORBITALS_WEB_LOCAL: '1' }; // rodada no Ally não grava no controle de verdade
+  const env = { ...process.env, ORBITALS_DATA_DIR: dados, ORBITALS_SEM_CHIP: '1', ORBITALS_WEB_LOCAL: '1', ORBITALS_WEB_COPIADO: 'https://colado.exemplo.com/p/convite-secreto?lang=pt' }; // rodada no Ally não grava no controle de verdade
   delete env.ELECTRON_RUN_AS_NODE; // o runner pode rodar no Node do Electron; o app não
   // --mute-audio: o som do app (cue do Guia, trilha) não sai na máquina de quem roda a suíte
   app = await _electron.launch({ executablePath: EXE, args: ['-r', path.join(AQUI, 'gancho-main.cjs'), ...(quieto ? ['-r', path.join(AQUI, 'gancho-quieto.cjs')] : []), '.', '--windowed', '--mute-audio', ...(quieto ? ['--disable-backgrounding-occluded-windows', '--disable-features=CalculateNativeWinOcclusion'] : [])], cwd: REPO, env, timeout: 45000 });

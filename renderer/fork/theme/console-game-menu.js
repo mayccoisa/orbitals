@@ -22,7 +22,8 @@
     if (pc && has.coverSearch) out.push('cover-search');
     if (pc && has.coverOwn) out.push('cover-own');
     if (pc && has.picker) out.push('icon-search', 'hero-search'); // ícone e fundo só com o picker de busca de imagens
-    if (g.installed !== false && has.openGameFolder) out.push('folder');
+    if (g.installed !== false && has.openGameFolder && g.source !== 'web') out.push('folder');
+    if (g.source === 'web' && has.web) out.push('web-url', 'web-remove');
     if (String(g.source || '') === 'local') {
       if (has.localPickUpdater) out.push('pick-updater');
       if (g.hasUpdater && has.localClearUpdater) out.push('clear-updater');
@@ -114,7 +115,7 @@
     return {
       uninstall: !!(u && g && u.can(g)),
       status: !!app().gameStatus, rename: !!app().renameGame, coverSearch: !!(app().pcCoverOptions && app().pcCoverUse), coverOwn: !!app().pcCoverOwn, picker: !!coverPicker,
-      openGameFolder: !!f.openGameFolder, localPickUpdater: !!f.localPickUpdater, localClearUpdater: !!f.localClearUpdater, localSetPlatform: !!f.localSetPlatform
+      openGameFolder: !!f.openGameFolder, web: !!root.FORK_WEB_GAMES, localPickUpdater: !!f.localPickUpdater, localClearUpdater: !!f.localClearUpdater, localSetPlatform: !!f.localSetPlatform
     };
   }
   function statusEnd(h) {
@@ -153,6 +154,7 @@
     }
     const rm = root.FORK_RECOMP && root.FORK_RECOMP.menu ? root.FORK_RECOMP.menu(h.game) : null;
     if (rm) rows.push(row('recomp-now', 'refresh-cw', rm.now.title, rm.now.sub), row('recomp-auto', 'list-checks', rm.auto.title, rm.auto.sub));
+    if (acts.includes('web-url')) rows.push(row('web-url', 'app-window', t('Trocar endereço'), t('Usar outro endereço para este jogo')), row('web-remove', 'trash', t('Remover da Biblioteca'), t('Apagar o endereço guardado')));
     if (acts.includes('uninstall')) rows.push(row('uninstall', 'trash', t('Desinstalar da Steam'), t('Liberar espaço; o jogo continua na sua conta')));
     if (!rows.length) rows.push(`<p class="fkgm-sec">${t('Este jogo não tem opções aqui.')}</p>`);
     return `${headHtml(h)}<div class="fkgm-scroll">${rows.join('')}${msg()}</div>${foot([['ok', t('Abrir')], ['back', t('Fechar')]])}`;
@@ -319,6 +321,8 @@
     else if (a === 'cover-own') openCoverPicker(m.h.game, 'own');
     else if (a === 'icon-search') openCoverPicker(m.h.game, 'icon');
     else if (a === 'hero-search') openCoverPicker(m.h.game, 'hero');
+    else if (a === 'web-url') root.FORK_WEB_GAMES.editUrl(m.h.game);
+    else if (a === 'web-remove') { const h = m.h; root.FORK_WEB_GAMES.remove(h.game).then(r => { if (r && r.ok) { close(); if (h.onGone) h.onGone(); } }); }
     else if (a === 'uninstall') root.FORK_STEAM_UNINSTALL.open(m.h.game);
     else if (a === 'folder') {
       const f = app().fork;
@@ -439,6 +443,7 @@
     if (!st || !st.game || !st.game.id) return false;
     const sh = st.shelf;
     return open({ game: st.game, shelf: sh, ctx: st.ctx, engine: st.engine, mountEl: st.el, plat: (sh && (sh.name || sh.title || sh.id)) || '',
+      onGone: () => root.FORK_CONSOLE_GAME.close(),
       onRenamed: nt => { const h = st.el.querySelector('#fkg-title'); if (h) h.textContent = nt; },
       onStatus: v => {
         const b = st.el.querySelector('[data-gstatus]');

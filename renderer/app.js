@@ -25,6 +25,7 @@ const STYLE={
   // (beta.4) Custom: PC ports, recomps and games added by hand (Quiver's too); the PC case in a warm tint
   custom:{id:"custom",rc:0.02,re:0.16,hue:28,ratio:.667,depth:.07,edge:.015,caseColor:"#211b17",caseSide:"#15110e",spineInk:"#f3e6da",band:null,spineBand:{bg:"#15110e",fg:"#e0a878",label:"PC"},tint:["#6e3f1d","#1c120a"],glow:"#ffbf8a"},
   local:{id:"local",rc:0.02,re:0.18,hue:158,ratio:.667,depth:.075,edge:.016,caseColor:"#0d2420",caseSide:"#071714",spineInk:"#ecfdf5",band:{bg:"#065f46",fg:"#a7f3d0",label:"LOCAIS"},spineBand:{bg:"#065f46",fg:"#ecfdf5",label:"LOCAL"},tint:["#065f46","#061816"],glow:"#34d399"}, // [FORK] Jogos Locais
+  web:{id:"web",rc:0.02,re:0.18,hue:200,ratio:.667,depth:.075,edge:.016,caseColor:"#0b1f2e",caseSide:"#071520",spineInk:"#e6f6ff",band:{bg:"#0b4a6b",fg:"#bae6fd",label:"WEB"},spineBand:{bg:"#0b4a6b",fg:"#e6f6ff",label:"WEB"},tint:["#0b4a6b","#06131c"],glow:"#38bdf8"}, // [FORK] jogos Web
   home:{id:"home",rc:0.04,re:0.22,hue:268,ratio:.71,depth:.09,edge:.025,caseColor:"#1b1d27",caseSide:"#101218",spineInk:"#e8e8f0",band:{bg:"#1b1d27",fg:"#c9cfe0",label:"HOME"},spineBand:{bg:"#2a2d3a",fg:"#c9cfe0",label:"HOME"},tint:["#3b2f6e","#0a0b16"],glow:"#c9b8ff"},
   media:{id:"media",rc:0.03,re:0.18,hue:285,ratio:.71,depth:.06,edge:.02,caseColor:"#1a1c24",caseSide:"#0e0f14",spineInk:"#e8e8f0",band:{bg:"#1a1c24",fg:"#9aa3b8",label:"APP"},spineBand:{bg:"#2a2d38",fg:"#c8cede",label:"APP"},tint:["#2a3550","#0a0d16"],glow:"#b9a6ff"}
 };

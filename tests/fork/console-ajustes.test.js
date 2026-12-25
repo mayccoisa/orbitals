@@ -101,6 +101,9 @@ describe('console-game-menu', () => {
   it('jogo local (kind steam) recebe status, nome e capa', () => {
     assert.deepEqual(menu.actionsFor({ id: 'local-abc', kind: 'steam', source: 'local' }, all), ['status', 'rename', 'cover-search', 'cover-own']);
   });
+  it('jogo Web troca o endereço e sai da Biblioteca, sem pasta', () => {
+    assert.deepEqual(menu.actionsFor({ id: 'web-0123456789abcdef', kind: 'steam', source: 'web' }, { ...all, openGameFolder: true, web: true }), ['status', 'rename', 'cover-search', 'cover-own', 'web-url', 'web-remove']);
+  });
   it('ROM só recebe status; sem id nada', () => {
     assert.deepEqual(menu.actionsFor({ id: 'snes:x.sfc', kind: 'rom' }, all), ['status']);
     assert.deepEqual(menu.actionsFor({ kind: 'steam' }, all), []);

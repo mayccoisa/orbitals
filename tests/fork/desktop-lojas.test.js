@@ -122,5 +122,7 @@ test('página do jogo: Instalar no lugar de Jogar, sem glifo do controle (D18), 
   assert.match(g, /ctx\.installGame\(game\)/);
   assert.match(g, /t\('Você tem este jogo na \{loja\}\.<br>Instalar abre a \{loja\}\.', \{ loja: esc\(store\) \}\)/);
   assert.match(g, /ctx\.markGameOpened\(opts\.game\)/);
-  assert.match(g, /!\(ni && \(x\.id === 'mods' \|\| x\.id === 'saves'\)\)/);
+  assert.match(g, /rules\.tabsOf\(game\)/);
+  const abas = require('../../renderer/fork/desktop/desktop-game-rules.js').tabsOf({ kind: 'steam', source: 'steam', installed: false }).map(x => x.id);
+  assert.ok(!abas.includes('mods') && !abas.includes('saves') && abas.includes('overview'), 'fora do disco: sem Mods e sem Saves');
 });

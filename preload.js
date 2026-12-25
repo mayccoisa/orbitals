@@ -366,6 +366,7 @@ contextBridge.exposeInMainWorld('boxshelf', {
     webGameAdd: o => call('fork:webgames:add', o),
     webGameGet: id => call('fork:webgames:get', { id }),
     webGameUpdate: o => call('fork:webgames:update', o),
+    webGamePaste: id => call('fork:webgames:paste', { id }),
     webGameRemove: id => call('fork:webgames:remove', { id }),
     localIconsGet: () => call('fork:local:iconsGet'),
     chooseLocalArt: (id, kind) => call('fork:art:chooseLocal', { id: String(id || ''), kind: String(kind || '') }),

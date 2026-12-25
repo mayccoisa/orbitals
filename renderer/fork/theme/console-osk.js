@@ -7,6 +7,7 @@
 (function (root) {
   const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : String(typeof k === 'object' ? (p && p.n === 1 ? k.one : k.other) : k).replace(/\{(\w+)\}/g, (m, x) => (p && x in p ? p[x] : m)); // [FORK] idioma: util/i18n.js (sem ele, pt com parâmetros)
   const ROWS = ['1234567890', 'QWERTYUIOP', 'ASDFGHJKLÇ', 'ZXCVBNM,.-'];
+  const WEB = { 'Ç': '/', ',': '_' }; // endereço de site: teclas que faltam no lugar das que não se usam
   const MAX = 120;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const isLetter = ch => /\p{L}/u.test(ch);
@@ -103,7 +104,7 @@
   function html(o) {
     const g = esc(o.group || 'game-menu'), p = esc(o.idp || 'osk');
     const key = (k, label, cls, extra, hint) => `<button type="button" class="fkosk-key${cls ? ' ' + cls : ''}" data-osk-key="${esc(k)}" data-fx data-fx-group="${g}" data-fx-id="${p}-${esc(extra)}" data-fx-hints="ok:${esc(hint || t('Digitar'))};back:${t('Voltar')};y:${t('Espaço')};x:${t('Apagar')};menu:${esc(o.action)}"${extra === '1-0' ? ' data-fx-default' : ''}>${label}</button>`;
-    const keys = ROWS.map((r, ri) => r.split('').map((ch, ci) => key(ch, `<span data-osk-cap>${esc(ch)}</span>`, '', ri + '-' + ci)).join('')).join('')
+    const keys = ROWS.map((r, ri) => r.split('').map(c => (o.web && WEB[c]) || c).map((ch, ci) => key(ch, `<span data-osk-cap>${esc(ch)}</span>`, '', ri + '-' + ci)).join('')).join('')
       + `<button type="button" class="fkosk-key" data-osk-key="SHIFT" data-fx data-fx-group="${g}" data-fx-id="${p}-shift" data-fx-hints="ok:${t('Maiúsculas')};back:${t('Voltar')}" aria-label="${t('Maiúsculas')}" aria-pressed="false">${ICON.shift}</button>`
       + key('SPACE', `<span>${t('Espaço')}</span>`, 'w2', 'space', t('Espaço'))
       + key('BACK', `<span>${t('Apagar')}</span>`, 'w2', 'back', t('Apagar'))

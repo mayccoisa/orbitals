@@ -66,8 +66,122 @@ async function jogar(page, { dados }, con) {
   } finally { s.fechar(); }
 }
 
+// ---- a pessoa adiciona, renomeia, troca o endereço e remove só pelas telas ----
+const naLista = (page, titulo) => page.evaluate(`(((BS_FORK_BRIDGE.getShelves() || []).find(x => x.id === 'web') || {}).games || []).filter(g => g.title === ${JSON.stringify(titulo)}).map(g => g.id)[0] || ''`);
+const esperaNaLista = async (page, titulo) => { for (let i = 0; i < 40; i++) { const id = await naLista(page, titulo); if (id) return id; await page.waitForTimeout(250); } return ''; };
+const toque = (page, sel) => page.locator(sel).filter({ visible: true }).first().click({ timeout: 6000 }).then(() => null, () => `não achei ${sel}`);
+const semCofre = page => page.evaluate(`(() => { const v = [...document.querySelectorAll('[data-gtab], [data-dtab]')].filter(e => e.getClientRects().length).map(e => e.dataset.gtab || e.dataset.dtab); return v.length && !v.includes('saves') && !v.includes('mods') ? '' : 'abas erradas: ' + v; })()`);
+const vazou = page => page.evaluate(`document.body.innerHTML.includes('convite-secreto')`);
+
+async function gerenciarDesk(page) {
+  let m = (await inicio(page, 'recomp-hub')) || (await platDesk(page, 'web')); if (m) return m;
+  await page.waitForTimeout(500);
+  await print(page, 'desktop-web-vazia');
+  m = await toque(page, '#forkHub [data-web-add]'); if (m) return 'a estante vazia não tem o botão de adicionar';
+  const form = '[data-wg="form"]';
+  if (!(await ate(page, `!!document.querySelector('${form}')`))) return 'a janela de adicionar não abriu';
+  if (!(await ate(page, `document.activeElement === document.querySelector('[data-wg="url"]')`, 2000))) return 'o campo do endereço não ficou pronto para digitar';
+  const cx = await page.evaluate(`(() => { const f = document.querySelector('${form}'), i = f.querySelector('input'); return { w: f.offsetWidth, pad: parseFloat(getComputedStyle(f).paddingLeft), alt: i.offsetHeight, sobra: f.scrollWidth - f.clientWidth }; })()`);
+  if (cx.w > 560 || cx.pad < 16 || cx.alt < 36 || cx.sobra > 0) return 'a janela de adicionar ficou sem o visual do app: ' + JSON.stringify(cx);
+  await page.keyboard.type('http://sem-seguranca.com'); await page.keyboard.press('Enter');
+  if (!(await ate(page, `!document.querySelector('[data-wg="msg"]').hidden`, 3000))) return 'endereço ruim não mostrou o motivo';
+  await print(page, 'desktop-web-erro');
+  await page.locator('[data-wg="url"]').fill('desk.exemplo.com/p/convite-secreto'); await page.locator('[data-wg="name"]').fill('Jogo do Desktop');
+  await print(page, 'desktop-web-adicionar');
+  await toque(page, `${form} [type="submit"]`);
+  const id = await esperaNaLista(page, 'Jogo do Desktop'); if (!id) return 'o jogo não entrou na Biblioteca';
+  if (await page.evaluate(`!!document.querySelector('${form}')`)) return 'a janela continuou aberta depois de salvar';
+  if (await vazou(page)) return 'o endereço ficou na tela';
+  m = (await platDesk(page, 'web')); if (m) return m;
+  await page.waitForTimeout(400); await print(page, 'desktop-web-estante');
+  try { await page.locator('#forkHub .rc-card', { hasText: 'Jogo do Desktop' }).first().click({ timeout: 6000 }); } catch { return 'não achei o jogo na estante Web'; }
+  if (!(await ate(page, `!!document.querySelector('[data-dg="play"]')`, 5000))) return 'a página do jogo não abriu';
+  m = await semCofre(page); if (m) return m;
+  await page.waitForTimeout(600); await print(page, 'desktop-web-pagina');
+  const opcao = async txt => { const e = await toque(page, '[data-dg="more"]'); if (e) return e; await page.waitForTimeout(300); if (txt === 'Trocar endereço') await print(page, 'desktop-web-menu'); return page.getByText(txt, { exact: true }).filter({ visible: true }).first().click({ timeout: 5000 }).then(() => null, () => `não achei ${txt}`); };
+  m = await opcao('Trocar endereço'); if (m) return m;
+  if (!(await ate(page, `!!document.querySelector('[data-wg="url"]')`, 4000))) return 'a janela de trocar não abriu';
+  if (!(await page.locator('[data-wg="url"]').inputValue()).includes('desk.exemplo.com/p/convite-secreto')) return 'a janela de trocar não mostra o endereço atual';
+  await page.locator('[data-wg="url"]').fill('https://novo.exemplo.com/jogar');
+  await page.waitForTimeout(600); // a proteção contra clique duplo entre janelas (manager.js) ainda vale logo que a janela abre
+  await toque(page, `${form} [type="submit"]`);
+  let novo = ''; for (let i = 0; i < 20 && !novo.includes('novo.'); i++) { await page.waitForTimeout(200); novo = (await page.evaluate(`boxshelf.fork.webGameGet('${id}')`)).url || ''; }
+  if (novo !== 'https://novo.exemplo.com/jogar') return 'o endereço não foi trocado';
+  m = await opcao('Remover da Biblioteca'); if (m) return m;
+  if (!(await ate(page, `!!document.querySelector('#fkConfirm [data-cf="yes"]')`, 4000))) return 'remover não pediu confirmação';
+  await page.waitForTimeout(250); await print(page, 'desktop-web-remover');
+  await toque(page, '#fkConfirm [data-cf="yes"]');
+  if (!(await ate(page, `!document.querySelector('.fkd-game')`, 6000))) return 'a página do jogo removido continuou aberta';
+  return (await ate(page, `!(BS_FORK_BRIDGE.getShelves() || []).some(x => x.id === 'web')`, 10000)) ? null : 'o jogo removido continua na Biblioteca';
+}
+
+async function gerenciarConsole(page) {
+  // o caso de jogar deixa o resumo da sessão e uma plataforma abertos: fecha e volta até as abas
+  for (let i = 0; i < 6; i++) {
+    const s = await page.evaluate(`document.querySelector('.fkc-session-layer:not([hidden])') ? 'resumo' : FORK_CONSOLE.getSection() !== 'library' ? 'fora' : [...document.querySelectorAll('.fkl-tab')].some(e => e.getClientRects().length) ? '' : 'plataforma'`);
+    if (!s) break;
+    if (s === 'fora') await page.evaluate(`FORK_CONSOLE.goSection('library')`); else await page.keyboard.press('Escape');
+    await page.waitForTimeout(700);
+  }
+  let m = await bibConsole(page, /^(Plataformas|Platforms)/); if (m) return m;
+  await page.evaluate(`window.FORK_LUCKY_THEME && FORK_LUCKY_THEME.deactivate()`);
+  m = await page.locator('.fkl-spine[data-plat="web"]').first().click({ timeout: 6000 }).then(() => null, () => 'não achei a plataforma Web vazia'); if (m) return m;
+  if (!(await ate(page, `!!document.querySelector('[data-web-add]')`, 5000))) return 'a estante vazia não tem o botão de adicionar';
+  if (!(await ate(page, `!!document.querySelector('.fx-focus[data-web-add]')`, 3000))) return 'o foco não caiu no botão de adicionar';
+  await print(page, 'console-web-vazia');
+  await page.keyboard.press('Enter');
+  const escolha = async i => { if (!(await ate(page, `!!document.querySelector('#fkConfirm [data-cfo]')`, 5000))) return 'a escolha entre colar e digitar não abriu'; await page.waitForTimeout(350); return toque(page, `#fkConfirm [data-cfo="${i}"]`); };
+  if (await ate(page, `!!document.querySelector('#fkConfirm [data-cfo]')`, 5000)) await print(page, 'console-web-escolha');
+  m = await escolha(0); if (m) return m;
+  if (!(await ate(page, `!!document.querySelector('#fkConsoleSettingsOsk [data-osk]')`, 6000))) return 'depois de colar não pediu o nome';
+  if (!(await naLista(page, 'Colado')) && !(await esperaNaLista(page, 'Exemplo'))) return 'o endereço colado não entrou na Biblioteca';
+  if (await vazou(page)) return 'o endereço colado apareceu na tela';
+  await page.waitForTimeout(300); await print(page, 'console-web-nome');
+  for (let i = 0; i < 12; i++) await page.keyboard.press('Backspace');
+  await page.keyboard.type('Jogo da TV'); await page.keyboard.press('Enter');
+  const id = await esperaNaLista(page, 'Jogo da TV'); if (!id) return 'o nome escolhido não ficou na Biblioteca';
+  await page.waitForTimeout(700); await print(page, 'console-web-estante');
+  // o segundo, digitado; endereço repetido não entra duas vezes
+  m = await toque(page, '[data-web-add]') || await escolha(1); if (m) return m;
+  if (!(await ate(page, `!!document.querySelector('#fkConsoleSettingsOsk [data-osk]')`, 5000))) return 'o teclado do endereço não abriu';
+  if (!(await page.evaluate(`[...document.querySelectorAll('#fkConsoleSettingsOsk [data-osk-cap]')].some(e => e.textContent === '/')`))) return 'o teclado do endereço não tem a barra';
+  await print(page, 'console-web-digitar');
+  await page.keyboard.type('digitado.com/jogar'); await page.keyboard.press('Enter');
+  if (!(await esperaNaLista(page, 'Digitado'))) return 'o endereço digitado não entrou';
+  await page.waitForTimeout(500); await page.keyboard.press('Escape'); await page.waitForTimeout(500);
+  m = await toque(page, '[data-web-add]') || await escolha(0); if (m) return m;
+  await page.waitForTimeout(900);
+  if (await page.evaluate(`!!document.querySelector('#fkConsoleSettingsOsk')`)) return 'um endereço repetido entrou de novo';
+  await print(page, 'console-web-repetido');
+  try { await page.locator('.fkl-tile', { hasText: 'Jogo da TV' }).first().click({ timeout: 6000 }); } catch { return 'não achei o jogo na estante'; }
+  if (!(await ate(page, `!!document.querySelector('.fkg [data-play]')`, 5000))) return 'a página do jogo não abriu';
+  m = await semCofre(page); if (m) return m;
+  await page.waitForTimeout(700); await print(page, 'console-web-pagina');
+  m = await toque(page, '.fkg [data-gmenu]'); if (m) return m;
+  if (!(await ate(page, `!!document.querySelector('[data-gm-act="web-url"]') && !document.querySelector('[data-gm-act="folder"]')`, 4000))) return 'o menu do jogo não tem as opções certas';
+  await page.waitForTimeout(300); await print(page, 'console-web-menu');
+  m = (await toque(page, '[data-gm-act="web-url"]')) || (await escolha(1)); if (m) return m;
+  if (!(await ate(page, `!!document.querySelector('#fkConsoleSettingsOsk [data-osk]')`, 5000))) return 'trocar endereço não abriu o teclado';
+  await page.keyboard.type('trocado.com/x'); await page.keyboard.press('Enter');
+  let novo = ''; for (let i = 0; i < 20 && !novo.includes('trocado'); i++) { await page.waitForTimeout(200); novo = (await page.evaluate(`boxshelf.fork.webGameGet('${id}')`)).url || ''; }
+  if (novo !== 'https://trocado.com/x') return 'o endereço não foi trocado: ' + (novo ? 'ficou outro' : 'vazio');
+  await page.waitForTimeout(400);
+  m = await toque(page, '[data-gm-act="web-remove"]'); if (m) return m;
+  if (!(await ate(page, `!!document.querySelector('#fkConfirm [data-cf="yes"]')`, 4000))) return 'remover não pediu confirmação';
+  await page.waitForTimeout(300); await print(page, 'console-web-remover');
+  await toque(page, '#fkConfirm [data-cf="yes"]');
+  if (!(await ate(page, `!document.querySelector('.fkg')`, 6000))) return 'a página do jogo removido continuou aberta';
+  if (await naLista(page, 'Jogo da TV')) { await page.waitForTimeout(3000); if (await naLista(page, 'Jogo da TV')) return 'o jogo removido continua na Biblioteca'; }
+  await page.waitForTimeout(600); await print(page, 'console-web-depois');
+  const pega = await page.evaluate(`[...document.querySelectorAll('.fx-focus')].some(e => e.getClientRects().length)`);
+  return pega ? null : 'o controle ficou sem foco depois de remover';
+}
+
+const TELAS = ['renderer/fork/web/', 'renderer/fork/util/confirm', 'main/fork/web-games', 'main/fork/index'];
 const TOCA = ['main.js', 'main/fork/index', 'main/fork/web-games', 'main/fork/web-game-host', 'main/fork/entrada', 'main/fork/platform-meta'];
 export const FLUXOS_WEB = [
   { id: 'fluxo-desk-web-jogar', tema: 'padrao', toca: TOCA, descricao: 'Desktop: um jogo Web entra na estante, abre numa janela isolada, guarda o login e o Orbitals volta quando ela fecha', rodar: (p, h) => jogar(p, h, false) },
-  { id: 'fluxo-console-web-jogar', tema: 'console', toca: TOCA, descricao: 'Console: um jogo Web entra na estante, abre numa janela isolada, guarda o login e o Orbitals volta quando ela fecha', rodar: (p, h) => jogar(p, h, true) }
+  { id: 'fluxo-console-web-jogar', tema: 'console', toca: TOCA, descricao: 'Console: um jogo Web entra na estante, abre numa janela isolada, guarda o login e o Orbitals volta quando ela fecha', rodar: (p, h) => jogar(p, h, true) },
+  { id: 'fluxo-desk-web-gerenciar', tema: 'padrao', toca: [...TELAS, 'renderer/fork/desktop/desktop-game', 'renderer/fork/desktop/desktop-library'], descricao: 'Desktop: adicionar um jogo Web pela estante vazia, ver o motivo de um endereço ruim, trocar o endereço e remover com confirmação', rodar: gerenciarDesk },
+  { id: 'fluxo-console-web-gerenciar', tema: 'console', toca: [...TELAS, 'renderer/fork/theme/console-library', 'renderer/fork/theme/console-game', 'renderer/fork/theme/console-osk'], descricao: 'Console: colar e digitar o endereço de um jogo Web, dar o nome, não repetir, trocar o endereço e remover sem perder o foco', rodar: gerenciarConsole }
 ];

@@ -39,7 +39,7 @@
   }
 
   function orderDesktopPlatforms(platforms, secYear, totals) {
-    const list = (Array.isArray(platforms) ? platforms : []).filter(p => p && p.id !== 'home' && p.id !== 'all' && !p.isVirtualAll && (Array.isArray(p.games) && (p.games.length > 0 || p.id === 'local')));
+    const list = (Array.isArray(platforms) ? platforms : []).filter(p => p && p.id !== 'home' && p.id !== 'all' && !p.isVirtualAll && (Array.isArray(p.games) && (p.games.length > 0 || p.id === 'local' || p.id === 'web')));
     const sy = id => (secYear && secYear[id]) || 0;
     const tot = id => (totals && totals[id]) || 0;
     return list.slice().sort((a, b) => (!a.games.length) - (!b.games.length) || sy(b.id) - sy(a.id) || tot(b.id) - tot(a.id) || byName(a.name || a.id, b.name || b.id));
@@ -397,7 +397,7 @@
             </div>
             <div class="fkdl-ps-actions">
               <button type="button" class="fkdl-btn pri" data-rcplat="${esc(active.id)}">${ICONS.library}<span>${t('Abrir {nome}', { nome: displayName })}</span></button>
-              ${active.id === 'local' ? `<button type="button" class="fkdl-btn" data-open-local="1">${ICONS.folder}<span>${t('Gerenciar pastas')}</span></button>` : ''}
+              ${active.id === 'local' ? `<button type="button" class="fkdl-btn" data-open-local="1">${ICONS.folder}<span>${t('Gerenciar pastas')}</span></button>` : active.id === 'web' ? `<button type="button" class="fkdl-btn" data-web-add="1">${ICONS.plus || ''}<span>${t('Adicionar jogo Web')}</span></button>` : ''}
             </div>
           </div>
 
@@ -508,7 +508,7 @@
     return f && f.listBodyHtml ? f.listBodyHtml({
       list, facets, filterState: uiState.filters, drawerOpen: uiState.drawerOpen, collapsed: uiState.collapsed,
       showPlatforms: prepared.showPlatforms, showInstall: prepared.showInstall, defaultSort: prepared.defaultSort,
-      gridView: uiState.gridView, useVgrid, gridInner, search: o.search, filterCount: prepared.filterCount
+      gridView: uiState.gridView, useVgrid, gridInner, search: o.search, filterCount: prepared.filterCount, web: o.filterSys === 'web'
     }) : '';
   }
 
@@ -531,7 +531,8 @@
     const meta = (ctx.getPlatformMeta && ctx.getPlatformMeta()) || {};
     const pStats = (ctx.getPlatformStats && ctx.getPlatformStats()) || {};
     const gStats = (ctx.getGameStats && ctx.getGameStats()) || {};
-    const orderedPlats = orderDesktopPlatforms(rawPlats, secondsBy(pStats, 'yearSec'), secondsBy(pStats, 'totalSec'));
+    const plats = root.FORK_WEB_GAMES && !rawPlats.some(p => p && p.id === 'web') ? rawPlats.concat({ id: 'web', kind: 'steam', name: 'Web', games: [] }) : rawPlats; // o primeiro jogo Web entra por aqui
+    const orderedPlats = orderDesktopPlatforms(plats, secondsBy(pStats, 'yearSec'), secondsBy(pStats, 'totalSec'));
     const platCards = [{ id: 'all', name: t('Toda a Biblioteca'), isVirtualAll: true }].concat(orderedPlats);
 
     ensureAchMap();
@@ -1095,6 +1096,7 @@
         else if (ctx && ctx.openTool) ctx.openTool('local');
       });
     });
+    host.querySelectorAll('[data-web-add]').forEach(b => b.addEventListener('click', () => root.FORK_WEB_GAMES.add()));
     host.querySelectorAll('[data-local-quick]').forEach(b => {
       b.addEventListener('click', async () => {
         const act = b.getAttribute('data-local-quick');

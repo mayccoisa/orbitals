@@ -211,9 +211,9 @@
     const lastMs = Number(act.lastMs) || Number(cached.lastMs) || (game.lastPlayed ? game.lastPlayed * 1000 : 0);
     const stats = rules.playStats(act.recentSessions, Date.now());
     const ni = game.installed === false; // IMPORTAR-LOJAS-PLAN D3: na conta da loja, fora do disco
-    const strip = rules.statStrip({ totalSec, sessions, lastMs, ach: st.ach, sizeBytes: game.sizeBytes > 0 ? game.sizeBytes : st.installBytes, notInstalled: ni || !!game.uninstalled }, fmtDur, Date.now());
+    const strip = rules.statStrip({ totalSec, sessions, lastMs, ach: st.ach, sizeBytes: game.sizeBytes > 0 ? game.sizeBytes : st.installBytes, notInstalled: ni || !!game.uninstalled, web: game.source === 'web' }, fmtDur, Date.now());
     const checks = rules.copyChecks({
-      notInstalled: ni, store: shelf && shelf.name,
+      web: game.source === 'web', notInstalled: ni, store: shelf && shelf.name,
       isRom: game.kind === 'rom', hasCover: !!coverOf(game, ctx), vault: st.vault === undefined ? null : !!st.vault, manual: hasManual(),
       emulatorName: shelf && shelf.emulatorName, hasEmulator: !!(shelf && shelf.hasEmulator)
     });
@@ -316,7 +316,7 @@
   function helpers() {
     return {
       get st() { return st; }, // sempre o da página montada agora (o leitor pode fechar depois de uma remontagem)
-      esc, I, ICONS, emptyHtml, cover: g => coverOf(g, st && st.ctx), forkApi, openPager, drawPanel, scheduleDraw, setVaultEntry, setMods,
+      esc, I, ICONS, emptyHtml, cover: g => coverOf(g, st && st.ctx), forkApi, openPager, drawPanel, scheduleDraw, close: goBack, setVaultEntry, setMods,
       live: seq => !!(st && st.seq === seq && st.host && st.host.isConnected)
     };
   }
@@ -378,7 +378,7 @@
           </section>
         </header>
         <nav class="fkd-tabs" role="tablist" aria-label="${t('Seções do jogo')}">
-          ${rules.TABS.filter(x => !(ni && (x.id === 'mods' || x.id === 'saves'))).map(x => `<button type="button" role="tab" class="fkd-tab ${st.tab === x.id ? 'active' : ''}" data-dtab="${x.id}" aria-selected="${st.tab === x.id}"${x.ready ? '' : ` disabled aria-disabled="true" title="${t('Em breve')}"`}>${TAB_ICONS[x.id] || ''}<span>${esc(x.label)}</span></button>`).join('')}
+          ${rules.tabsOf(game).map(x => `<button type="button" role="tab" class="fkd-tab ${st.tab === x.id ? 'active' : ''}" data-dtab="${x.id}" aria-selected="${st.tab === x.id}"${x.ready ? '' : ` disabled aria-disabled="true" title="${t('Em breve')}"`}>${TAB_ICONS[x.id] || ''}<span>${esc(x.label)}</span></button>`).join('')}
         </nav>
         <div class="fkd-panel" role="tabpanel" data-panel="${st.tab}">${panelHtml()}</div>
       </div>`;
@@ -812,7 +812,7 @@
   function handleAction(act) {
     if (!st) return false;
     if (act === 'back') { goBack(); return true; }
-    if (act === 'lb' || act === 'rb') { setTab(R().cycleTab(st.tab, act === 'rb' ? 1 : -1)); return true; } // não troca a seção do menu
+    if (act === 'lb' || act === 'rb') { setTab(R().cycleTab(st.tab, act === 'rb' ? 1 : -1, st.game)); return true; } // não troca a seção do menu
     if (act === 'x') { toggleFav(); return true; }
     return false;
   }

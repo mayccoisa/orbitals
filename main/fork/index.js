@@ -2366,6 +2366,7 @@ function registerIpc() {
   handle('fork:webgames:add', o => webGames.add({ url: str(obj(o).url, 2001), title: str(obj(o).title, 200) }));
   handle('fork:webgames:get', o => { const g = webGames.find(str(obj(o).id, 24)); return g ? { ok: true, id: g.id, title: g.title, url: g.url } : { ok: false }; });
   handle('fork:webgames:update', o => webGames.update({ id: str(obj(o).id, 24), ...(typeof obj(o).title === 'string' ? { title: str(o.title, 200) } : {}), ...(typeof obj(o).url === 'string' ? { url: str(o.url, 2001) } : {}) }));
+  handle('fork:webgames:paste', o => webGames.paste(str(obj(o).id, 24)));
   handle('fork:webgames:remove', o => webGames.remove(str(obj(o).id, 24)));
   handle('fork:web:open', o => webApps.open({ id: str(obj(o).id, 24), force: obj(o).force === true, url: str(obj(o).url, 2000) }));
   handle('fork:web:corner', () => webApps.toCorner());
@@ -2937,6 +2938,7 @@ function init(d) {
     exeArgs: process.defaultApp ? [path.resolve(__dirname, '..', '..')] : [], // rodando pelo código: o Electron precisa da pasta do app
     profileId: () => (profiles ? profiles.activeId() : ''),
     local: !!process.env.ORBITALS_WEB_LOCAL,
+    readClipboard: () => process.env.ORBITALS_WEB_COPIADO || require('electron').clipboard.readText(), // a variável é do roteiro de teste, que não mexe no que a pessoa copiou
     log: d.log,
     onChanged: () => { d.onLocalLibraryChanged(); send('library:changed', { webGames: 1 }); }
   });

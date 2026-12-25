@@ -39,10 +39,13 @@ test('adicionar, repetir, renomear, reabrir e remover', async t => {
   assert.ok((await w.update({ id: a.id, title: '  Outro\nnome ' })).ok);
   assert.equal((await w.update({ id: a.id, url: 'file:///x' })).error, 'url');
   assert.equal((await w.update({ id: 'web-nada', title: 'x' })).error, 'id');
+  const b = await w.add({ url: 'https://outro.com/' });
+  assert.deepEqual(await w.update({ id: b.id, url: SEGREDO }), { ok: false, error: 'dup', id: a.id, title: 'Outro nome' }, 'trocar para um endereço que já existe');
+  assert.ok((await w.update({ id: b.id, url: 'https://novo.com/' })).ok); await w.remove(b.id);
   const de = novo(); assert.equal(await de.load(), 1);
   assert.equal(de.find(a.id).title, 'Outro nome'); assert.equal(de.find(a.id).url, SEGREDO);
   assert.ok((await de.remove(a.id)).ok); assert.equal(await novo().load(), 0);
-  assert.equal(avisos, 3);
+  assert.equal(avisos, 6);
 });
 
 test('a linha de comando leva o id e o perfil, nunca o endereço, e resiste a valor hostil', async t => {
@@ -52,6 +55,16 @@ test('a linha de comando leva o id e o perfil, nunca o endereço, e resiste a va
   const [e] = w.entries();
   assert.deepEqual(launcherArgs(e.args), ['C:\\com espaço\\orbitals', `--web-game=${id}`, '--web-profile=default']);
   assert.ok(!JSON.stringify(e).includes('convite')); assert.equal(e.source, 'web');
+});
+
+test('colar: vazio, texto que não é endereço, jogo novo e troca do endereço', async t => {
+  const dataDir = pasta(t); let copiado = '  ';
+  const w = createWebGames({ dataDir, exe: 'x', readClipboard: () => copiado }); await w.load();
+  assert.deepEqual(await w.paste(''), { ok: false, error: 'empty' });
+  copiado = 'minha senha é 123'; assert.deepEqual(await w.paste(''), { ok: false, error: 'url' });
+  copiado = SEGREDO + '\r\n'; const a = await w.paste(''); assert.ok(a.ok); assert.equal(w.count(), 1);
+  assert.ok(!JSON.stringify(a).includes('convite'), 'a tela recebe só o nome');
+  copiado = 'https://novo.com/x'; assert.ok((await w.paste(a.id)).ok); assert.equal(w.find(a.id).url, 'https://novo.com/x'); assert.equal(w.find(a.id).title, 'Meu Jogo');
 });
 
 test('arquivo mexido à mão não quebra nem deixa passar endereço ruim', async t => {

@@ -83,6 +83,7 @@
     metodos: ['renderInto', 'openModal'],
     semCarga: ['closeModal']
   });
+  registrar('FORK_WEB_GAMES', 'fork/web/web-games-ui.js', { css: ['fork/desktop/desktop-game.css'], metodos: ['add', 'editUrl', 'remove'] });
   registrar('FORK_LOCAL_LIB', 'fork/local/local-ui.js', {
     deps: ['fork/local/local-grid.js'],
     metodos: ['openModal', 'renderInto', 'guardLaunch'],

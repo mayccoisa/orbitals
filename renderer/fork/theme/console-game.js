@@ -143,6 +143,8 @@
   }
 
   // LB/RB percorre as abas em ciclo (parte pura, testada).
+  const semArquivos = x => x.id !== 'saves' && x.id !== 'mods';
+  const tabsOf = g => (g && g.source === 'web' ? TABS.filter(semArquivos) : TABS); // jogo Web não tem arquivo neste PC
   const isNi = g => !!(g && g.installed === false);
   // A ação principal instala pela loja (ctx.installGame) e não lança; devolve o que a loja devolveu
   const installAction = (ctx, g) => (ctx && ctx.installGame ? ctx.installGame(g) : false);
@@ -320,7 +322,7 @@
     const shId = String((owner.shelf && owner.shelf.id) || '').toLowerCase();
     return (shId === 'ps3' || shId === 'x360') && api && api.achievementsRefreshGame ? api.achievementsRefreshGame(id) : cached;
   };
-  const stageHelpers = () => ({ esc, gameInfo, platName, tabs: TABS, loadAch: loadAch(), isFavorite, hasMenu: !!gmenu(), config: () => (st && st.ctx.getConfig ? st.ctx.getConfig() : null), once, fmtDuration, fmtWhen, buildDayChart, findVaultEntry, setPanel, isCurrent: owner => st === owner });
+  const stageHelpers = () => ({ esc, gameInfo, platName, tabs: tabsOf(st.game), loadAch: loadAch(), isFavorite, hasMenu: !!gmenu(), config: () => (st && st.ctx.getConfig ? st.ctx.getConfig() : null), once, fmtDuration, fmtWhen, buildDayChart, findVaultEntry, setPanel, isCurrent: owner => st === owner });
   function shellHtml() {
     return `<div class="fkg-bg" aria-hidden="true"><div class="fkg-art"></div></div><div class="fkg-scroll">
       ${ov() ? ov().stageHtml(st, stageHelpers()) : `<h1 class="fkg-title" id="fkg-title">${esc(st.game.title)}</h1>`}
@@ -633,7 +635,7 @@
     stopVideo(st);
     st.render = (st.render || 0) + 1;
     const f = st.engine.focused(), inside = how === 'card' || !!(f && f.closest && f.closest('.fkg-section, .fkg-pns'));
-    st.tab = TABS.some(x => x.id === id) ? id : 'overview';
+    st.tab = tabsOf(st.game).some(x => x.id === id) ? id : 'overview';
     st.view = st.tab === 'overview' ? 'stage' : 'section';
     st.el.dataset.gameTab = st.tab;
     st.el.dataset.view = st.view;

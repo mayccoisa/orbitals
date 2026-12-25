@@ -212,7 +212,7 @@ function buildLibraryLookup(shelves = []) {
   const pcGames = [];
 
   for (const sh of shelves || []) {
-    if (!sh || sh.id === 'home' || sh.id === 'all') continue;
+    if (!sh || sh.id === 'home' || sh.id === 'all' || sh.id === 'web') continue; // jogo Web não tem save neste PC
     for (const g of sh.games || []) {
       if (!g || !g.id || g.kind === 'random') continue;
       if (byId.has(g.id)) continue;

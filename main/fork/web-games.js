@@ -37,7 +37,7 @@ function cleanGame(g, opts) {
   return url ? { id: g.id, title: cleanTitle(g.title) || nameFromUrl(url), url, addedAt: Number(g.addedAt) || 0 } : null;
 }
 
-function createWebGames({ dataDir, exe, exeArgs = [], profileId = () => '', local = false, log = () => {}, onChanged = () => {} }) {
+function createWebGames({ dataDir, exe, exeArgs = [], profileId = () => '', local = false, readClipboard = () => '', log = () => {}, onChanged = () => {} }) {
   const file = path.join(dataDir, FILE), opts = { local };
   let games = [], saving = Promise.resolve();
 
@@ -70,9 +70,17 @@ function createWebGames({ dataDir, exe, exeArgs = [], profileId = () => '', loca
     if (!g) return { ok: false, error: 'id' };
     const u = url === undefined ? g.url : cleanUrl(url, opts);
     if (!u) return { ok: false, error: 'url' };
+    const same = games.find(x => x.url === u && x.id !== g.id);
+    if (same) return { ok: false, error: 'dup', id: same.id, title: same.title };
     const n = { ...g, url: u, title: title === undefined ? g.title : cleanTitle(title) || g.title };
     await commit(list => list.map(x => (x.id === g.id ? n : x)));
     return { ok: true, id: n.id, title: n.title };
+  }
+  /** Colar pelo controle: o texto copiado é lido e conferido aqui, sem passar pela tela. Com id, troca o endereço dele. */
+  async function paste(id) {
+    const url = String(readClipboard() || '').trim();
+    if (!url) return { ok: false, error: 'empty' };
+    return id ? update({ id, url }) : add({ url });
   }
   async function remove(id) {
     if (!find(id)) return { ok: false, error: 'id' };
@@ -88,7 +96,7 @@ function createWebGames({ dataDir, exe, exeArgs = [], profileId = () => '', loca
       args: [...exeArgs.map(q), `--web-game=${g.id}`, `--web-profile=${profile}`].join(' ') }));
   }
   const site = id => { const g = find(id); return g ? new URL(g.url).hostname : ''; };
-  return { load, add, update, remove, entries, find, site, count: () => games.length };
+  return { load, add, update, paste, remove, entries, find, site, count: () => games.length };
 }
 
 module.exports = { createWebGames, cleanUrl, nameFromUrl, cleanGame, FILE, ID, PROFILE };

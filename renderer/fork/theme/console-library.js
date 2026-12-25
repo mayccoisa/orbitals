@@ -27,7 +27,7 @@
   }
 
   function orderSpines(platforms, sec30, totals) {
-    const list = (platforms || []).filter(p => p && Array.isArray(p.games) && (p.games.length || p.id === 'local'));
+    const list = (platforms || []).filter(p => p && Array.isArray(p.games) && (p.games.length || p.id === 'local' || p.id === 'web'));
     const all = list.find(p => p.id === 'all' || p.isVirtualAll) || null;
     const rest = list.filter(p => p !== all);
     const s30 = id => (sec30 && sec30[id]) || 0;
@@ -439,7 +439,7 @@
     const tiles = fl || st.vgNeed ? '' : entries.map((e, i) => tileHtml(i)).join('');
     const title = isFavView ? t('Favoritos') : nameOf(p);
     const platLogo = !isFavView && p.id !== 'all' ? platLogoOf(p) : '';
-    const isLocal = !isFavView && p.id === 'local';
+    const isLocal = !isFavView && p.id === 'local', isWeb = !isFavView && p.id === 'web';
     const isSteam = !isFavView && p.id === 'steam';
     const steamBusy = !!(root.FORK_STEAM_DOWNLOADS && root.FORK_STEAM_DOWNLOADS.isLibraryRefreshing && root.FORK_STEAM_DOWNLOADS.isLibraryRefreshing());
     // Só não instalados e o controle desligado: diz quantos estão escondidos (lojas-rules hiddenLabel)
@@ -447,6 +447,7 @@
     const emptyText = allHidden ? t('{x}. Mostre com o botão Menu.', { x: LR() ? LR().hiddenLabel(niN) : t({ one: '1 não instalado escondido', other: '{n} não instalados escondidos' }, { n: niN }) })
       : isFavView ? t('Nenhum jogo marcado como favorito ainda.')
       : isLocal ? t('Escolha as pastas onde ficam seus jogos de PC. O Orbitals procura os jogos nelas e avisa quando aparecer um novo.')
+      : isWeb ? t('Jogos que rodam direto no navegador, sem instalar. Você só precisa do endereço.')
         : t('Nenhum jogo nesta plataforma.');
     // [FORK] Jogos Locais (D1): folders and "find new games" right in the platform
     const backHint = (isFavView || p.id === 'all' ? t('Ir para a barra') : t('Plataformas'));
@@ -460,18 +461,19 @@
     const steamBtns = isSteam
       ? `<button type="button" class="fkc-btn fkc-ico-act${steamBusy ? ' is-spinning' : ''}" data-steam-act="refresh" data-fx data-fx-group="content" data-fx-id="steam-refresh"${steamBusy ? ' disabled' : ''} title="${t('Atualizar jogos da Steam')}" aria-label="${t('Atualizar jogos da Steam')}" data-fx-hints="ok:${t('Atualizar jogos')};${hintTail}">${ICO_REFRESH}</button><button type="button" class="fkc-btn fkc-ico-act" data-steam-act="downloads" data-fx data-fx-group="content" data-fx-id="steam-downloads" title="${t('Downloads Steam')}" aria-label="${t('Downloads Steam')}" data-fx-hints="ok:${t('Abrir Downloads Steam')};${hintTail}">${ICO_DOWNLOAD}</button>`
       : '';
-    const isOtherPlat = !isLocal && !isSteam && !isFavView;
+    const webBtn = (id, extra) => `<button type="button" class="fkc-btn" data-web-add data-fx data-fx-group="content" data-fx-id="${id}"${extra} data-fx-hints="ok:${t('Adicionar jogo')};${hintTail}">${t('Adicionar jogo')}</button>`;
+    const isOtherPlat = !isLocal && !isWeb && !isSteam && !isFavView;
     const emuRefreshBtn = isOtherPlat
       ? `<button type="button" class="fkc-btn fkc-ico-act" data-emu-refresh="${esc(p.id)}" data-fx data-fx-group="content" data-fx-id="emu-refresh" title="${t('Atualizar jogos desta plataforma')}" aria-label="${t('Atualizar jogos desta plataforma')}" data-fx-hints="ok:${t('Atualizar jogos')};${hintTail}">${ICO_REFRESH}</button>`
       : '';
     const emptyAction = isLocal && !entries.length
       ? `<button type="button" class="fkc-btn" data-local-act="folders" data-fx data-fx-group="content" data-fx-id="local-add" data-fx-default data-fx-hints="ok:${t('Adicionar pasta')};back:${backHint}">${t('Adicionar pasta')}</button>`
-      : '';
+      : isWeb && !entries.length ? webBtn('web-add', ' data-fx-default') : '';
     const sortBtn = `<button type="button" class="fkc-btn fkl-sort-btn" data-lib-sort="1" data-fx data-fx-group="content" data-fx-id="lib-sort" data-fx-hints="ok:${t('Trocar ordenação')};x:${t('Ordenar')}${mHint};back:${backHint}" title="${t('Mudar ordenação (X)')}">${esc(t('Ordenar: {s}', { s: sortObj.label }))}</button>`;
     const headTitle = platLogo
       ? `<h1 class="fkl-title" aria-label="${esc(title)}"><img class="fkl-head-logo" src="${esc(platLogo)}" alt="${esc(title)}"></h1>`
       : `<h1 class="fkl-title">${esc(title)}</h1>`;
-    return `<div class="fkl-head">${headTitle}<p class="fkl-count" aria-label="${t({ one: '1 jogo', other: '{n} jogos' }, { n: entries.length })}">${ico('game')}${entries.length}</p>${localBtns}${steamBtns}${emuRefreshBtn}${sortBtn}${niN > 0 && p.id !== 'all' ? niBtnHtml(libIdOf(p), niOn, niN, 'x:' + t('Ordenar') + ';back:' + backHint, 'content') : ''}</div>
+    return `<div class="fkl-head">${headTitle}<p class="fkl-count" aria-label="${t({ one: '1 jogo', other: '{n} jogos' }, { n: entries.length })}">${ico('game')}${entries.length}</p>${localBtns}${isWeb && entries.length ? webBtn('web-new', '') : ''}${steamBtns}${emuRefreshBtn}${sortBtn}${niN > 0 && p.id !== 'all' ? niBtnHtml(libIdOf(p), niOn, niN, 'x:' + t('Ordenar') + ';back:' + backHint, 'content') : ''}</div>
       ${fl ? L3().html(st, backHint, title) : ''}<div class="fkl-grid" role="list" aria-label="${esc(t('Jogos de {title}', { title }))}"${fl ? ' hidden' : ''}>${tiles || fl || st.vgNeed ? tiles : emptyUi({ icon: isFavView ? 'heart' : 'game', title: isFavView ? t('Nenhum favorito ainda') : isLocal ? t('Nenhuma pasta de jogos ainda') : allHidden ? t('Nenhum jogo instalado') : t('Nenhum jogo aqui'), text: emptyText, action: emptyAction || undefined }, `<p class="fkl-lead">${emptyText}</p>${emptyAction}`)}</div>`;
   }
 
@@ -677,6 +679,7 @@
     });
     const sortEl = wrap.querySelector('[data-lib-sort]');
     if (sortEl) sortEl.addEventListener('click', () => cycleSort(true));
+    wrap.querySelectorAll('[data-web-add]').forEach(b => b.addEventListener('click', () => root.FORK_WEB_GAMES.add()));
     wrap.querySelectorAll('[data-local-act]').forEach(b => b.addEventListener('click', () => {
       const act = b.getAttribute('data-local-act');
       if (root.FORK_LOCAL_LIB && root.FORK_LOCAL_LIB.openModal) root.FORK_LOCAL_LIB.openModal(act, { autoScan: act === 'scan' });
@@ -864,6 +867,7 @@
     const platforms = platformsOf(ctx);
     // [FORK] Jogos Locais (D1): the platform is offered before it has any game, so folders can be added from here
     if (root.FORK_LOCAL_LIB && !platforms.some(p => p && p.id === 'local')) platforms.push({ id: 'local', name: t('Jogos Locais'), games: [] });
+    if (root.FORK_WEB_GAMES && !platforms.some(p => p && p.id === 'web')) platforms.push({ id: 'web', kind: 'steam', name: 'Web', games: [] }); // dá para adicionar o primeiro jogo por aqui
     const cfg = ctx.getConfig && ctx.getConfig();
     const favs = (cfg && cfg.ui && cfg.ui.favorites) || [];
     st = { host, ctx, engine, view: 'spines', platId: '', platView: getPlatView(), lastPlatId: '', psCtrl: null, sort: 'name', games: [], gameShelves: [], platforms, favEntries: favoriteGames(platforms, favs), secByGame: {}, sec30: {}, groups: [], io: null, repacksVisible: lastRepacksVisible, repackReady: false, unsubRepack: null, token: {} };

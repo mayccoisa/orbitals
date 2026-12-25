@@ -14,7 +14,8 @@
   function actionsFor(game, shelf, has) {
     const g = game || {};
     const out = [{ id: 'rename', label: t('Renomear jogo') }, { id: 'cover', label: t('Trocar capa') }];
-    if (g.installed !== false && (has.openGameFolder || (String(g.source || '') === 'local' && has.localOpenFolder))) {
+    if (g.source === 'web') { if (has.web) out.push({ id: 'web-url', label: t('Trocar endereço') }, { id: 'web-remove', label: t('Remover da Biblioteca') }); }
+    else if (g.installed !== false && (has.openGameFolder || (String(g.source || '') === 'local' && has.localOpenFolder))) {
       out.push({ id: 'folder', label: t('Abrir pasta do jogo') });
     }
     if (String(g.source || '') === 'local') {
@@ -40,6 +41,7 @@
     const acts = actionsFor(st.game, st.shelf, {
       openGameFolder: !!fork.openGameFolder, localOpenFolder: !!fork.localOpenFolder,
       localPickUpdater: !!fork.localPickUpdater, localClearUpdater: !!fork.localClearUpdater, localSetPlatform: !!fork.localSetPlatform,
+      web: !!root.FORK_WEB_GAMES,
       launchEmulator: !!app().launchEmulator, artStudio: !!app().artStudio,
       recomp: root.FORK_RECOMP && root.FORK_RECOMP.menu ? root.FORK_RECOMP.menu(st.game) : null,
       uninstall: !!(unst() && unst().can(st.game))
@@ -106,6 +108,8 @@
     const fork = h.forkApi() || {};
     if (act === 'rename') return openRename(h);
     if (act === 'cover') return openCoverSearch(h);
+    if (act === 'web-url') return root.FORK_WEB_GAMES.editUrl(st.game);
+    if (act === 'web-remove') return root.FORK_WEB_GAMES.remove(st.game).then(r => { if (r && r.ok && h.close) h.close(); });
     if (act === 'uninstall') return unst() && unst().open(st.game);
     if (act === 'folder') {
       const req = fork.openGameFolder ? fork.openGameFolder({ id: st.game.id, systemId: st.shelf && st.shelf.id, file: st.game.file }) : fork.localOpenFolder && fork.localOpenFolder(st.game.id);

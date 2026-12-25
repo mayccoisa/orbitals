@@ -106,6 +106,20 @@ test('findVaultEntry: pelo id, senão pelo título sem acento; nada quando não 
   assert.equal(R.findVaultEntry(null, { id: 'a' }), null);
 });
 
+test('jogo Web: sem Mods, sem Saves, sem disco, sem Cofre nem pasta', () => {
+  const M = require('../../renderer/fork/desktop/desktop-game-menu.js');
+  const g = { kind: 'steam', source: 'web' }, abas = R.tabsOf(g).map(x => x.id);
+  assert.ok(!abas.includes('mods') && !abas.includes('saves') && abas.includes('captures'));
+  assert.equal(R.tabsOf({ kind: 'steam', source: 'steam' }).length, R.TABS.length);
+  let t = 'overview'; const vistas = []; do { vistas.push(t); t = R.cycleTab(t, 1, g); } while (t !== 'overview');
+  assert.deepEqual(vistas, abas);
+  assert.equal(R.statStrip({ web: true }, () => '', at(2026, 12, 2)).find(x => x.id === 'disk').value, 'No navegador');
+  assert.ok(!R.copyChecks({ web: true, vault: null }).some(x => x.id === 'vault'));
+  const todas = { rename: true, coverSearch: true, coverOwn: true, openGameFolder: true, web: true };
+  assert.deepEqual(M.actionsFor(g, null, todas).map(a => a.id).slice(-2), ['web-url', 'web-remove']);
+  assert.ok(!M.actionsFor(g, null, todas).some(a => a.id === 'folder'));
+});
+
 test('cycleTab: LB/RB dão a volta nas seis abas (D5), todas prontas desde a fatia 3', () => {
   const ready = R.TABS.filter(t => t.ready).map(t => t.id);
   assert.deepEqual(ready, ['overview', 'achievements', 'captures', 'saves', 'mods', 'manual']);
