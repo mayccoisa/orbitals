@@ -95,6 +95,26 @@ test('Memory Card: com o Ryujinx como padrão, os saves do Eden portátil contin
   assert.deepEqual(await ids(), [['emu:eden', eden], ['emu:ryujinx', ryu]]);
 });
 
+test('Memory Card: ao fechar um jogo, o save do segundo emulador do console também é copiado', async t => {
+  const fs = require('node:fs'), os = require('node:os'), base = fs.mkdtempSync(path.join(os.tmpdir(), 'emus-pos-'));
+  const antes = process.env.APPDATA; process.env.APPDATA = path.join(base, 'appdata');
+  t.after(() => { process.env.APPDATA = antes; fs.rmSync(base, { recursive: true, force: true }); });
+  const sv = require('../../main/fork/savevault.js'), dados = path.join(base, 'dados');
+  const ryu = path.join(base, 'appdata', 'Ryujinx', 'bis', 'user', 'save'), eden = path.join(base, 'appdata', 'eden', 'nand', 'user', 'save');
+  for (const d of [dados, ryu, eden]) fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(ryu, 'a.sav'), 'ryujinx'); fs.writeFileSync(path.join(eden, 'a.sav'), 'eden');
+  sv.init({ userDataDir: dados, ludusaviDir: '', ludusaviManifest: '' });
+  const copias = () => fs.readdirSync(path.join(dados, 'save-vault'), { recursive: true }).map(String).filter(f => /\.zip$/.test(f)).map(f => path.dirname(f)).sort();
+  await sv.maybeAutoBackupGame('sw:jogo', 'sw', { systems: {} });
+  assert.deepEqual(copias(), [], 'sem cópia automática ligada no console, nada é copiado');
+  await sv.registerEntry({ id: 'emu:eden', systemId: 'sw', title: 'Eden / Switch · Saves', savePath: eden, autoBackup: true });
+  await sv.maybeAutoBackupGame('sw:jogo', 'sw', { systems: {} });
+  assert.deepEqual(copias(), ['sw-eden-switch-saves', 'sw-ryujinx-switch-saves']);
+  await sv.toggleAutoBackup('emu:ryujinx', false);
+  await sv.maybeAutoBackupGame('sw:jogo', 'sw', { systems: {} });
+  assert.equal(copias().filter(c => /ryujinx/.test(c)).length, 1, 'desligada pela pessoa, continua desligada');
+});
+
 test('a lista vinda do arquivo tem limite', () => {
   assert.equal(E.lista({ emulator: EDEN, emulators: Array.from({ length: 500 }, (_, i) => `C:\\e\\${i}.exe`) }).length, 12);
 });

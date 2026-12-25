@@ -829,7 +829,7 @@ function onGameEnd() {
     const saveMeta = metaLookup(rec.id);
     const saveTitle = rec.title || saveMeta.title || 'Jogo';
     send('fork:saveVaultProgress', { running: true, title: saveTitle, auto: true });
-    const savePromise = saveVault.maybeAutoBackupGame(rec.id, rec.systemId).then(res => {
+    const savePromise = saveVault.maybeAutoBackupGame(rec.id, rec.systemId, deps.getCfg()).then(res => {
       send('fork:saveVaultProgress', { running: false, title: saveTitle, auto: true, ok: true, backedUp: !!(res && res.backedUp) });
       if (res && res.backedUp && notifications) {
         notifications.push({

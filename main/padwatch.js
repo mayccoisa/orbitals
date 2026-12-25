@@ -382,8 +382,9 @@ $VKN = @{ 'esc'=0x1B; 'enter'=0x0D; 'space'=0x20; 'tab'=0x09; 'shift'=0x10; 'ctr
 1..12 | ForEach-Object { $VKN["f$_"] = 0x6F + $_ }
 65..90 | ForEach-Object { $VKN[[string][char]($_ + 32)] = $_ }; 48..57 | ForEach-Object { $VKN[[string][char]$_] = $_ }
 # "shift+f1" -> hold the modifiers, tap the key, release
+# [FORK] a tecla fica 60 ms apertada: o Ryujinx lê o teclado de tempos em tempos e perdia o toque instantâneo (jogo preso na pausa do Guia)
 function SendSpec($spec) { $parts = $spec.ToLower().Split('+'); $mods = @(); foreach ($p in $parts[0..($parts.Length - 2)]) { if ($parts.Length -gt 1 -and $VKN[$p]) { $mods += $VKN[$p] } }
-  $k = $VKN[$parts[-1]]; if (-not $k) { return }; foreach ($m in $mods) { [XI]::Key([byte]$m, $true) }; [XI]::Tap([byte]$k); Start-Sleep -Milliseconds 30; foreach ($m in $mods) { [XI]::Key([byte]$m, $false) } }
+  $k = $VKN[$parts[-1]]; if (-not $k) { return }; foreach ($m in $mods) { [XI]::Key([byte]$m, $true) }; [XI]::Key([byte]$k, $true); Start-Sleep -Milliseconds 60; [XI]::Key([byte]$k, $false); Start-Sleep -Milliseconds 30; foreach ($m in $mods) { [XI]::Key([byte]$m, $false) } }
 # Put the game's own window in front before sending it keys (the menu overlay never takes focus, but be sure); $true only when it really is (keys sent otherwise land somewhere else)
 function FrontGame() { if ($appPid -le 0 -and (-not $gameDir)) { return $true }
   $h = [XI]::GameWindow([int[]]$script:fam)
