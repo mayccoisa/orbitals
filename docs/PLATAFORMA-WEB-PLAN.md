@@ -13,37 +13,44 @@ O endereço de um convite é pessoal: ele fica só nos dados do usuário. Nunca 
 | D1 | Sai na nightling.4, logo depois da nightling.3. | Dono, 25/12 |
 | D2 | O controle vai **direto para o jogo**. Se o jogo não aceitar controle, o analógico vira mouse. No Ally isso já existe: a troca de modo do Guia (`ALLY-MODO-CONTROLE-PLAN.md`). | Dono, 25/12 |
 | D3 | Serviço do Palworld (GeForce NOW, Xbox Cloud ou outro): **em aberto**, o dono passa depois. | Dono, 25/12 |
-| D4 | Motor: o **Edge do Windows** em janela de app e tela cheia, com um perfil só do Orbitals. | Recomendado, a confirmar |
-| D5 | Adicionar pede **só o endereço**. Nome e capa são sugeridos e podem ser trocados. | Recomendado, a confirmar |
-| D6 | O login fica salvo em **um perfil do navegador por conta do Orbitals**, dividido entre os jogos Web dela. | Recomendado, a confirmar |
-| D7 | Os jogos Web **vão para os outros aparelhos** pela nuvem do Orbitals (nome, capa e endereço). O login não vai. | Recomendado, a confirmar |
+| D4 | Motor: **janela do próprio Orbitals**, como a dos Apps. O dono escolheu esta no lugar do Edge do Windows, que era a recomendação. | Dono, 25/12 |
+| D5 | Adicionar pede **só o endereço**. Nome e capa são sugeridos e podem ser trocados. | Dono, 25/12 |
+| D6 | O login fica salvo **por perfil do Orbitals** e vale para todos os jogos Web daquele perfil. | Dono, 25/12 |
+| D7 | Os jogos Web **vão para os outros aparelhos** pela nuvem do Orbitals: nome, capa e endereço. O login não vai. | Dono, 25/12 |
 
-## Por que o Edge, e não a janela dos Apps
+## O motor
 
-Os Apps (YouTube, Netflix) rodam dentro da janela do Orbitals, que fica com o foco e traduz o controle em setas: bom para
-vídeo, ruim para jogo. O jogo precisa do foco, do controle, do teclado e do mouse de verdade.
+A página dos Apps (`web-page.js`) não serve como está: o foco fica na tela do Orbitals, que traduz o controle em setas, e
+`Permissions-Policy: gamepad=()` impede a página de ler o controle. Para jogo, o motor é o mesmo (`WebContentsView`, isolado,
+sem ponte com o app), com outras regras:
 
-Prova de 25/12/2026, com o Edge 159 neste PC e uma página vazia:
+- a página recebe o foco, o teclado, o mouse e o controle de verdade (sem o bloqueio do `gamepad`, que continua nos Apps);
+- enquanto o jogo está na frente, a tela do Orbitals não reage ao controle: senão cada botão valeria duas vezes;
+- o Guia abre por cima, tira o controle da página e devolve ao fechar;
+- tela cheia, trava do mouse e som pedidos pelo jogo são aceitos; câmera, microfone, localização e download, não;
+- partição própria por perfil do Orbitals (`persist:web-<perfil>`);
+- sair do jogo pelo Guia ou pelo atalho, nunca pelo B, que é um botão do jogo;
+- não há um processo para vigiar: a sessão começa ao abrir a página e termina ao fechá-la.
 
-- a página enxerga a API de controle e o WebGL 2;
-- com `--user-data-dir` próprio, o processo aberto fica vivo enquanto a janela existe e sai em 0,5 s quando ela fecha. A sessão
-  pode ser contada como a de um jogo de PC, e o Guia abre por cima do mesmo jeito;
-- **armadilha:** um perfil novo entra sozinho na conta do Windows e abre uma tela de sincronização por cima. Não acontece com
-  `signin.allowed: false` gravado em `Default/Preferences` antes da primeira abertura e com
-  `--disable-sync --disable-features=msImplicitSignin,msEdgeSyncFirstRun,msSyncConsent --no-first-run`.
+Riscos a provar na fatia 1: login do Google, que costuma recusar navegador embutido, e GeForce NOW ou Xbox Cloud, que podem
+aceitar só navegadores conhecidos.
 
-Ainda sem prova: controle físico, login do Google e o próprio jogo.
+Alternativa já provada em 25/12/2026, se um serviço recusar a janela do Orbitals: Edge 159 com `--app` e `--user-data-dir`
+próprio. A página enxerga o controle e o processo sai em 0,5 s ao fechar a janela. Um perfil novo entra sozinho na conta do
+Windows e abre uma tela de sincronização; não acontece com `signin.allowed: false` gravado em `Default/Preferences` antes da
+primeira abertura e com `--disable-sync --disable-features=msImplicitSignin,msEdgeSyncFirstRun,msSyncConsent --no-first-run`.
+Trocar de motor é decisão do dono.
 
 ## Segurança
 
 - Só `https:`, sem usuário nem senha no endereço. O endereço é conferido no main, ao adicionar e ao abrir.
-- O endereço vai como um argumento só (`--app=<url normalizada>`), por `spawn` sem shell.
+- A página não tem Node nem ponte com o app. Janela nova só abre para login, na mesma partição.
 - A tela pede para abrir pelo id do jogo, nunca por endereço ou caminho.
 - O log registra o id do jogo, nunca o endereço.
 
 ## Fatias
 
-1. **Base**: `main/fork/web-games.js` (lista, conferência do endereço, abertura no Edge), estante `web` na Biblioteca, sessão,
+1. **Base**: `main/fork/web-games.js` (lista, conferência do endereço, página de jogo), estante `web` na Biblioteca, sessão,
    resumo e Guia. Testes de unidade com endereços hostis.
 2. **Adicionar, editar e remover** nos dois modos, com nome, capa e o emblema da plataforma. Prints para o dono.
 3. **Resto do produto**: filtros e busca, Atividades, coleções, favoritos, página do jogo, notas da plataforma, inglês. Os
@@ -60,4 +67,4 @@ do dono não é aberto por nenhuma IA nem por teste: ele pode valer uma vez só.
 
 ## Próximo passo
 
-Confirmar D4 a D7 com o dono e começar a fatia 1.
+Fatia 1, começando pelos dois riscos do motor. D3 (serviço do Palworld) não segura as fatias 1 a 3.
