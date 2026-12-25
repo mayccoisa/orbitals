@@ -2,6 +2,16 @@
 
 What's new in each official **Orbitals Game** release (`mayccoisa/orbitals`), shown inside the app when a new version is available. Versions before 1.28.0 are only in Portuguese.
 
+## [1.40.0-nightling.1] · 2026-12-24
+
+### New
+- **Apps in Console mode:** a new section at the top with YouTube for TV, YouTube Music, Stremio, Netflix, Prime Video, Disney+, Crunchyroll and a Browser, all inside Orbitals and driven by the controller. On YouTube, you sign in with the QR code.
+- **Files:** view, copy, move, rename and extract files with the controller. What you delete goes to the Recycle Bin, and Orbitals asks before replacing anything.
+- **Selector color:** pick one of eleven tones for the border that shows where you are, in Settings, Appearance and sound, in both modes. Each profile has its own.
+
+### Improvements and Fixes
+- **No more freeze on startup:** with a sleeping external drive, the window and the controller stopped for 3 to 9 seconds while Orbitals looked for games. The search now runs in the background.
+
 ## [1.39.1] · 2026-12-24
 
 ### Highlights
