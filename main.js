@@ -791,9 +791,9 @@ setInterval(() => { try { let all = 0, gpu = 0, screen = 0; for (const p of app.
 // An icon not extracted yet holds the scan up for at most 2.5 s; when it arrives later, the shelf rescans (cached then)
 let iconLateT = null;
 function iconQuick(exe) {
-  const p = icons.iconFor(emuPath(exe)); let late = false, t;
-  return Promise.race([p.then(v => { clearTimeout(t); return v; }), new Promise(r => { t = setTimeout(() => { late = true; r(null); }, 2500); })])
-    .finally(() => { if (late) p.then(v => { if (v && !iconLateT) iconLateT = setTimeout(() => { iconLateT = null; if (alive()) win.webContents.send('library:changed', { icons: 1 }); }, 1000); }).catch(() => {}); });
+  const known = icons.lastIcon(emuPath(exe)), p = icons.iconFor(emuPath(exe)); let late = false, t; // [FORK] known
+  return Promise.race([p.then(v => { clearTimeout(t); return v; }), new Promise(r => { t = setTimeout(() => { late = true; r(known); }, 2500); })])
+    .finally(() => { if (late) p.then(v => { if (v && v !== known && !iconLateT) iconLateT = setTimeout(() => { iconLateT = null; if (alive()) win.webContents.send('library:changed', { icons: 1 }); }, 1000); }).catch(() => {}); });
 }
 // (beta.7) store games: real store titles, so their covers come from the Steam app with the same name (not Quiver's or
 // hand-added programs: those often share a name with an unrelated game)
@@ -807,25 +807,6 @@ function cleanLocalArtTitle(t) {
   return s.replace(/\s+/g, ' ').trim() || String(t || '').trim();
 }
 const findLocalFolderCover = dir => fork.localFolderCover(dir); // [FORK] cached; unknown folders are probed in the background
-let localIconBusy = false;
-async function extractMissingLocalIcons(exes) {
-  if (localIconBusy || !exes.length) return;
-  localIconBusy = true;
-  let added = 0;
-  try {
-    for (const exe of exes) {
-      const out = await icons.fastExtract(exe, app);
-      if (out) added++;
-    }
-    if (added > 0 && alive()) {
-      libGen++;
-      scanCfg = null;
-      win.webContents.send('library:changed', { localLib: 1, icons: added });
-    }
-  } catch (e) { log('[fork] local icon extraction failed:', e.message); } finally {
-    localIconBusy = false;
-  }
-}
 async function buildLibrary() {
   const shelves = [];
   // (beta.12) RomM: the saved copy of its library for this build, and one background sync a little after the first
@@ -846,7 +827,7 @@ async function buildLibrary() {
     // (beta.7) arcade zips are named from FinalBurn Neo's list: fetched once in the background, then the shelf refreshes
     for (const g of rommGames(def.id, games)) games.push(g); // (beta.12) this console's RomM games not on this PC yet
     if (games.length && arcadenames.SYSTEMS.has(def.id) && !arcadenames.ready()) arcadenames.fetchNames().then(ok => { if (ok && alive()) win.webContents.send('library:changed', { arcade: 1 }); });
-    shelves.push({ id: def.id, kind: 'console', name: def.name, emulatorName: def.emulatorName, hasEmulator: !!sc.emulator && paths.isFile(emuPath(sc.emulator)) /* (1.82) an uninstalled one gets no Open tile */, emulator: sc.emulator, emulatorIcon: fileUrl(await iconQuick(sc.emulator)), gameArgs: sc.gameArgs, bootOnLaunch: sc.bootOnLaunch !== false, useIpl: def.id === 'gc' && !!sc.useIpl, insertAnim: sc.insertAnim !== false, games }); fork.libraryScanStep(def, shelves[shelves.length - 1]); // [FORK]
+    shelves.push({ id: def.id, kind: 'console', name: def.name, emulatorName: (sc.emulator && fork.emulatorLabel(sc.emulator)) || def.emulatorName /* [FORK] o padrão de verdade */, hasEmulator: !!sc.emulator && await fork.isFile(emuPath(sc.emulator)) /* [FORK] sem parar a janela */ /* (1.82) an uninstalled one gets no Open tile */, emulator: sc.emulator, emulatorIcon: fileUrl(await iconQuick(sc.emulator)), emuIcons: await fork.emulatorIcons(sc, async exe => fileUrl(await iconQuick(exe))), /* [FORK] ícone dos outros emuladores */ gameArgs: sc.gameArgs, bootOnLaunch: sc.bootOnLaunch !== false, useIpl: def.id === 'gc' && !!sc.useIpl, insertAnim: sc.insertAnim !== false, games }); fork.libraryScanStep(def, shelves[shelves.length - 1]); // [FORK]
   }
   let pcShelf = [];
   // (beta.10) Steam was only looked for in the first-run setup: one installed later, moved, or not found then never showed.
@@ -888,14 +869,12 @@ async function buildLibrary() {
   if (localRaw.length) {
     const localGames = [];
     const fanGames = [];
-    const missingIconExes = [];
     for (const g of localRaw) {
       const cleaned = cleanLocalArtTitle(g.title);
       const sid = pcgames.steamIdOf(g.title) || (cleaned !== g.title ? pcgames.steamIdOf(cleaned) : null);
       const l = sid ? steamart.local(sid) : {};
       const folderCover = findLocalFolderCover(g.dir);
-      const ico = g.exe ? icons.cachedSync(g.exe) : null;
-      if (g.exe && !ico) missingIconExes.push(g.exe);
+      const ico = fork.localShelfIcon(g); // [FORK] do índice em memória: ler o .exe de cada jogo parou a janela por 94 s num HD ocupado
       const item = {
         kind: 'steam', source: 'local', id: g.id, title: g.title,
         platform: g.platform === 'fangames' ? 'fangames' : 'local',
@@ -921,7 +900,6 @@ async function buildLibrary() {
       fanGames.sort((a, b) => String(a.title).localeCompare(String(b.title), undefined, { sensitivity: 'base' }));
       shelves.push({ id: 'fangames', kind: 'steam', name: 'Fan Games', games: fanGames }); // [FORK] plataforma Fan Games
     }
-    if (missingIconExes.length) setTimeout(() => extractMissingLocalIcons(missingIconExes), 200);
   }
   // [FORK] the catalog cover beats the generated one (never the one the user chose); `recomp` carries version and update
   const recompGame = g => { const x = pcGame(g), c = !pccovers.cover(g.id) && fork.recompCover(g.id); if (c) x.art.front = fileUrl(c);
@@ -1102,9 +1080,12 @@ function openShelfMenu(fromKey) {
   // Guide: ask the shelf first — it only accepts on the shelf or the details panel (not Inspect, museum, Settings, starting a game)
   if (!fromKey) { win.webContents.send('shelf:menuRequest'); return; }
   if (!padwatch.isRunning()) watchShelf(); // buttons inside the menu come from the helper
-  if (homemenu.openShelf({ ...(seamless.on() ? { actions: seamless.shelfActions() } : {}), title: 'Home', system: 'Orbitals Game', subtitle: shelfSummary, accent: '#9d8cff', glyphs: shelfGlyphs, layout: cfg.ui.homeLayout === 'center' ? 'center' : 'side', confirmButton: shelfSwap ? 'b' : 'a', audioOut: typeof cfg.ui.audioOut === 'string' ? cfg.ui.audioOut : '' }))
+  if (homemenu.openShelf(shelfMenuInfo()))
     win.webContents.send('shelf:menu', { open: true });
 }
+// [FORK] o mesmo Guia da estante, também por cima de um jogo aberto fora do Orbitals (main/fork/guide-over-app.js)
+const shelfMenuInfo = () => ({ ...(seamless.on() ? { actions: seamless.shelfActions() } : {}), title: 'Home', system: 'Orbitals Game', subtitle: shelfSummary, accent: '#9d8cff', glyphs: shelfGlyphs, layout: cfg.ui.homeLayout === 'center' ? 'center' : 'side', confirmButton: shelfSwap ? 'b' : 'a', audioOut: typeof cfg.ui.audioOut === 'string' ? cfg.ui.audioOut : '' });
+const guideOverApp = require('./main/fork/guide-over-app').createGuideOverApp({ log, frontApp: () => padwatch.frontApp(), openOver: f => alive() && !launcher.isRunning() && !homemenu.isOpen() && homemenu.openShelf(shelfMenuInfo(), f.hwnd) });
 // ---------- the Wii remote on the shelf (Windows) ----------
 // A remote on a DolphinBar (Dolphin mode, never switched) points at the screen like on a Wii: the pointer drives the
 // shelf as a mouse (hover, click, drag to scroll), A clicks where it points (or confirms the selection when it isn't
@@ -1915,6 +1896,7 @@ handle('launch:game', async ({ systemId, file, emulator }) => {
     if (/\.nup$/i.test(file) && !b.nup) throw new Error(`${b.label} can't open .nup games. Choose a newer build.`);
     const last = { ...(cfg.ui.sw2Last || {}), ['sw2:' + file]: b.exe }; try { applyCfg({ ...cfg, ui: { ...cfg.ui, sw2Last: last } }); } catch (e) { log('Switch 2: last build not remembered:', e.message); } // (beta.8: only a preference: a locked settings file mustn't stop the game)
     log('Switch 2 build:', b.label); sc = { ...sc, emulator: b.exe };
+  } else if (emulator) { sc = fork.playWith(sc, emulator, emuPath, CONSOLES.find(c => c.id === systemId)); log('Play with:', path.basename(sc.emulator)); // [FORK] "Jogar com X" (docs/VARIOS-EMULADORES-PLAN.md)
   } else {
   // this game's own emulator build, when one was chosen for it
   const own = gameEmuOverride(systemId, file);
@@ -1952,7 +1934,7 @@ async function launchGameNow(systemId, file, sc) {
   if (systemId === 'ps4' && /\.pkg$/i.test(file)) throw new Error('This PS4 game is still a .pkg package, which shadPS4 can\'t run. Extract it to a folder first (current shadPS4 builds no longer install packages themselves) with a PKG extractor such as PKG Editor or the ShadPS4Plus pkg_extractor, into a folder inside your PS4 games folder. Once that folder has an eboot.bin in it, the game shows up here as installed.');
   // (beta.12, Windows) a console started through RocketLauncher: its own path (launchViaRocket); none of the emulator
   // preparation below applies, RocketLauncher picks and starts the emulator itself
-  if (rocket.useFor(systemId, cfg)) { const via = await launchViaRocket(systemId, file, sc); if (via) return via; }
+  if (!sc.playWith /* [FORK] */ && rocket.useFor(systemId, cfg)) { const via = await launchViaRocket(systemId, file, sc); if (via) return via; }
   if (systemId === 'x360') sc.emulator = emucfg.resolveExe('x360', sc.emulator).exe; // (sc is this launch's copy: the saved setting is fixed on load / save)
   // (1.82) no emulator, or one that's gone: say which console and emulator, before anything is prepared for it (Dolphin's
   // settings, a 3DS .cia installed into Azahar's folder)
@@ -2926,20 +2908,14 @@ async function setupPending(exe) {
 handle('emusetup:status', async ({ systemId }) => {
   const sc = cfg.systems[systemId]; if (!sc || !sc.emulator) return { supported: false, none: true };
   if (!setupOn()) return { supported: false, why: 'Windows only for now' };
-  const exe = emuPath(sc.emulator), s = emusetup.status(exe), def = CONSOLES.find(c => c.id === systemId);
-  // (beta.7) RetroArch: this console's core (there or not), and the BIOS files it wants, checked in RetroArch's system folder
-  // and the shared one (Neo Geo: the games folder too). Other emulators: whether their BIOS folder has anything in it.
-  let core = null, bios = null;
-  if (s.kind === 'retroarch' && def && def.raCore) {
-    core = { id: def.raCore, name: RA_CORE_NAME[def.raCore] || def.raCore, installed: !!retroCore(exe, def.raCore) };
-    try { bios = await racores.bios(systemId, [emusetup.biosDirOf('retroarch', exe), emusetup.sharedBiosDir(), ...(systemId === 'neogeo' ? sc.romDirs || [] : [])]); } catch {}
-  } else if (s.kind === 'duckstation' || s.kind === 'pcsx2') {
-    const dirs = [emusetup.biosDirOf(s.kind, exe)].filter(Boolean), re = s.kind === 'pcsx2' ? /^(scph|ps2|bios).*\.bin$/i : /\.bin$/i;
-    let any = false; for (const d of dirs) { try { if (fs.readdirSync(d).some(n => re.test(n))) any = true; } catch {} }
-    bios = { need: 'any', ok: any, files: [], dir: dirs[0] || '' };
-  }
-  if (bios) bios.dir = bios.dir || emusetup.biosDirOf(s.kind, exe) || emusetup.sharedBiosDir();
-  return { ...s, preset: (await setupOpts()).graphics, pending: (cfg.emuSetup.pending || []).some(p => samePath(emuPath(p), exe)), sharedBios: emusetup.sharedBiosDir(), core, bios };
+  const exe = emuPath(sc.emulator), def = CONSOLES.find(c => c.id === systemId);
+  // [FORK] as leituras (núcleo do RetroArch, BIOS de cada emulador) rodam numa thread: emu-status-worker.js
+  let documents = ''; try { documents = app.getPath('documents'); } catch (e) { log('[fork:emu-status] pasta Documentos:', e.message); }
+  let st;
+  try { st = await fork.emuStatus({ exe, systemId, raCore: (def && def.raCore) || '', romDirs: sc.romDirs || [], dataDir: app.getPath('userData'), appRoot: paths.appRoot(), documents }); }
+  catch { return { supported: false, unanswered: true, why: t('O disco do emulador não respondeu. Abra o Orbitals de novo para conferir.') }; } // (o emu-status.js já registrou o motivo)
+  const core = st.core === null ? null : { id: def.raCore, name: RA_CORE_NAME[def.raCore] || def.raCore, installed: st.core };
+  return { ...st.status, preset: (await setupOpts()).graphics, pending: (cfg.emuSetup.pending || []).some(p => samePath(emuPath(p), exe)), sharedBios: st.sharedBios, core, bios: st.bios };
 });
 // (beta.7) Get this core (Settings → a RetroArch console → Set up for me), with its progress on the row
 handle('racore:get', async ({ systemId }) => {
@@ -2983,7 +2959,7 @@ handle('emusetup:auto', async () => {
   try { persistCfg(cfg); } catch {}
   out.emuSetup = cfg.emuSetup; // (the wizard keeps its own copy of the settings: it takes this one, so its next save keeps the list)
   return out;
-});handle('emucfg:restore', () => emucfg.restoreBackups(Object.fromEntries(Object.entries(cfg.systems).map(([k, v]) => [k, v && emuPath(v.emulator)])))); // the real path: a portable "{app}\…" one finds its User\Config backups
+});handle('emucfg:restore', () => emucfg.restoreBackups(Object.fromEntries(Object.entries(cfg.systems).flatMap(([k, v]) => [v && v.emulator, ...((v && v.emulators) || [])].map((e, i) => [i ? k + '#' + i : k, v && emuPath(e)])))) /* [FORK] todos os emuladores de cada console */); // the real path: a portable "{app}\…" one finds its User\Config backups
 handle('manuals:cancel', () => { if (findToken) findToken.cancelled = true; return true; });
 handle('manuals:download', async ({ choices }) => {
   // every target must be a game the scanner could have found (inside that system's games folders)
@@ -3367,14 +3343,19 @@ fork.init({
       return;
     }
     if (homemenu.isOpen()) { homemenu.act('resume'); return; }
-    if (alive()) {
-      try {
-        if (win.isMinimized()) win.restore();
-        if (!win.isVisible()) win.show();
-        win.focus();
-      } catch {}
-    }
-    openShelfMenu(true);
+    const bring = () => {
+      if (homemenu.isOpen() || launcher.isRunning()) return;
+      if (alive()) {
+        try {
+          if (win.isMinimized()) win.restore();
+          if (!win.isVisible()) win.show();
+          win.focus();
+        } catch (e) { log('Guide: bring back failed:', e.message); }
+      }
+      openShelfMenu(true);
+    };
+    if (!alive()) { bring(); return; } // [FORK] win.isFocused() às vezes diz que sim com um jogo já na frente: quem responde é o Windows
+    guideOverApp().then(over => { if (!over) bring(); });
   },
   goDesktop: () => { taskbarShow('Go to desktop'); if (alive()) seamless.goToDesktop(win); },
   taskbarShow: why => taskbarShow(why), // [FORK] Modo Desktop: a barra de tarefas volta ao sair do Console

@@ -64,9 +64,11 @@
     const localUpd = g && g.installed !== false && g.hasUpdater
       ? actBtn('local-updater', ' fkg-recomp-update', `data-local-updater="${h.esc(g.id)}"`, t('Executar atualizador'), `${ICON('download')}<span>${updDate ? t('Atualizar · {data}', { data: updDate }) : t('Atualizar')}</span>`)
       : '';
+    const EM = root.FORK_EMULADORES, com = t('Jogar com outro emulador');
+    const emuBtn = EM && h.config && EM.escolhas(h.config(), g, owner.shelf).length ? actBtn('play-with', ' fkg-icon-btn fkg-play-more', `data-play-with aria-haspopup="dialog" aria-label="${com}" title="${com}"`, com, '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>') : '';
     return actionIds(g, true, !!h.hasMenu).map(id => {
       const ni = id === 'install', lbl = ni ? t('Instalar') : t('Jogar');
-      if (ni || id === 'play') return actBtn('play', ` fkg-play${ni ? ' fkg-install' : ''}`, 'data-play data-fx-default', lbl, `${ni ? ICON('download') : ICO_PLAY}<span>${lbl}</span>`) + recompBtn + steamBtn + localUpd;
+      if (ni || id === 'play') return actBtn('play', ` fkg-play${ni ? ' fkg-install' : ''}`, 'data-play data-fx-default', lbl, `${ni ? ICON('download') : ICO_PLAY}<span>${lbl}</span>`) + (ni ? '' : emuBtn) + recompBtn + steamBtn + localUpd;
       if (id === 'trailer') return actBtn('trailer', '', `data-trailer-full${link ? '' : ' hidden'}`, t('Ver trailer com som'), `${ICO_FILM}<span>${t('Trailer')}</span>`);
       if (id === 'fav') return favButtonHtml(h.isFavorite(g));
       return actBtn('menu', ' fkg-icon-btn', `data-gmenu aria-haspopup="dialog" aria-label="${menu}" title="${menu}"`, menu, root.FORK_GAME_STATUS ? root.FORK_GAME_STATUS.svg('sliders-horizontal') : ICON('tag'));

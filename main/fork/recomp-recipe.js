@@ -40,6 +40,23 @@ async function readManifest(dir) {
   return j && typeof j === 'object' ? j : null;
 }
 
+// Jogo já montado que o library.json guarda sem programa ("exe": null, visto no OpenJamboree 0.4.18): o próprio
+// recomplauncher.json diz qual é. Só quando dá para abrir igual ao RecompLauncher: preparo feito, programa na pasta do
+// jogo e nenhum argumento ou variável (o Orbitals não monta esses). '' = continua aguardando configuração.
+async function builtProgram(game) {
+  let m;
+  try { m = await readManifest(game.dir); } catch (e) { if (e.code !== 'ENOENT') throw e; return ''; }
+  const start = m && m.start && typeof m.start === 'object' ? m.start : {};
+  // qualquer formato conta: receita torta não vira jogo pronto
+  const has = v => !!v && (typeof v !== 'object' || Object.keys(v).length > 0);
+  if ((has(m && m.prepare) && !game.setUp) || has(start.args) || has(start.env)) return '';
+  // só o primeiro .exe da lista: os seguintes podem ser o instalador do pacote (visto no Astral Chain)
+  const rel = strs(start.program).find(p => /\.exe$/i.test(p));
+  if (!rel || path.isAbsolute(rel)) return '';
+  const full = path.resolve(game.dir, rel);
+  return isInsideDir(full, game.dir) && await fsp.stat(full).then(st => st.isFile(), () => false) ? full : '';
+}
+
 // O jogo que abre de fora do pacote guarda na própria pasta o que o construiu. Só o formato do Donkey Kong existe hoje.
 async function readOutside(exe) {
   const dest = path.dirname(exe), f = path.join(dest, DKB_STATE);
@@ -153,4 +170,4 @@ function resolvePrepareCommand(manifest, entry, installDir, existsSyncFn = fs.ex
   };
 }
 
-module.exports = { addRecipes, readManifest, readOutside, recipeInputs, missingInputs, resolvePrepareCommand, isInsideDir };
+module.exports = { addRecipes, builtProgram, readManifest, readOutside, recipeInputs, missingInputs, resolvePrepareCommand, isInsideDir };

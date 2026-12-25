@@ -59,7 +59,6 @@ body.perf-low .fkc > .fkg .fkg-bg { opacity: 1; transition: none; }
 .fkg-actions .fkg-recomp-update { width: auto; margin: 0; white-space: nowrap; } /* na fila de ações é um botão como os outros */
 .fkg-actions .fkg-icon-btn { width: var(--u64); padding: 0; justify-content: center; }
 .fkg-actions .fkg-icon-btn.sel { background: var(--fkc-sel-bg); color: var(--fkc-sel-ink); }
-
 /* Janela do trailer (D3): 16:9, 720×405 u, no topo do bloco do título; não recebe foco */
 .fkg-trailer { grid-column: 2; grid-row: 1; align-self: start; width: max(380px, calc(720 * var(--gu))); border-radius: var(--u16b); overflow: hidden; background: #000; position: relative; }
 .fkg-trailer[hidden] { display: none; }

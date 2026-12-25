@@ -66,6 +66,16 @@ let bootCoord = null;     // D1 & D4: fila de boot em 3 estágios + circuit-brea
 let captures = null;
 let localLib = null;
 let pcScan = null;
+let emuStatus = null;
+const EMULADORES = require('../../renderer/fork/util/emuladores.js');
+// "Jogar com X": o caminho vem da tela, então só vale um emulador da lista desta plataforma. Linha de comando editada à mão
+// é a do emulador padrão: outro programa abre com a dele.
+function playWith(sc, wanted, expand, def) {
+  const exe = EMULADORES.daPlataforma(sc, wanted);
+  if (!exe) throw new Error(t('Este emulador não está mais na lista desta plataforma. Confira em Configurações, Biblioteca.'));
+  const same = EMULADORES.nome(exe) === EMULADORES.nome(sc.emulator);
+  return { ...sc, emulator: expand(exe), gameArgs: same || !def ? sc.gameArgs : EMULADORES.linhas(sc)[EMULADORES.nome(exe)] || def.gameArgs, playWith: true };
+}
 let exeIcons = null; // [FORK] Ícones extraídos de .exe + cor dominante para Jogos Locais sem capa
 let lastScannedLocalFolder = ''; // última pasta escolhida via dialog.showOpenDialog para importação com revisão
 let localWatch = null; // [FORK] Jogos Locais: monitored folders watched, new games become a notification
@@ -632,7 +642,9 @@ function assembleSessionSummary({
   const meta = metaLookup(rec.id);
   const title = rec.title || meta.title || 'Jogo';
   const platformLabel = resolvePlatformLabel(meta, rec);
-  const platformId = (meta && (meta.source || meta.systemId)) || rec.systemId || '';
+  // jogo de emulador tem "rom" como origem: a plataforma dele é a da estante (senão o resumo mostrava o Windows)
+  const src = String((meta && meta.source) || '').toLowerCase();
+  const platformId = (src && src !== 'rom' && src !== 'emulator') ? src : (meta && meta.systemId) || rec.systemId || '';
   const cover = coverLookup(rec.id);
   const hero = heroLookup(rec.id);
   const dur = rec.durationSec > 0 || !totalPlaytimeText ? formatSessionDuration(rec.durationSec) : '';
@@ -981,6 +993,8 @@ async function probeCovers() {
 const libraryScanStep = (def, shelf) => { if (libScan) libScan.step(def, shelf); };
 const localShelfEntries = () => (localLib ? localLib.getShelfEntries() : []);
 // RecompLauncher's games, minus the ones another source (Quiver, added by hand) already shows: the program is the key
+// o ícone de um jogo local, da memória: o buildLibrary chama jogo a jogo e nunca espera o disco
+const localShelfIcon = g => (exeIcons ? exeIcons.shelfIcon(g) : null);
 const recompShelfEntries = (existing = []) => {
   const fromLauncher = recomp ? recomp.entries(existing) : [];
   return fromLauncher.concat(recompManual ? recompManual.entries([...existing, ...fromLauncher]) : []);
@@ -2193,6 +2207,9 @@ function registerIpc() {
       if (exe && !res[id].emuVersion && res[id].emuStatus === 'ok') {
         res[id].emuVersion = await detectInstalledVersion(exe);
       }
+      // um emulador recém-adicionado já aparece com o ícone dele, sem esperar a varredura da biblioteca
+      const mais = EMULADORES.lista(systems[id]);
+      if (mais.length > 1) res[id].emuIcons = Object.fromEntries(await Promise.all(mais.map(async x => [EMULADORES.chave(x.exe), deps.fileUrl(await require('../icons').iconFor(x.exe))])));
     }));
     return res;
   });
@@ -2693,6 +2710,8 @@ function init(d) {
     getFileIcon: (d && d.app && typeof d.app.getFileIcon === 'function')
       ? (p, opts2) => d.app.getFileIcon(p, opts2)
       : null,
+    waitIdle: () => (bootCoord ? bootCoord.waitBackgroundIdle() : null),
+    onExtracted: n => { d.onLocalLibraryChanged(); send('library:changed', { localLib: 1, icons: n }); send('fork:local:iconsUpdated', {}); },
     log: d.log
   });
   if (localWatch) localWatch.stop();
@@ -2874,6 +2893,7 @@ function init(d) {
     catch (e) { logf('profiles', 'aviso de volta da suspensão indisponível:', e.message); }
   }
   onboarding = createOnboarding({ dataDir, log: d.log });
+  emuStatus = require('./emu-status').createEmuStatus({ log: d.log });
   pcScan = sobDemanda('pc-scan', () => require('./pc-scan').createPcScan({ dataDir, log: d.log, changed: () => { deps.onLocalLibraryChanged(); send('library:changed', { pcStores: 1 }); } }));
   fsx.readJson(path.join(dataDir, 'recomp-launcher-path.json'), null)
     .then(j => { if (j && typeof j.exe === 'string' && /recomplauncher\.exe$/i.test(j.exe)) recompExe = j.exe; })
@@ -3581,6 +3601,10 @@ module.exports = {
   ensureDesktopDetachedIfNeeded,
   extraRoots,
   localShelfEntries,
+  localShelfIcon,
+  emulatorLabel: exe => EMULADORES.conhecido(exe), playWith, // vários emuladores por plataforma
+  emulatorIcons: async (sc, icon) => Object.fromEntries(await Promise.all(EMULADORES.lista(sc).filter(x => !x.padrao).map(async x => [EMULADORES.chave(x.exe), await icon(x.exe)]))),
+  emuStatus: job => emuStatus(job), isFile: p => fsx.isFile(p), // emuladores: numa thread e sem travar
   pcScan: pc => pcScan.scan(pc), pcStores: pc => pcScan.status(pc), pcFindQuiver: () => pcScan.findQuiver(), // jogos das lojas, numa thread
   libraryScanStep,
   recompShelfEntries,

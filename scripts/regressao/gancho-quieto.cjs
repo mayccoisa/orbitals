@@ -20,6 +20,8 @@ function calar(w) {
 // só roda programa de dentro da pasta temporária (os jogos e compiladores falsos da suíte)
 const temp = path.resolve(os.tmpdir()).toLowerCase() + path.sep;
 const lerVersao = (bin, op) => /powershell\.exe$/i.test(bin) && op && op.windowsHide && op.env && op.env.ORB_EXE && path.resolve(op.env.ORB_EXE).toLowerCase().startsWith(temp); // só lê a versão de um exe da suíte
+// ícone de um programa: só lê o .exe e grava o PNG na pasta de dados temporária
+const lerIcone = (bin, op) => /powershell\.exe$/i.test(bin) && op && op.windowsHide && op.env && op.env.BS_ICON_DST && path.resolve(op.env.BS_ICON_DST).toLowerCase().startsWith(temp);
 // o print de tela só roda no caso que liga global.__e2ePrintReal, e só para dentro da pasta temporária (o caso apaga a imagem)
 const printReal = (bin, op) => global.__e2ePrintReal === true && /powershell\.exe$/i.test(bin) && op && op.windowsHide && op.env && op.env.BX_SHOT_OUT && path.resolve(op.env.BX_SHOT_OUT).toLowerCase().startsWith(temp);
 const daSuite = (bin, args) => [bin, ...(Array.isArray(args) ? args : [])].some(x => String(x).replace(/["^]/g, '').toLowerCase().includes(temp)) && !/powershell/i.test(bin);
@@ -28,7 +30,7 @@ function calarProcessos(cp) {
   for (const m of ['spawn', 'execFile']) {
     const orig = cp[m];
     cp[m] = function (bin, args, ...resto) {
-      if (daSuite(bin, args) || lerVersao(bin, resto[0]) || printReal(bin, resto[0])) return orig.call(cp, bin, args, ...resto);
+      if (daSuite(bin, args) || lerVersao(bin, resto[0]) || lerIcone(bin, resto[0]) || printReal(bin, resto[0])) return orig.call(cp, bin, args, ...resto);
       global.__quietoBarrados.push(path.basename(String(bin)));
       const cb = [args, ...resto].find(x => typeof x === 'function');
       const op = { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] };

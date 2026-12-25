@@ -108,6 +108,7 @@ function setIni(f, section, want, label) {
 // settings there went unseen, so its RetroAchievements sign-in showed as missing.
 const DOC_NAMES = ['Documents', 'Dokumente', 'Documentos', 'Documenti', 'Documenten', 'Dokumenty', 'Dokumenter', 'Dokument', 'Asiakirjat', 'Belgeler', 'Documenti personali'];
 let realDocs; // Windows' answer, asked once (undefined: not asked yet)
+const useDocuments = p => { realDocs = p || null; }; // [FORK] para a thread do emu-status, que não alcança o Electron
 function docsDirs(env = process.env) {
   const home = env.USERPROFILE || os.homedir(), out = [path.join(home, 'Documents')];
   if (env === process.env) { if (realDocs === undefined) { realDocs = null; try { realDocs = require('electron').app.getPath('documents') || null; } catch {} } if (realDocs) out.unshift(realDocs); }
@@ -237,4 +238,4 @@ function restoreBackups(exeBySystem) {
   return done;
 }
 
-module.exports = { init, beforeLaunch, dolphinQuitPads, launchArgs, restoreBackups, quietEden, resolveExe, findXenia, setIni, pcsx2NoConfirm, rpcs3NoConfirm, dolphinUserDirs, pcsx2Inis, docsDirs };
+module.exports = { useDocuments, init, beforeLaunch, dolphinQuitPads, launchArgs, restoreBackups, quietEden, resolveExe, findXenia, setIni, pcsx2NoConfirm, rpcs3NoConfirm, dolphinUserDirs, pcsx2Inis, docsDirs };

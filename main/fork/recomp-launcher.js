@@ -29,7 +29,7 @@ function defaultRoot(appDataDir) {
 
 // library.json (already parsed) -> { ok, reason, libraryDir, games, needsSetup }. Pure: no disk.
 // A game is playable when its program is an .exe; one still waiting for RecompLauncher's setup (no exe yet, or a .bat)
-// goes to needsSetup.
+// goes to needsSetup. One with no exe at all may still be built: readLibrary asks its own manifest (builtProgram).
 function parseLibrary(lib) {
   if (!lib || typeof lib !== 'object') return { ok: false, reason: 'not an object', libraryDir: '', games: [], needsSetup: [] };
   if (lib.format !== FORMAT) return { ok: false, reason: `format ${JSON.stringify(lib.format)} (expected ${FORMAT})`, libraryDir: '', games: [], needsSetup: [] };
@@ -57,7 +57,7 @@ function parseLibrary(lib) {
     };
     const exeRaw = str(e.exe, 1000);
     const exe = exeRaw ? (path.win32.isAbsolute(exeRaw) ? path.win32.normalize(exeRaw) : path.win32.join(dir, exeRaw)) : '';
-    if (!exe || !/\.exe$/i.test(exe)) { needsSetup.push(base); continue; }
+    if (!exe || !/\.exe$/i.test(exe)) { needsSetup.push(exeRaw ? { ...base, exeGiven: true } : { ...base, args: str(e.args, 1000) }); continue; }
     games.push({ ...base, exe, args: str(e.args, 1000) });
   }
   return { ok: true, reason: '', libraryDir: str(settings.library_dir, 1000), games, needsSetup };
@@ -104,16 +104,22 @@ async function readLibrary(file) {
   const lib = JSON.parse((await fsp.readFile(file, 'utf8')).replace(/^﻿/, ''));
   const out = parseLibrary(lib);
   if (!out.ok) return out;
-  const missing = [];
-  const games = [];
+  const missing = [], games = [], waiting = [], unread = [];
+  const { addRecipes, builtProgram } = require('./recomp-recipe');
+  await Promise.all(out.needsSetup.map(async g => {
+    let exe = '';
+    try { if (!g.exeGiven) exe = await builtProgram(g); } catch (e) { unread.push(`receita de ${g.title}: ${e.message}`); }
+    delete g.exeGiven;
+    if (exe) games.push({ ...g, exe }); else waiting.push(g);
+  }));
   await Promise.all(out.games.map(async g => {
     try { if ((await fsp.stat(g.exe)).isFile()) { games.push(g); return; } missing.push(g.title); }
     catch (e) { missing.push(e.code === 'ENOENT' || e.code === 'ENOTDIR' ? g.title : `${g.title} (${e.code || e.message})`); }
   }));
   games.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
-  const warnings = await enrich(path.dirname(file), [...games, ...out.needsSetup]);
-  await require('./recomp-recipe').addRecipes(games, warnings);
-  return { ...out, games, missing, warnings };
+  const warnings = await enrich(path.dirname(file), [...games, ...waiting], unread);
+  await addRecipes(games, warnings);
+  return { ...out, games, needsSetup: waiting, missing, warnings };
 }
 
 function runWorker(file, timeoutMs = 30000) {

@@ -90,6 +90,7 @@
     const g = game || {};
     const items = [];
     if (g.installed !== false) items.push({ id: 'play', label: t('Jogar'), icon: 'play', primary: true });
+    (opts.emus || []).forEach((x, i) => { if (!x.padrao || opts.proprio) items.push({ id: 'emu:' + i, label: root.FORK_EMULADORES.rotulo(x), ico: root.FORK_EMULADORES.icone(x.exe) }); });
     items.push({ id: 'details', label: t('Ver página do jogo'), icon: 'page' });
     items.push({ id: 'favorite', label: opts.isFav ? t('Remover dos favoritos') : t('Adicionar aos favoritos'), icon: 'star' });
     items.push({ sep: true });
@@ -269,12 +270,14 @@
     if (!root.FORK_MODAL || !game) return null;
     ensureCss();
     const isFav = isFavOf(game, ctx);
-    const items = buildItems(game, shelf, { isFav, canUninstall: !!(root.FORK_STEAM_UNINSTALL && root.FORK_STEAM_UNINSTALL.can(game)) });
+    const emus = root.FORK_EMULADORES && ctx && ctx.getConfig ? root.FORK_EMULADORES.escolhas(ctx.getConfig(), game, shelf) : [];
+    const proprio = !!(emus.length && ((ctx.getConfig().games || {})[game.id] || {}).emulator); // o jogo tem o emulador dele: o padrão também vira opção
+    const items = buildItems(game, shelf, { isFav, emus, proprio, canUninstall: !!(root.FORK_STEAM_UNINSTALL && root.FORK_STEAM_UNINSTALL.can(game)) });
     const html = `<div class="fk-modal fkd-ctx-menu" role="menu" aria-label="${esc(game.title || t('Opções do jogo'))}" style="left:${Math.round(x)}px;top:${Math.round(y)}px">
       <div class="fkd-ctx-title">${esc(game.title || '')}</div>
       ${items.map(it => it.sep
         ? '<div class="fkd-ctx-sep" role="separator"></div>'
-        : `<button type="button" role="menuitem" class="fkd-ctx-item${it.primary ? ' is-primary' : ''}${it.danger ? ' is-danger' : ''}" data-ctx-act="${esc(it.id)}">${ICO[it.icon] || ''}<span>${esc(it.label)}</span></button>`
+        : `<button type="button" role="menuitem" class="fkd-ctx-item${it.primary ? ' is-primary' : ''}${it.danger ? ' is-danger' : ''}" data-ctx-act="${esc(it.id)}">${it.ico || ICO[it.icon] || ''}<span>${esc(it.label)}</span></button>`
       ).join('')}
     </div>`;
 
@@ -300,7 +303,7 @@
       btn.addEventListener('click', async () => {
         const act = btn.getAttribute('data-ctx-act');
         back._fkClose();
-        if (act === 'play') {
+        if (act.startsWith('emu:')) { if (ctx && ctx.launchGame) ctx.launchGame(game, shelf, false, emus[+act.slice(4)]); } else if (act === 'play') {
           if (ctx && ctx.launchGame) ctx.launchGame(game, shelf);
           else if (bridge() && bridge().launchGame) bridge().launchGame(game, shelf);
         } else if (act === 'details') {

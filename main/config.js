@@ -11,6 +11,7 @@ function defaults() {
     systems[s.id] = {
       enabled: true,
       emulator: '',
+      emulators: [], // [FORK] os outros emuladores desta plataforma (docs/VARIOS-EMULADORES-PLAN.md)
       gameArgs: s.gameArgs,
       emulatorArgs: s.emulatorArgs,
       coverSeconds: s.coverSeconds,

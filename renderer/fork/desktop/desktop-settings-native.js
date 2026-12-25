@@ -24,6 +24,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
   const PC_STORES = [['epic', 'Epic Games'], ['gog', 'GOG Galaxy'], ['xbox', 'Xbox (Microsoft Store)'], ['ubisoft', 'Ubisoft Connect'], ['ea', 'EA app']];
   const RA_STATE = { ok: t('Conectado'), 'signed-out': t('Sem login'), off: t('Conquistas desligadas'), 'other-user': t('Outra conta'), unknown: t('Não verificado') };
 
+  const EM = () => (typeof module !== 'undefined' && module.exports ? require('../util/emuladores.js') : window.FORK_EMULADORES);
   let snap = {};
   let busy = {};
   const shownExtra = new Set(); // consoles escolhidos em Adicionar console nesta sessão, ainda sem pasta
@@ -150,7 +151,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
           const hkBtn = (val && val.emuKind) ? `<button type="button" class="fkds-btn" data-dn-emuhk="${esc(val.emuKind)}" aria-label="${esc(t('Atalhos do emulador de {console}', { console: s.name }))}">${t('Atalhos')}</button>` : '';
           return `<div class="fkdn-tr" role="row">
             <span role="cell" class="fkdn-sys"><span class="fk-emu-inline-row">${(window.FORK_EMU_HOTKEYS && window.FORK_EMU_HOTKEYS.renderEmblem) ? window.FORK_EMU_HOTKEYS.renderEmblem(s.id, s.name, 'sm') : ''}<span class="fk-emu-inline-txt"><b>${esc(s.name)}</b><small>${t({ one: '{n} jogo', other: '{n} jogos' }, { n: s.games })}</small></span></span></span>
-            <span role="cell" class="fkdn-emu"><button type="button" class="fkdn-emu-btn" data-dn-emu="${esc(s.id)}" aria-label="${esc(t('Trocar o emulador de {console}', { console: s.name }))}"><span class="fk-emu-name-line"><b>${esc(emu ? base(emu) : (s.emuName || t('Emulador')))}</b>${verChip}</span>${emuBadge}</button></span>
+            <span role="cell" class="fkdn-emu"><button type="button" class="fkdn-emu-btn" data-cfg="systems.emulators" data-dn-emu="${esc(s.id)}" aria-label="${esc(t('Emuladores de {console}', { console: s.name }))}"><span class="fk-emu-name-line">${EM().icone(emu)}<b>${esc(emu ? base(emu) : (s.emuName || t('Emulador')))}</b>${EM().mais(s)}${verChip}</span>${emuBadge}</button></span>
             <span role="cell" class="fkdn-path">${dir ? `<span class="fkdn-path-txt" title="${esc(dir)}">${esc(dir)}</span>${more}${romBadge}` : `<button type="button" class="fkdn-warn" data-dn-rom="${esc(s.id)}">${t('Escolher pasta')}</button>${romBadge}`}</span>
             <span role="cell" class="fkdn-acts">${updBtn}${hkBtn}<button type="button" class="fkds-btn" data-dn-rom="${esc(s.id)}" aria-label="${esc(t('Alterar a pasta de jogos de {console}', { console: s.name }))}">${t('Alterar pasta')}</button></span>
           </div>`;
@@ -501,7 +502,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     if (!c) return '';
     const p = await pickPath('file', t('Escolha o programa do emulador'));
     if (!p) return '';
-    c.emulator = p;
+    if (!EM().tornarPadrao(c, p)) c.emulator = p;
     // Emulador primeiro, jogos depois: sem pasta de jogos, já pede a pasta para puxar os jogos.
     let dir = '';
     if (!(c.romDirs || []).length) {
@@ -512,6 +513,8 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     if (api() && api().emuValidate) { try { snap.emuVal = await api().emuValidate(); } catch (e) { /* keep old */ } }
     return dir ? t('Emulador e pasta de jogos salvos. Buscando os jogos.') : t('Emulador salvo.');
   }
+
+  const onEmus = id => EM().gerirTela(id, { lista: systemsList, cfg: getCfg, pickPath, salvar: saveCfg, rescan, snap: () => snap });
 
   // env: { local, steamDl, discord, hubSync, consoleBoot, set(k,v), openTool(id), openAdvanced(page), openAchNotify() }
   function bind(host, env, done) {
@@ -532,7 +535,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
       done(t('Console adicionado. Escolha o emulador e, em seguida, a pasta de jogos.'));
     }));
     host.querySelectorAll('[data-dn-rom]').forEach(el => el.addEventListener('click', () => run(el, () => onRom(el.dataset.dnRom))));
-    host.querySelectorAll('[data-dn-emu]').forEach(el => el.addEventListener('click', () => run(el, () => onEmu(el.dataset.dnEmu))));
+    host.querySelectorAll('[data-dn-emu]').forEach(el => el.addEventListener('click', () => run(el, () => (el.dataset.dnEmu === 'sw2' || !(((getCfg().systems || {})[el.dataset.dnEmu] || {}).emulator) ? onEmu : onEmus)(el.dataset.dnEmu))));
     host.querySelectorAll('[data-dn-emuhk]').forEach(el => el.addEventListener('click', () => {
       if (window.FORK_EMU_HOTKEYS && window.FORK_EMU_HOTKEYS.openModal) window.FORK_EMU_HOTKEYS.openModal(el.dataset.dnEmuhk);
     }));

@@ -14,6 +14,7 @@
   const PAGES = { library: t('Consoles e emuladores') }; // as outras páginas entram direto na categoria (console-settings-rows.js)
 
   const PAGINAS = () => (typeof module !== 'undefined' && module.exports ? require('./console-settings-paginas.js') : root.FORK_CONSOLE_SETTINGS_PAGINAS); // lojas, jogos locais, emuladores, recompilações e conquistas
+  const EM = () => (typeof module !== 'undefined' && module.exports ? require('../util/emuladores.js') : root.FORK_EMULADORES);
 
   let snap = {};
   const busy = {};
@@ -92,7 +93,8 @@
       const romPrefix = val && val.romStatus === 'ok' ? '✓ ' : val && val.romStatus === 'missing' ? '✕' : val && (val.romStatus === 'empty' || val.romStatus === 'unset') ? '▲ ' : '';
       const scanBusy = !!busy['scan:' + s.id];
       const out = [
-        { section: t('Emulador e pasta de jogos'), id: `emu:${s.id}`, cfg: 'systems.emulator', type: 'action', emblem: emb, title: emuLabel, sub: `${emuPrefix}${emuStatusText}`, btn: t('Selecionar emulador') },
+        { section: t('Emulador e pasta de jogos'), id: `emu:${s.id}`, cfg: 'systems.emulator', type: 'action', emblem: EM().selo(s.c.emulator) || emb, title: emuLabel, sub: `${emuPrefix}${emuStatusText}`, btn: t('Selecionar emulador') },
+        ...(s.id === 'sw2' ? [] : [EM().linha(s)]),
         { id: `rom:${s.id}`, cfg: 'systems.romDirs', type: 'action', title: t('Pasta dos jogos'), sub: `${romPrefix}${romStatusText}`, btn: dir ? t('Selecionar pasta') : t('Escolher pasta') },
         { id: `scan:${s.id}`, type: 'action', title: t('Atualizar jogos desta pasta'), sub: t('{n} jogos na biblioteca · escaneia a pasta em busca de jogos novos', { n: s.games }), btn: scanBusy ? t('Atualizando…') : t('Atualizar pasta') }
       ];
@@ -280,6 +282,7 @@
         return t('Não foi possível atualizar: {erro}', { erro: (e && e.message) || e });
       }
     }
+    if (id.startsWith('emus:')) return EM().gerirTela(id.slice(5), { lista: systemsList, cfg: getCfg, pickPath, salvar: saveCfg, rescan, snap: () => snap });
     if (id.startsWith('rom:') || id.startsWith('emu:')) {
       const sys = id.slice(4), c = cfg.systems && cfg.systems[sys];
       if (!c) return '';
@@ -288,7 +291,7 @@
       if (!p) return '';
       let dir = '';
       if (isRom) { c.romDirs = Array.isArray(c.romDirs) ? c.romDirs : []; if (c.romDirs.length) c.romDirs[0] = p; else c.romDirs.push(p); } else {
-        c.emulator = p;
+        if (!EM().tornarPadrao(c, p)) c.emulator = p;
         // Emulador primeiro, jogos depois: sem pasta de jogos, já pede a pasta para puxar os jogos.
         if (!(c.romDirs || []).length) { dir = await pickPath('folder', t('Agora escolha a pasta de jogos deste console')); if (dir) c.romDirs = [dir]; }
       }

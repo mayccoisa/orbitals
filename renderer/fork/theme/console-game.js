@@ -320,7 +320,7 @@
     const shId = String((owner.shelf && owner.shelf.id) || '').toLowerCase();
     return (shId === 'ps3' || shId === 'x360') && api && api.achievementsRefreshGame ? api.achievementsRefreshGame(id) : cached;
   };
-  const stageHelpers = () => ({ esc, gameInfo, platName, tabs: TABS, loadAch: loadAch(), isFavorite, hasMenu: !!gmenu(), once, fmtDuration, fmtWhen, buildDayChart, findVaultEntry, setPanel, isCurrent: owner => st === owner });
+  const stageHelpers = () => ({ esc, gameInfo, platName, tabs: TABS, loadAch: loadAch(), isFavorite, hasMenu: !!gmenu(), config: () => (st && st.ctx.getConfig ? st.ctx.getConfig() : null), once, fmtDuration, fmtWhen, buildDayChart, findVaultEntry, setPanel, isCurrent: owner => st === owner });
   function shellHtml() {
     return `<div class="fkg-bg" aria-hidden="true"><div class="fkg-art"></div></div><div class="fkg-scroll">
       ${ov() ? ov().stageHtml(st, stageHelpers()) : `<h1 class="fkg-title" id="fkg-title">${esc(st.game.title)}</h1>`}
@@ -673,13 +673,18 @@
   const gmenu = () => root.FORK_CONSOLE_GAME_MENU || null;
   const openMenu = () => gmenu() && gmenu().openFor(st);
 
-  function play() {
+  function play(emu) {
     if (!st) return;
     const owner = st, { game, shelf, ctx } = st;
     if (isNi(game)) { installAction(ctx, game); return; }
     // instalado em duas lojas: a pergunta abre por cima da página, e desistir volta para ela
-    const go = c => { if (st !== owner) return; close(); if (ctx.launchGame) ctx.launchGame(c ? c.game : game, c ? c.shelf : shelf, !!c); };
-    if (ctx.pickStore) ctx.pickStore(game, go); else go(null);
+    const go = c => { if (st !== owner) return; close(); if (ctx.launchGame) ctx.launchGame(c ? c.game : game, c ? c.shelf : shelf, !!c, emu); };
+    if (emu) go(null); else if (ctx.pickStore) ctx.pickStore(game, go); else go(null);
+  }
+  // a setinha ao lado do Jogar: escolher o emulador só desta vez
+  function playWith() {
+    const owner = st;
+    root.FORK_EMULADORES.perguntar(owner.ctx.getConfig(), owner.game, owner.shelf).then(x => { if (x && st === owner) play(x); });
   }
 
   // Navegação do Palco (D5, D6, P3), parte pura e testada: o que LB/RB e B fazem em cada estado da página.
@@ -733,6 +738,7 @@
     root.FORK_ARTE.por(el.querySelector('.fkg-art'), hero);
     el.addEventListener('click', e => {
       if (e.target && e.target.closest && e.target.closest('[data-play]')) play();
+      else if (e.target && e.target.closest && e.target.closest('[data-play-with]')) playWith();
       else if (e.target && e.target.closest && e.target.closest('[data-steam-update]')) {
         const appid = e.target.closest('[data-steam-update]').getAttribute('data-steam-update') || '';
         if (root.FORK_STEAM_DOWNLOADS) root.FORK_STEAM_DOWNLOADS.startUpdate(appid, e.target.closest('[data-steam-update]'));

@@ -812,21 +812,27 @@ window.FORK_HUB = (() => {
   // [FORK] Aviso de BIOS ausente antes de abrir um jogo de console (evita entrar na abertura 3D para o emulador falhar)
   const biosCache = new Map();
   const biosIgnored = new Set();
+  const BIOS_WAIT_MS = 3000; // emulador num HD ocupado: o jogo não espera a conferência, abre sem ela
+  let biosAsking = false;
   async function checkMissingBios(game, shelf, proceed) {
     if (!game || game.kind !== 'rom' || !shelf || !shelf.id || biosIgnored.has(shelf.id)) { proceed(); return; }
     const bs = window.boxshelf;
     if (!bs || typeof bs.emuSetupStatus !== 'function') { proceed(); return; }
     let info = biosCache.get(shelf.id);
     if (info === undefined) {
+      if (biosAsking) return; // segundo toque em Jogar enquanto confere: um jogo só
+      biosAsking = true;
+      let timer, unanswered = false;
       try {
-        const st = await bs.emuSetupStatus(shelf.id);
+        const st = await Promise.race([bs.emuSetupStatus(shelf.id), new Promise(r => { timer = setTimeout(() => r({ unanswered: true }), BIOS_WAIT_MS); })]);
+        unanswered = !!(st && st.unanswered);
         const b = st && st.supported && st.bios;
         info = b ? { ok: !!b.ok, need: b.need, emu: st.name || '' } : { ok: true };
       } catch (e) {
         console.warn('[fork:bios] status:', e && e.message);
         info = { ok: true };
-      }
-      biosCache.set(shelf.id, info);
+      } finally { clearTimeout(timer); biosAsking = false; }
+      if (!unanswered) biosCache.set(shelf.id, info); // sem resposta não é "está tudo certo": confere de novo na próxima
     }
     if (!info || info.ok || info.need === 'opt' || !window.FORK_MODAL) { proceed(); return; }
     const esc = window.FORK_ESC || (s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
@@ -937,7 +943,7 @@ window.FORK_HUB = (() => {
         return false;
       },
       playSfx: name => bridge() && bridge().playSfx && bridge().playSfx(name),
-      launchGame: (game, shelf, chosen) => {
+      launchGame: (game, shelf, chosen, emu) => { // emu: { exe, nome } da setinha do Jogar
         const copies = chosen ? null : gameStores(game);
         if (copies && copies[0].installed) return pickStore(game, c => makeContext().launchGame(c.game, c.shelf, true));
         if (game && game.installed === false) return installGame(game);
@@ -948,6 +954,8 @@ window.FORK_HUB = (() => {
         if (game && game.source === 'local' && LL && LL.guardLaunch && !LL.consumePass(game.id)) {
           return LL.guardLaunch(game, () => makeContext().launchGame(game, shelf));
         }
+        const proprio = (((bridge().getConfig && bridge().getConfig()) || {}).games || {})[game && game.id]; // emulador escolhido só para este jogo
+        if (emu && (!emu.padrao || (proprio && proprio.emulator))) { closeHubForLaunch(); bridge().launchGame(game, shelf, emu); return; } // a conferência da BIOS é do emulador padrão
         checkMissingBios(game, shelf, () => {
           closeHubForLaunch();
           bridge().launchGame(game, shelf);

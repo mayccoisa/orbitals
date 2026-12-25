@@ -410,5 +410,21 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Última atualização": "Last updated",
   "{arq} · última atualização em {data}": "{arq} · last updated on {data}",
   "Última atualização em {data}": "Last updated on {data}",
-  "Atualizar · {data}": "Update · {data}"
+  "Atualizar · {data}": "Update · {data}",
+  // vários emuladores por plataforma
+  "Jogar com {emu}": "Play with {emu}",
+  "Jogar com qual emulador?": "Play with which emulator?",
+  "Jogar com outro emulador": "Play with another emulator",
+  "Emuladores de {console}": "{console} emulators",
+  "O padrão abre quando você aperta Jogar. Os outros ficam na setinha ao lado.": "The default opens when you press Play. The others are under the small arrow next to it.",
+  "Adicionar emulador": "Add emulator",
+  "Este emulador já está na lista.": "This emulator is already on the list.",
+  "{emu} adicionado.": "{emu} added.",
+  "Usar como padrão": "Use as default",
+  "Tirar da lista": "Take off the list",
+  "Não apaga nada do disco": "Nothing is deleted from the disk",
+  "{emu} agora é o padrão.": "{emu} is now the default.",
+  "{emu} saiu da lista.": "{emu} is off the list.",
+  "Nenhum ainda": "None yet",
+  "Escolher outro programa": "Choose another program"
 });

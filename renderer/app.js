@@ -5518,14 +5518,16 @@ window.BS_FORK_BRIDGE={
   applySound:patch=>{if(!cfgInfo||!cfgInfo.config||!cfgInfo.config.ui||!patch)return;const ui=cfgInfo.config.ui;Object.assign(ui,patch);if("sound"in patch)soundOn=ui.sound!==false;if("music"in patch)mmTrack=null;if("musicLevel"in patch)mmLevel=null;if(window.Sound){const s={};if("sound"in patch)s.enabled=soundOn;if("soundTheme"in patch)s.theme=ui.soundTheme||"xbox";if("volume"in patch)s.volume=ui.volume==null?.7:ui.volume;if("bootSound"in patch)s.boot=ui.bootSound||"chime";if(Object.keys(s).length)Sound.set(s)}if("audioOut"in patch)applyAudioOut(ui.audioOut||"");if("sound"in patch||"music"in patch||"musicLevel"in patch||"soundTheme"in patch)ambient(mode==="browse"||mmWant);musTvVol();api.saveConfig(cfgInfo.config).catch(err=>console.warn("[fork:sound] config não salva:",err&&err.message))}, // [FORK]
   openMuseum:at=>{try{if(mode==="details")closeDetails(true);if(mode!=="browse")mode="browse";openMuseum(at)}catch(err){console.warn("[FORK] openMuseum failed:",err)}if(mode!=="museum"&&window.FORK_HUB)FORK_HUB.onReturnFromGameOrPanel()}, // [FORK]
   focusShelfGame:(shelfId,gameId)=>{const si=shelves.findIndex(s=>s&&s.id===shelfId);if(si>=0){sysIdx=si;let items=(cur()&&cur().items)||[];let gi=gameId?items.findIndex(g=>g&&g.id===gameId):0;if(gameId&&gi<0&&filterBy&&filterBy!=="all"){filterBy="all";arrange();items=(cur()&&cur().items)||[];gi=items.findIndex(g=>g&&g.id===gameId)}sel=gi>=0?gi:0;flipped=false;spin=0;spinT=0;build();tuneTo(cur());updateInfo()}},
-  launchGame:(g,s)=>{
+  launchGame:(g,s,emu)=>{ // [FORK] emu: { exe, nome } de "Jogar com X"
     if(!g)return;
     const realShelf=(g&&g._realShelf)||(s&&s._realShelf)||(s&&allShelves&&allShelves.find(x=>x&&x.id===s.id))||(allShelves&&allShelves.find(x=>x&&x.kind!=="home"&&(x.games||[]).some(gm=>gm&&gm.id===g.id)))||s||cur();
     const shIdx=realShelf&&allShelves?allShelves.indexOf(realShelf):-1;
     const seed=Number.isFinite(g.seed)?(g.seed>>>0):hash(String(g.title||""));
     const hue=Number.isFinite(g.hue)?g.hue:(g.kind==="app"?(APP_HUE[g.appId]||seed%360):seed%360);
-    const target=Object.assign({},g,{seed,hue,_sh:realShelf,_shelf:shIdx>=0?shIdx:g._shelf});
-    launchNow(target,false);
+    const whole=realShelf&&(realShelf.games||[]).find(x=>x&&x.id===g.id); /* [FORK] o cartão do Console é só uma casca por cima do jogo: copiar a casca perdia o nome e o arquivo */
+    const target=Object.assign({},whole,g,{seed,hue,_sh:realShelf,_shelf:shIdx>=0?shIdx:g._shelf});
+    if(emu){target._sh=Object.assign({},realShelf,{emulator:emu.exe,emulatorName:emu.nome});nextBuild={id:g.id,exe:emu.exe}}
+    launchNow(target,false);if(emu)nextBuild=null;
   },
   openDetails:(g,s)=>{if(!g||!s)return;if(window.FORK_HUB&&FORK_HUB.routeDetails&&FORK_HUB.routeDetails(g,s))return; /* [FORK] Modo Desktop: página nova do jogo; o Details fica só como reserva */try{if(mode==="details")closeDetails(true);if(mode!=="browse")mode="browse";window.BS_FORK_BRIDGE.focusShelfGame(s.id,g.id);openDetails()}catch(err){console.warn("[FORK] openDetails failed:",err);api.log&&api.log("[FORK] openDetails failed: "+(err&&err.stack||err))}if(mode!=="details"&&window.FORK_HUB)FORK_HUB.onReturnFromGameOrPanel()},
   getCoverUrl:g=>{if(!g)return "";const a=g.art||{},inf=g.info||{};if(a.front)return a.front;if(a.hero)return a.hero;if(Array.isArray(a.manual)&&a.manual[0])return a.manual[0];if(inf.bg)return inf.bg;if(Array.isArray(inf.shots)&&inf.shots[0])return inf.shots[0];if(a.icon)return a.icon;try{return frontUrl(g)||""}catch{return ""}},

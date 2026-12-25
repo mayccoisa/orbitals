@@ -14,6 +14,12 @@ Module._load = function (req, parent, isMain) {
     };
     m.__e2e = true;
   }
+  // Guia pelo atalho sem depender da tecla (o Orbitals instalado pode estar segurando ela): as funções que o main entrega ao fork
+  if (m && !m.__e2e && typeof m.onGuideClosed === 'function' && typeof m.init === 'function') {
+    const orig = m.init;
+    m.init = function (d) { global.__e2eDeps = d; return orig.apply(this, arguments); };
+    m.__e2e = true;
+  }
   // Capturas: o caso do print automático aponta a configuração para pastas temporárias e devolve como estava
   if (m && !m.__e2e && typeof m.createCapturesManager === 'function') {
     const orig = m.createCapturesManager;

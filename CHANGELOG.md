@@ -2,6 +2,21 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.40.0-nightling.3] - 2026-12-25
+
+### Novidades
+- **Mais de um emulador por plataforma:** no Switch, por exemplo, deixe o Eden como padrão e o Ryujinx (Ryubing) ao lado. Jogar abre o padrão, e a setinha ao lado mostra Jogar com cada um dos outros, nos dois modos. Para adicionar e trocar o padrão, abra Configurações, Biblioteca.
+- **Ícone de cada emulador:** as listas, as Configurações, a ficha do jogo e a tela de início mostram o ícone do próprio programa ao lado do nome.
+- **Saves do Ryujinx no Memory Card:** com o Eden e o Ryujinx no mesmo PC, os saves dos dois aparecem no Memory Card. O progresso não passa de um emulador para o outro.
+
+### Melhorias e Correções
+- **Guia por cima do jogo aberto por fora:** com um jogo ou emulador que não foi aberto pelo Orbitals, o atalho do Guia trazia a janela do Orbitals para a frente. Agora o Guia abre por cima do jogo e, ao fechar, o jogo volta a receber o controle, nos dois modos.
+- **Jogar por Todos os jogos no modo Console:** o jogo podia não iniciar, com o aviso de que não estava numa pasta de jogos. Agora ele abre normalmente.
+- **Plataforma certa no resumo da sessão:** no modo Console, jogos de emulador apareciam com o logo do Windows ao terminar a partida. Agora aparece o da plataforma, como Switch ou PS2.
+- **Fim da travada depois de abrir:** com jogos ou emuladores num HD ocupado, a janela parava por vários segundos enquanto a Biblioteca era montada. Agora essa leitura roda por trás.
+- **Mais jogos em Recompilações:** um jogo já montado no RecompLauncher podia ficar de fora, como o Super Mario Party Jamboree. Agora ele aparece também em Recompilações, ao lado da versão de Switch.
+- **Perfil certo na tela:** o nome, o avatar e os favoritos podiam ser de outro perfil da casa. O Orbitals corrige isso ao abrir e mantém os favoritos de cada um.
+
 ## [1.40.0-nightling.2] - 2026-12-25
 
 ### Melhorias e Correções

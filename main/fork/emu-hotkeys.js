@@ -62,6 +62,7 @@ const DEFAULTS = {
   duckstation: { pause: 'space', save: 'f2', load: 'f1', slotPrev: 'f3', slotNext: 'f4', fastForward: 'tab', shot: 'f10' },
   azahar: { pause: 'f4', save: 'ctrl+c', load: 'ctrl+v', fastForward: 'ctrl+z', shot: 'ctrl+p' },
   eden: { pause: 'f4', fastForward: 'ctrl+u', shot: 'ctrl+p' },
+  ryujinx: { pause: 'f5', shot: 'f8' },
   cemu: { shot: 'f12' },
   rpcs3: { shot: 'f12' },
   xenia: {},
@@ -210,6 +211,7 @@ async function persist() {
 }
 
 function labelOf(kind) {
+  if (kind === 'ryujinx') return 'Ryujinx'; // fora da lista da tela: as teclas dele não são gravadas daqui
   const found = EMULATORS.find(e => e.id === kind);
   return found ? found.name : (kind && kind !== 'other' ? String(kind) : '');
 }

@@ -37,34 +37,47 @@ window.FORK_ACCOUNTS = (() => {
 
   // What is per account but lives in the config the whole app already reads: name, avatar, favorites and hidden games.
   // On a switch the outgoing account keeps its lists and the incoming one's go into the config (in memory and on disk).
-  const bridge = () => window.BS_FORK_BRIDGE || null;
   const PER_ACCOUNT = acc => ({ profileName: acc.name, profileAvatar: acc.avatar, favorites: (acc.favorites || []).slice(), hidden: (acc.hidden || []).slice() });
-  async function keepLists(fromId) {
-    const f = api(), bs = window.boxshelf;
-    if (!fromId || !f || !f.profilesUpdate || !bs || !bs.getConfig) return;
-    const res = await bs.getConfig();
-    const ui = (res && res.config && res.config.ui) || {};
-    await f.profilesUpdate({ id: fromId, favorites: Array.isArray(ui.favorites) ? ui.favorites : [], hidden: Array.isArray(ui.hidden) ? ui.hidden : [] });
+  // De quem são as listas da configuração: da conta com o nome e o avatar que estão nela, senão da ativa. Só trocam a
+  // lista guardada quando o nome é o da ativa (ou vazio); em qualquer outro caso somam, para nenhum favorito sumir.
+  const activeOf = list => list.accounts.find(a => a.id === list.active);
+  const norm = s => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 24).toLowerCase(); // como o profiles.js guarda
+  function holder(ui, list) {
+    const n = norm(ui.profileName), act = activeOf(list), named = n && list.accounts.find(a => norm(a.name) === n);
+    const acc = named && named.avatar === ui.profileAvatar ? named : act, own = !n || named === act;
+    const pick = k => [...new Set([...(own ? [] : acc[k] || []), ...(Array.isArray(ui[k]) ? ui[k] : [])])];
+    return { acc, lists: { favorites: pick('favorites'), hidden: pick('hidden') } };
   }
-  async function mirror(acc, getConfig) {
-    const patch = PER_ACCOUNT(acc);
-    const cached = getConfig ? getConfig() : null;
-    if (cached) { cached.ui = cached.ui || {}; Object.assign(cached.ui, patch); }
-    const bs = window.boxshelf;
-    if (bs && bs.getConfig && bs.saveConfig) {
-      const res = await bs.getConfig();
-      if (res && res.config) { res.config.ui = res.config.ui || {}; Object.assign(res.config.ui, patch); await bs.saveConfig(res.config); }
-    }
+  const diskUi = async () => ((await window.boxshelf.getConfig()).config || {}).ui;
+  const keepLists = h => api().profilesUpdate({ id: h.acc.id, ...h.lists });
+  async function mirror(acc) {
+    const patch = PER_ACCOUNT(acc), bs = window.boxshelf, b = window.BS_FORK_BRIDGE || {};
+    // o app.js grava a cópia dele inteira: sem atualizá-la, a conta anterior voltava
+    const mem = b.getConfig && b.getConfig();
+    if (mem) Object.assign(mem.ui, patch);
+    const { config } = await bs.getConfig();
+    Object.assign(config.ui, patch);
+    await bs.saveConfig(config);
     // the shelves are prepared again with this account's hidden games (no new scan of the disk)
-    const b = bridge();
-    if (b && b.reapplyLibrary) { try { await b.reapplyLibrary(); } catch (e) { console.warn('[fork:contas] biblioteca não refeita:', e.message); } }
+    if (b.reapplyLibrary) { try { await b.reapplyLibrary(); } catch (e) { console.warn('[fork:contas] biblioteca não refeita:', e.message); } }
   }
-  async function switchTo(fromId, id, getConfig) {
-    if (fromId !== id) await keepLists(fromId);
+  async function switchTo(list, id) {
+    const fromId = list.active, ui = fromId !== id && await diskUi();
+    if (ui) await keepLists(holder(ui, list));
     const v = await api().profilesSwitch(id);
-    const acc = v.accounts.find(a => a.id === v.active);
-    if (acc && fromId !== id) await mirror(acc, getConfig);
+    const acc = activeOf(v);
+    if (acc && fromId !== id) await mirror(acc);
     return acc;
+  }
+  // A configuração ficou com outra conta: as listas voltam para a dona e a tela mostra a ativa.
+  async function repair(list) {
+    const acc = activeOf(list), ui = await diskUi();
+    const ok = (shown, own) => !shown || shown === own; // vazio = a pessoa nunca escolheu
+    if (!ui || (ok(ui.profileName, acc.name) && ok(ui.profileAvatar, acc.avatar))) return false;
+    const h = holder(ui, list);
+    if (h.acc !== acc) await keepLists(h);
+    await mirror(h.acc === acc ? { ...acc, ...h.lists } : acc);
+    return true;
   }
 
   function close() { if (back) back._fkClose(); }
@@ -99,6 +112,10 @@ window.FORK_ACCOUNTS = (() => {
     let list;
     try { list = await f.profilesList(); } catch (e) { console.warn('[fork:contas] lista de contas falhou:', e.message); return false; }
     remember(list);
+    if (!(opts.boot && list.autoLogin && list.autoLogin !== list.active)) { // a troca automática já faz isto
+      try { if (await repair(list) && opts.onSwitched) opts.onSwitched(activeOf(list)); }
+      catch (e) { console.warn('[fork:contas] espelho não conferido:', e.message); }
+    }
     const notifyReady = () => {
       window.FORK_ACCOUNT_CHOSEN = true;
       window.FORK_BOOT_PROFILE_READY = true;
@@ -110,7 +127,7 @@ window.FORK_ACCOUNTS = (() => {
       if (autoAcc) {
         if (list.active !== autoAcc.id) {
           try {
-            const acc = await switchTo(list.active, autoAcc.id, opts.getConfig);
+            const acc = await switchTo(list, autoAcc.id);
             if (opts.onSwitched) opts.onSwitched(acc);
           } catch (e) { console.warn('[fork:contas] entrada direta falhou:', e.message); }
         }
@@ -144,14 +161,14 @@ window.FORK_ACCOUNTS = (() => {
       finally { busy = false; if (box.isConnected) box.removeAttribute('aria-busy'); }
     };
     back.querySelectorAll('[data-acc]').forEach(b => b.addEventListener('click', () => run(async () => {
-      const acc = await switchTo(list.active, b.getAttribute('data-acc'), opts.getConfig);
+      const acc = await switchTo(list, b.getAttribute('data-acc'));
       close();
       if (opts.onSwitched) opts.onSwitched(acc);
     })));
     const addBtn = back.querySelector('[data-acc-add]');
     if (addBtn) addBtn.addEventListener('click', () => run(async () => {
       const added = await f.profilesAdd({});
-      const acc = await switchTo(list.active, added.id, opts.getConfig);
+      const acc = await switchTo(list, added.id);
       close();
       // the new account is named in Personalizar perfil, where the name and avatar already are edited
       if (opts.onSwitched) opts.onSwitched(acc, { added: true });
@@ -175,7 +192,7 @@ window.FORK_ACCOUNTS = (() => {
     btn.dataset.wired = '1';
     let hidden = false;
     btn.addEventListener('click', async () => {
-      const b = bridge(), label = btn.querySelector('span');
+      const b = window.BS_FORK_BRIDGE, label = btn.querySelector('span');
       if (!b || !b.setHidden || btn.getAttribute('aria-busy') === 'true') return;
       btn.setAttribute('aria-busy', 'true');
       try {

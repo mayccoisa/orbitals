@@ -33,6 +33,7 @@ function emulatorKind(systemId, exe) {
   if (/pcsx2/.test(n) || systemId === 'ps2') return 'pcsx2';
   if (/ppsspp/.test(n) || systemId === 'psp') return 'ppsspp';
   if (/cemu/.test(n) || systemId === 'wiiu') return 'cemu';
+  if (/ryujinx|ryubing/.test(n)) return 'ryujinx'; // [FORK] as teclas dele não são as do Eden
   if (/eden|yuzu|sudachi|citron|suyu|eglantine/.test(n) || systemId === 'sw' || systemId === 'sw2') return 'eden';
   if (/xenia/.test(n) || systemId === 'x360') return 'xenia';
   if (/shadps4/.test(n) || systemId === 'ps4') return 'shadps4';
@@ -72,6 +73,7 @@ function ensureWindow() {
   win = new BrowserWindow({ x: b.x, y: b.y, width: b.width, height: b.height, show: false, frame: false, transparent: true, focusable: false, skipTaskbar: true,
     resizable: false, movable: false, hasShadow: false, fullscreenable: false, backgroundColor: '#00000000', title: 'Orbitals Game Home',
     webPreferences: { preload: path.join(__dirname, '..', 'preload-home.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false } });
+  try { win.setBounds(b); } catch (e) { log('home menu bounds', e.message); } // [FORK] ao criar, o Windows corta a janela na barra de tarefas
   win.setIgnoreMouseEvents(true);
   win.loadFile(path.join(__dirname, '..', 'renderer', 'home.html'));
   win.on('closed', () => { win = null; });
@@ -95,14 +97,14 @@ const overApp = () => !!(session && session.meta && session.meta.systemId === 'm
 // 1) drops exclusive-fullscreen games (OpenGL / Vulkan / DX11) out of exclusive mode so the Guide is ALWAYS visible on top;
 // 2) delivers keyboard (Arrows / Enter / Esc / Home) and mouse input straight to the Guide without leaking into the game;
 // 3) gives focus cleanly back to the running game on Resume (after NtResumeProcess / unpause).
-const grabsFocus = () => !!session;
+const grabsFocus = () => !!session || !!(shelf && shelf.over); // [FORK] over: por cima de um jogo aberto fora do Orbitals
 function takeFocus() {
   if (!grabsFocus() || !win || win.isDestroyed()) return;
   try {
     win.setFocusable(true);
     win.focus();
     const b = win.getNativeWindowHandle();
-    padwatch.focusOnce(b.length >= 8 ? b.readBigUInt64LE(0).toString() : String(b.readUInt32LE(0)));
+    padwatch.focusOnce(b.length >= 8 ? b.readBigUInt64LE(0).toString() : String(b.readUInt32LE(0)), !session);
   } catch (e) { log('home menu focus', e.message); }
 }
 function giveBack() { if (!win || win.isDestroyed()) return; try { win.setFocusable(false); } catch {} if (session && grabsFocus()) padwatch.front(overApp()); } // (the pointer stays where it was)
@@ -276,17 +278,29 @@ function button(name, down) {
 const isOpen = () => !!((session && session.open) || shelf);
 
 // The shelf version: Orbitals Game itself is in front, nothing is paused; the choice goes back to the shelf (or Power).
-function openShelf(info) {
+// [FORK] às vezes o Windows nega o foco na primeira vez, e as teclas ficariam com o jogo por baixo do Guia: pede de novo
+function holdFocus(me) {
+  takeFocus();
+  for (const ms of [450, 1200]) setTimeout(() => { if (shelf === me && win && !win.isDestroyed() && !win.isFocused()) takeFocus(); }, ms).unref();
+}
+function openShelf(info, over) { // [FORK] over: a janela da frente (número), que recebe o foco de volta
   if (session || shelf) return false;
-  shelf = { open: true, shownAt: Date.now() }; padwatch.setMenu(true); showWin(); mouse(true);
+  shelf = { open: true, shownAt: Date.now(), over }; padwatch.setMenu(true); showWin(); mouse(true); if (over) holdFocus(shelf);
   const send = () => win && win.webContents.send('home:open', Object.assign({ inGame: false, actions: ['shelfhome', 'museum', 'settings', 'power'], power: ['sleep', 'restart', 'shutdown', 'quitapp'] }, uiExtras(), info || {}));
   if (win.webContents.isLoading()) win.webContents.once('did-finish-load', send); else send();
   log('home menu: open on the shelf'); return true;
 }
 
 const TOAST = { save: 'Estado salvo', load: 'Estado carregado', slotPrev: 'Slot anterior', slotNext: 'Próximo slot', fastForward: 'Velocidade alternada', shot: 'Captura salva' }; // [FORK]
+// [FORK] Guia por cima de um jogo aberto fora do Orbitals: só fechar devolve o foco ao jogo (true); as outras ações seguem como na estante
+function backToGame(hwnd, action) {
+  try { if (win && !win.isDestroyed()) win.setFocusable(false); } catch (e) { log('home menu focus', e.message); }
+  if (action !== 'resume') return false;
+  mouse(false); padwatch.focusOnce(hwnd, true);
+  return true;
+}
 async function act(action) {
-  if (shelf && !(session && session.open)) { shelf = null; padwatch.setMenu(false); hideWinSoon(260); log('home menu (shelf):', action); onShelf(action); onClosed(); /* [FORK] */ return; }
+  if (shelf && !(session && session.open)) { const over = shelf.over; shelf = null; padwatch.setMenu(false); hideWinSoon(260); log('home menu (shelf):', action); if (!over || !backToGame(over, action)) onShelf(action); onClosed(); /* [FORK] */ return; }
   setTimeout(() => { if (!isOpen()) mouse(false); }, 180);
   if (!session || !session.open) { mouse(false); return; }
   session.open = false; padwatch.setMenu(false); mouse(false);

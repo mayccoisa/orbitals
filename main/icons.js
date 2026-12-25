@@ -53,9 +53,16 @@ Write-Output ("OK " + $c.Width + "x" + $c.Height)
 const ENCODED = Buffer.from(SCRIPT, 'utf16le').toString('base64'); // the same for every exe now
 
 // Resolves to the PNG path (or null). Cached per exe path + size + mtime.
-function iconFor(exe) {
+const last = new Map(); // [FORK] exe → o último PNG achado: vale enquanto o disco do programa não responde
+const lastIcon = exe => last.get(exe) || null;
+async function iconFor(exe) {
+  const out = await findIcon(exe);
+  if (out) last.set(exe, out);
+  return out;
+}
+async function findIcon(exe) {
   if (!exe || !dir || process.platform !== 'win32') return Promise.resolve(null);
-  let st; try { st = fs.statSync(exe); } catch { return Promise.resolve(null); }
+  let st; try { st = await fs.promises.stat(exe); } catch { return null; } // [FORK] assíncrono: o emulador num HD ocupado parava a janela
   const key = crypto.createHash('md5').update(exe.toLowerCase() + '|' + st.size + '|' + Math.floor(st.mtimeMs)).digest('hex').slice(0, 16);
   const out = path.join(dir, `${path.basename(exe, path.extname(exe)).replace(/[^\w.-]+/g, '_')}-${key}.png`);
   if (fs.existsSync(out)) return Promise.resolve(out);
@@ -74,40 +81,4 @@ function iconFor(exe) {
   return p;
 }
 
-function cachePathFor(exe) {
-  if (!exe || !dir || process.platform !== 'win32') return null;
-  let st; try { st = fs.statSync(exe); } catch { return null; }
-  const key = crypto.createHash('md5').update(exe.toLowerCase() + '|' + st.size + '|' + Math.floor(st.mtimeMs)).digest('hex').slice(0, 16);
-  return path.join(dir, `${path.basename(exe, path.extname(exe)).replace(/[^\w.-]+/g, '_')}-${key}.png`);
-}
-
-function cachedSync(exe) {
-  const out = cachePathFor(exe);
-  return (out && fs.existsSync(out)) ? out : null;
-}
-
-// [FORK] background icon extraction for local games: async disk access (runs while the shelf is in use)
-async function fastExtract(exe, electronApp) {
-  if (!exe || !dir || process.platform !== 'win32') return null;
-  let st; try { st = await fs.promises.stat(exe); } catch { return null; }
-  const key = crypto.createHash('md5').update(exe.toLowerCase() + '|' + st.size + '|' + Math.floor(st.mtimeMs)).digest('hex').slice(0, 16);
-  const out = path.join(dir, `${path.basename(exe, path.extname(exe)).replace(/[^\w.-]+/g, '_')}-${key}.png`);
-  try { await fs.promises.access(out); return out; } catch { /* not cached yet */ }
-  if (failed.has(out)) return null;
-  if (!electronApp || typeof electronApp.getFileIcon !== 'function') return iconFor(exe);
-  try {
-    await fs.promises.mkdir(dir, { recursive: true });
-    const img = await electronApp.getFileIcon(exe, { size: 'large' });
-    if (!img || img.isEmpty()) { failed.add(out); return null; }
-    const buf = img.toPNG();
-    if (!buf || !buf.length) { failed.add(out); return null; }
-    await fs.promises.writeFile(out, buf);
-    return out;
-  } catch (e) {
-    failed.add(out);
-    log('icon extract failed:', exe, e.message);
-    return null;
-  }
-}
-
-module.exports = { init, iconFor, cachedSync, fastExtract, folder };
+module.exports = { init, iconFor, lastIcon, folder };

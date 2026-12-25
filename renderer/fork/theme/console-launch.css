@@ -291,9 +291,11 @@ body.fkcl-launch-on .launch.ready .fkcl-stage {
   box-shadow: 0 18px 44px rgba(0, 0, 0, 0.42);
 }
 
+.fkcl-status-row .fkcl-status { flex: 1; }
+.fkcl-status-row [data-fkcl-emu]:empty { display: none; }
 .fkcl-status-row {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: calc(16 * var(--fkc-u));
 }

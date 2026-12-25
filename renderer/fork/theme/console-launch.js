@@ -81,6 +81,7 @@
       title: g.title || t('Jogo'),
       platName,
       platLogo,
+      emuExe: (shelf && shelf.kind === 'console' && shelf.emulator) || '',
       posterUrl,
       backdropUrl,
       hoursLabel: h ? t('{h} jogadas', { h }) : ''
@@ -158,7 +159,7 @@
             <h1 class="fkcl-title fkcl-stagger fkcl-stagger-2" data-fkcl-title></h1>
             <div class="fkcl-panel fkcl-stagger fkcl-stagger-3">
               <div class="fkcl-status-row">
-                <p class="fkcl-status" data-fkcl-status></p>
+                <span data-fkcl-emu></span><p class="fkcl-status" data-fkcl-status></p>
                 <span class="fkcl-pct" data-fkcl-pct>24%</span>
               </div>
               <div class="fkcl-bar" role="progressbar" aria-valuenow="24" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(t('Inicialização do jogo'))}" data-fkcl-bar>
@@ -193,7 +194,7 @@
     dom = {
       backdropImg: q('[data-fkcl-backdrop]'), posterImg: q('[data-fkcl-poster]'), posterFallback: q('[data-fkcl-poster-fallback]'),
       platLogo: q('[data-fkcl-plat-logo]'), platName: q('[data-fkcl-plat-name]'), statePill: q('[data-fkcl-state-pill]'),
-      badge: q('[data-fkcl-badge]'), hours: q('[data-fkcl-hours]'), title: q('[data-fkcl-title]'), status: q('[data-fkcl-status]'),
+      badge: q('[data-fkcl-badge]'), hours: q('[data-fkcl-hours]'), title: q('[data-fkcl-title]'), status: q('[data-fkcl-status]'), emu: q('[data-fkcl-emu]'),
       pct: q('[data-fkcl-pct]'), bar: q('[data-fkcl-bar]'), barFill: q('[data-fkcl-bar-fill]'), steps: [...stageEl.querySelectorAll('[data-fkcl-step]')],
       note: q('[data-fkcl-note]'), cmd: q('[data-fkcl-cmd]'), cancelBtn: q('[data-fkcl-cancel]'), cancelLabel: q('[data-fkcl-cancel-label]')
     };
@@ -270,6 +271,7 @@
       dom.barFill.classList.toggle('is-done', isDone);
       dom.badge.textContent = state.disc && state.phase === 'ready' ? t('Em execução') : stepInfo.badge;
       dom.status.textContent = state.status || stepInfo.statusDefault;
+      if (root.FORK_EMULADORES) root.FORK_EMULADORES.pintar(dom.emu, m.emuExe);
       dom.pct.textContent = `${stepInfo.pct}%`;
       dom.bar.setAttribute('aria-valuenow', String(stepInfo.pct));
       dom.barFill.style.transform = `scaleX(${Math.max(0.02, stepInfo.pct / 100)})`;

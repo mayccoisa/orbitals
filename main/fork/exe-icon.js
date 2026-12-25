@@ -73,7 +73,7 @@ function dominantColorFromBitmap(buf, { bgr = true } = {}) {
   return toHex(r * scale, g * scale, b * scale);
 }
 
-function createExeIconManager({ dataDir, getFileIcon = null, log = () => {} } = {}) {
+function createExeIconManager({ dataDir, getFileIcon = null, waitIdle = () => null, onExtracted = () => {}, shelfDelayMs = 300, log = () => {} } = {}) {
   const dir = dataDir ? path.join(dataDir, 'local-icons') : '';
   const indexFile = dir ? path.join(dir, 'index.json') : '';
   const logf = (...a) => { try { log('[fork:exe-icon]', ...a); } catch { /* logger failed */ } };
@@ -176,7 +176,33 @@ function createExeIconManager({ dataDir, getFileIcon = null, log = () => {} } = 
     return job;
   }
 
-  async function ensureIconsForGames(games, { concurrency = 4 } = {}) {
+  // Para a estante: responde na hora, da memória. Jogo sem ícone entra numa fila que roda com o app parado, e a estante é
+  // avisada uma vez no fim. O disco do jogo nunca é lido aqui: um HD ocupado levou 0,6 s por jogo (25/12/2026).
+  const asked = new Set();
+  let queue = [], timer = null;
+  function shelfIcon(game) {
+    const known = iconFor(game && game.id);
+    if (known) return known.filePath;
+    if (!game || !game.id || !game.exe || asked.has(game.id) || typeof getFileIcon !== 'function') return null;
+    asked.add(game.id); // uma tentativa por sessão: programa que sumiu não é procurado a cada montagem
+    queue.push({ id: game.id, exe: game.exe });
+    if (!timer) { timer = setTimeout(fillShelf, shelfDelayMs); if (timer.unref) timer.unref(); }
+    return null;
+  }
+  async function fillShelf() {
+    timer = null;
+    const games = queue;
+    queue = [];
+    try {
+      await waitIdle();
+      await ensureIconsForGames(games);
+      const got = games.filter(g => iconFor(g.id)).length; // outra fila pode ter extraído antes desta
+      if (got) onExtracted(got);
+    } catch (e) { logf('shelf icons failed:', e.message); }
+  }
+
+  // Dois por vez: o Node tem 4 linhas para disco, e um HD lento ocupando todas para o resto do app
+  async function ensureIconsForGames(games, { concurrency = 2 } = {}) {
     if (!Array.isArray(games) || !games.length || typeof getFileIcon !== 'function') return { extracted: 0 };
     const missing = games.filter(g => g && g.id && g.exe && !items[String(g.id)]);
     if (!missing.length) return { extracted: 0 };
@@ -191,6 +217,7 @@ function createExeIconManager({ dataDir, getFileIcon = null, log = () => {} } = 
   return {
     dir,
     iconFor,
+    shelfIcon,
     extractForGame,
     ensureIconsForGames,
     flush: () => writeChain,
