@@ -20,6 +20,9 @@ try {
   }
 } catch (e) { console.warn('[fork:entrada] cache de compilação desligado:', e && e.message); }
 
+// Antes do main.js, para valer em todo programa aberto pelo app: ele não herda o vigia de falhas do Orbitals.
+try { require('./util/crashpad-env').install(); } catch (e) { console.warn('[fork:entrada] vigia de falhas segue herdado:', e && e.message); }
+
 require('../../main.js');
 
 // O Node grava o cache na saída do processo, que o Electron nem sempre deixa rodar: grava também depois do boot

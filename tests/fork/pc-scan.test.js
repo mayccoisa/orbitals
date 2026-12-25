@@ -27,6 +27,7 @@ test('disco adormecido: o processo principal segue vivo enquanto a procura esper
   assert.ok(maior < 400, `parou ${maior} ms`);
 });
 
+// sem `file`, roda o main/fork/pc-scan-worker.js de verdade
 test('a procura de verdade acha os jogos da Epic e os adicionados à mão, e respeita o que está desligado', async t => {
   const dir = pasta(t), man = path.join(dir, 'Epic', 'EpicGamesLauncher', 'Data', 'Manifests'), exe = path.join(dir, 'Jogo.exe');
   fs.mkdirSync(man, { recursive: true }); fs.writeFileSync(exe, 'x');
