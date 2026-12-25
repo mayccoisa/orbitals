@@ -698,7 +698,7 @@
     if (state.trailerFull) return act === 'back' ? { do: 'exit-trailer' } : { do: 'none' };
     if (act === 'back') return state.view === 'section' ? { do: 'open', id: 'overview' } : { do: 'close' };
     if (!shoulder) return null;
-    return { do: 'open', id: cycleTab(state.tab, delta) };
+    return { do: 'open', id: cycleTab(state.tab, delta, tabsOf(state.game)) };
   }
 
   // O que a camada usa; o resto (direções e A) vira foco espacial ou clique no motor.
@@ -709,7 +709,7 @@
       const remaining = act === 'down' ? description.scrollHeight - description.clientHeight - description.scrollTop : description.scrollTop;
       if (remaining > 1) { description.scrollTop += act === 'down' ? 80 : -80; return true; }
     }
-    const nav = palcoNav({ view: st.view, tab: st.tab, trailerFull: !!st.trailerFull }, act);
+    const nav = palcoNav({ view: st.view, tab: st.tab, game: st.game, trailerFull: !!st.trailerFull }, act);
     if (nav) {
       if (nav.do === 'exit-trailer') { if (ov()) ov().exitTrailerFull(st); st.engine.focus(st.el.querySelector('[data-trailer-full]')); }
       else if (nav.do === 'open') setTab(nav.id, act);

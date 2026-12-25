@@ -2211,7 +2211,7 @@ handle('launch:pc', async ({ id }) => { fork.recompBusyCheck(id); /* [FORK] */ c
     }
     onExit(info);
   };
-  let r; try { r = launcher.launchApp(g.exe, handleAppExit, launcher.buildArgs(g.args || '', '')); } catch (e) { taskbarShow('the game did not start'); throw e; } runKind = 'app'; pendingPower = null; launcher.setRunningName(g.title); log('PC launch:', g.source, g.title);
+  let r; try { r = launcher.launchApp(g.exe, handleAppExit, launcher.buildArgs((g.source === 'web' ? fork.webArgs(g.id) : '') /* [FORK] com o perfil de agora, não o de quando a lista foi montada */ || g.args || '', '')); } catch (e) { taskbarShow('the game did not start'); throw e; } runKind = 'app'; pendingPower = null; launcher.setRunningName(g.title); log('PC launch:', g.source, g.title);
   if (cfg.ui.homeMenu !== false) homemenu.begin({ systemId: 'pc', exe: g.exe, systemName: g.source === 'local' ? 'Jogos Locais' : g.source === 'recomp' ? 'Recompilações' /* [FORK] */ : g.source === 'web' ? 'Web' /* [FORK] */ : g.source === 'quiver' ? 'Quiver' : g.source === 'gog' ? 'GOG' : 'Custom', title: g.title, hotkeys: {} });
   if (seamless.on()) historyTrack(g.id); // (beta.12, Seamless play: its playtime too)
   watchPad({ mouse: false, appPid: r.pid, fullscreenKey: null, home: true, gameDir });

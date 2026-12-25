@@ -129,6 +129,11 @@ test('B e LB/RB: LB/RB trocam de aba em ciclo, B volta à Visão geral e nela fe
   assert.deepEqual(nav('overview', 'back', { trailerFull: true }), { do: 'exit-trailer' });
   assert.deepEqual(nav('overview', 'y', { trailerFull: true }), { do: 'none' });
   for (const act of ['y', 'x', 'ok', 'down']) assert.equal(nav('overview', act), null, act);
+  // jogo Web: o ciclo pula Saves e Mods nos dois sentidos e passa por todas as outras
+  const web = { game: { source: 'web' } }, vistas = []; let aba = 'overview';
+  do { vistas.push(aba); aba = nav(aba, 'rb', web).id; } while (aba !== 'overview' && vistas.length < 9);
+  assert.deepEqual(vistas, game.TABS.map(x => x.id).filter(x => x !== 'saves' && x !== 'mods'));
+  assert.deepEqual(nav('about', 'lb', web), { do: 'open', id: vistas[vistas.indexOf('about') - 1] });
 });
 
 test('Y e X continuam ligados e o trailer para fora da Visão geral', () => {

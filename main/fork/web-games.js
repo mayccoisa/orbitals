@@ -4,6 +4,7 @@
 // O endereço pode ser um convite pessoal: nunca vai para o log nem para a linha de comando, que leva só o id.
 const path = require('path');
 const crypto = require('crypto');
+const fsp = require('fs').promises;
 const fsx = require('./util/fsx');
 
 const FILE = 'fork-web-games.json', MAX = 200, MAX_URL = 2000;
@@ -41,8 +42,11 @@ function createWebGames({ dataDir, exe, exeArgs = [], profileId = () => '', loca
   const file = path.join(dataDir, FILE), opts = { local };
   let games = [], saving = Promise.resolve();
 
-  async function load() {
+  function load() { const run = saving.then(read); saving = run.catch(e => log('[fork:web-jogos] lista ilegível:', e.code || e.name)); return run; } // na fila: adicionar espera a leitura
+  async function read() {
     const d = await fsx.readJson(file, null);
+    // arquivo estragado: guarda uma cópia antes que a próxima gravação passe por cima dos endereços
+    if (!d && (await fsx.exists(file))) { const bad = `${file}.corrupt-${Date.now()}`; await fsp.rename(file, bad); log('[fork:web-jogos] lista estragada guardada em', path.basename(bad)); }
     const seen = new Set();
     games = (d && Array.isArray(d.games) ? d.games : []).map(g => cleanGame(g, opts)).filter(g => g && !seen.has(g.id) && seen.add(g.id)).slice(0, MAX);
     return games.length;
@@ -88,15 +92,17 @@ function createWebGames({ dataDir, exe, exeArgs = [], profileId = () => '', loca
     return { ok: true };
   }
 
+  /** Os argumentos levam o perfil ativo agora: o login de um perfil nunca abre no de outro. '' = fora da lista. */
+  function argsFor(id) {
+    const g = find(id), p = profileId();
+    return g ? [...exeArgs.map(a => '"' + a + '"'), `--web-game=${g.id}`, `--web-profile=${PROFILE.test(p) ? p : 'default'}`].join(' ') : '';
+  }
   /** Para a lista de jogos de PC: abrir um jogo Web é abrir o próprio Orbitals com o id dele. */
   function entries() {
-    const p = profileId(), profile = PROFILE.test(p) ? p : 'default';
-    const q = a => '"' + a + '"';
-    return games.map(g => ({ id: g.id, title: g.title, source: 'web', platform: 'web', exe, dir: '', added: g.addedAt,
-      args: [...exeArgs.map(q), `--web-game=${g.id}`, `--web-profile=${profile}`].join(' ') }));
+    return games.map(g => ({ id: g.id, title: g.title, source: 'web', platform: 'web', exe, dir: '', added: g.addedAt, args: argsFor(g.id) }));
   }
   const site = id => { const g = find(id); return g ? new URL(g.url).hostname : ''; };
-  return { load, add, update, paste, remove, entries, find, site, count: () => games.length };
+  return { load, add, update, paste, remove, entries, argsFor, find, site, count: () => games.length };
 }
 
 module.exports = { createWebGames, cleanUrl, nameFromUrl, cleanGame, FILE, ID, PROFILE };

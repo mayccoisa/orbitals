@@ -13,13 +13,13 @@ const JOGO = 'Órbita no Navegador';
 const PAGINA = `<!doctype html><title>Outro nome</title><body style="background:#123">jogo<script>
 const v = localStorage.getItem('login') || 'novo'; localStorage.setItem('login', 'entrou');
 fetch('/pronto?' + new URLSearchParams({ login: v, pads: typeof navigator.getGamepads, node: typeof require + typeof process, app: typeof window.boxshelf, ua: /Electron|Orbitals/i.test(navigator.userAgent) }));
-setTimeout(() => window.close(), 7000);</script>`;
+if (location.search.includes('fica')) for (const e of ['focus', 'blur']) addEventListener(e, () => fetch('/foco?e=' + e)), setInterval(() => fetch('/pagina').catch(() => window.close()), 1000); /* o caso acabou: fecha */ else setTimeout(() => window.close(), 7000);</script>`;
 
 async function site() {
-  const visitas = [];
-  const s = http.createServer((q, r) => { const u = new URL(q.url, 'http://x'); if (u.pathname === '/pronto') visitas.push(Object.fromEntries(u.searchParams)); r.setHeader('content-type', 'text/html; charset=utf-8'); r.end(u.pathname === '/pronto' ? 'ok' : PAGINA); });
+  const visitas = [], foco = [];
+  const s = http.createServer((q, r) => { const u = new URL(q.url, 'http://x'); if (u.pathname === '/foco') foco.push(u.searchParams.get('e')); if (u.pathname === '/pronto') visitas.push(Object.fromEntries(u.searchParams)); r.setHeader('content-type', 'text/html; charset=utf-8'); r.end(u.pathname === '/pronto' || u.pathname === '/foco' ? 'ok' : PAGINA); });
   await new Promise(r => s.listen(0, '127.0.0.1', r));
-  return { visitas, url: `http://127.0.0.1:${s.address().port}/p/convite-secreto?lang=pt`, fechar: () => { s.closeAllConnections(); s.close(); } };
+  return { visitas, foco, url: `http://127.0.0.1:${s.address().port}/p/convite-secreto?lang=pt`, fechar: () => { s.closeAllConnections(); s.close(); } };
 }
 
 async function abrirJogo(page, con) {
@@ -63,6 +63,42 @@ async function jogar(page, { dados }, con) {
     if (log.includes('convite-secreto')) return 'o endereço do convite foi para o log';
     if (!(await page.evaluate(`boxshelf.fork.webGameRemove('${novo.id}')`)).ok) return 'não removeu';
     return (await ate(page, `!(BS_FORK_BRIDGE.getShelves() || []).some(x => x.id === 'web')`, 15000)) ? null : 'a estante Web vazia continuou na Biblioteca';
+  } finally { s.fechar(); }
+}
+
+// ---- Guia por cima do jogo Web: abre, B devolve o foco ao jogo, e Sair do jogo fecha só o jogo ----
+async function guiaNoJogo(page, { app }) {
+  const s = await site(), espera = async (f, ms) => { for (let i = 0; i < ms / 200; i++) { if (await f()) return true; await page.waitForTimeout(200); } return false; };
+  const guia = () => app.windows().find(w => /home\.html/.test(w.url()));
+  const abrir = async () => {
+    await app.evaluate(() => { global.__e2eDeps.toggleGuide(); }); // o mesmo caminho do atalho e do botão do Ally
+    return (await espera(guia, 8000)) && ate(guia(), `document.body.innerText.toLowerCase().includes('${JOGO.toLowerCase()}')`, 6000);
+  };
+  try {
+    const novo = await page.evaluate(`boxshelf.fork.webGameAdd(${JSON.stringify({ url: s.url + '&fica=1', title: JOGO })})`);
+    if (!novo.ok) return 'não adicionou';
+    if (!(await ate(page, `(BS_FORK_BRIDGE.getShelves() || []).some(x => x.id === 'web')`, 15000))) return 'a estante Web não apareceu';
+    const m = await abrirJogo(page, true); if (m) return m;
+    await page.locator('.fkg [data-play]').click();
+    if (!(await espera(() => s.visitas.length, 15000))) return 'o jogo não abriu';
+    await page.waitForTimeout(1500);
+    if (!(await abrir())) return 'o Guia não abriu por cima do jogo Web: ' + (guia() ? (await guia().evaluate(`document.body.innerText`)).slice(0, 200) : 'sem janela');
+    await page.waitForTimeout(500);
+    if (PRINTS) await guia().screenshot({ path: path.join(PRINTS, 'console-web-guia.png') });
+    await guia().keyboard.press('Escape');
+    if (!(await ate(page, `!BS_FORK_BRIDGE.isGuideBlocked()`, 5000))) return 'B não fechou o Guia';
+    if (!(await espera(() => s.foco.at(-1) === 'focus', 5000))) return 'o jogo não voltou a receber as teclas depois do Guia: ' + s.foco;
+    if (!(await page.evaluate(`!!window.FORK_NOW_PLAYING`))) return 'fechar o Guia derrubou o jogo';
+    if (!(await abrir())) return 'o Guia não abriu pela segunda vez';
+    await page.waitForTimeout(500);
+    const g = guia();
+    for (let i = 0; i < 30 && !/Sair do jogo|Fechar jogo/.test(await g.evaluate(`document.querySelector('.g-item.sel')?.innerText || ''`)); i++) { await g.keyboard.press('ArrowDown'); await page.waitForTimeout(90); }
+    await g.keyboard.down('Enter'); await page.waitForTimeout(1800); if (guia()) await g.keyboard.up('Enter').catch(() => {}); // é de segurar
+    if (!(await ate(page, `window.FORK_NOW_PLAYING === null`, 15000))) return 'Sair do jogo pelo Guia não fechou o jogo Web';
+    await page.waitForTimeout(1000);
+    if (!(await page.evaluate(`FORK_CONSOLE.isMounted()`))) return 'o Orbitals não voltou à tela depois de fechar o jogo';
+    await page.evaluate(`boxshelf.fork.webGameRemove('${novo.id}')`);
+    return null;
   } finally { s.fechar(); }
 }
 
@@ -182,6 +218,8 @@ const TOCA = ['main.js', 'main/fork/index', 'main/fork/web-games', 'main/fork/we
 export const FLUXOS_WEB = [
   { id: 'fluxo-desk-web-jogar', tema: 'padrao', toca: TOCA, descricao: 'Desktop: um jogo Web entra na estante, abre numa janela isolada, guarda o login e o Orbitals volta quando ela fecha', rodar: (p, h) => jogar(p, h, false) },
   { id: 'fluxo-console-web-jogar', tema: 'console', toca: TOCA, descricao: 'Console: um jogo Web entra na estante, abre numa janela isolada, guarda o login e o Orbitals volta quando ela fecha', rodar: (p, h) => jogar(p, h, true) },
+  { id: 'fluxo-console-web-guia', tema: 'console', janela: true, // foco de verdade entre o Guia e o jogo
+     toca: [...TOCA, 'main/homemenu', 'renderer/home'], descricao: 'Console: o Guia abre por cima de um jogo Web, B volta ao jogo e Sair do jogo fecha só o jogo', rodar: guiaNoJogo },
   { id: 'fluxo-desk-web-gerenciar', tema: 'padrao', toca: [...TELAS, 'renderer/fork/desktop/desktop-game', 'renderer/fork/desktop/desktop-library'], descricao: 'Desktop: adicionar um jogo Web pela estante vazia, ver o motivo de um endereço ruim, trocar o endereço e remover com confirmação', rodar: gerenciarDesk },
   { id: 'fluxo-console-web-gerenciar', tema: 'console', toca: [...TELAS, 'renderer/fork/theme/console-library', 'renderer/fork/theme/console-game', 'renderer/fork/theme/console-osk'], descricao: 'Console: colar e digitar o endereço de um jogo Web, dar o nome, não repetir, trocar o endereço e remover sem perder o foco', rodar: gerenciarConsole }
 ];

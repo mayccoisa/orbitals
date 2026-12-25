@@ -2,6 +2,29 @@
 
 What's new in each official **Orbitals Game** release (`mayccoisa/orbitals`), shown inside the app when a new version is available. Versions before 1.28.0 are only in Portuguese.
 
+## [1.40.0] · 2026-12-25
+
+### Highlights
+- **Web games:** a new Library platform for games that run in the browser. All you need is the address: in Console mode, open Library, Platforms, Web and choose Paste the copied address. The game opens full screen, gets the controller, counts play time and keeps you signed in, separately for each profile.
+- **Apps in Console mode:** a new section at the top with YouTube for TV, YouTube Music, Stremio, Netflix, Prime Video, Disney+, Crunchyroll and a Browser, all inside Orbitals and driven by the controller.
+- **A video in the corner while you play:** with a YouTube or Stremio video open, start a game and it goes on in a corner of the screen, with its own volume. In the Guide you can pause it, hide it, change its corner or size, or bring it back to full screen. The Y button also sends the video to the corner.
+- **More than one emulator per platform:** on Switch, for example, keep Eden as the default and Ryujinx (Ryubing) next to it. Play opens the default, and the small arrow beside it shows the others. To add one or change the default, open Settings, Library.
+- **Files:** view, copy, move, rename and extract files with the controller. What you delete goes to the Recycle Bin.
+- **Selector color:** eleven tones for the border that shows where you are, in Settings, Appearance and sound. Each profile has its own.
+
+### Improvements
+- **Time spent in Apps:** Activity shows how long each app was open, in a block apart from play time.
+- **An icon for each emulator:** lists, Settings, the game page and the launch screen show the program's icon next to its name.
+- **Ryujinx saves in Memory Card:** with Eden and Ryujinx on the same PC, saves from both show up. Progress doesn't move from one to the other.
+- **More games in Recompilations:** a game already built in RecompLauncher could be left out. It now shows in Recompilations too, next to the original version.
+
+### Fixes
+- **No more freezes on startup:** with a sleeping or busy external drive, the window and the controller stopped for several seconds. That reading now runs in the background.
+- **Guide over a game opened elsewhere:** the shortcut brought the Orbitals window to the front. The Guide now opens over the game and, when closed, the game gets the controller back.
+- **Right platform in the session summary:** in Console mode, emulator games showed the Windows logo.
+- **Play from All games in Console mode:** the game could fail to start, saying it wasn't in a games folder.
+- **The right profile on screen:** the name, avatar and favorites could belong to another profile in the house.
+
 ## [1.40.0-nightling.3] · 2026-12-25
 
 ### New

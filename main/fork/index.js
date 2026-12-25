@@ -2932,17 +2932,18 @@ function init(d) {
     onChanged: () => { d.onLocalLibraryChanged(); send('library:changed', { localLib: 1, recomp: 1 }); },
     notify: recompNotify
   }));
+  const webTeste = !(d.app && d.app.isPackaged); // as variáveis do roteiro de teste não valem na versão instalada
   webGames = require('./web-games').createWebGames({
     dataDir,
     exe: process.execPath,
     exeArgs: process.defaultApp ? [path.resolve(__dirname, '..', '..')] : [], // rodando pelo código: o Electron precisa da pasta do app
     profileId: () => (profiles ? profiles.activeId() : ''),
-    local: !!process.env.ORBITALS_WEB_LOCAL,
-    readClipboard: () => process.env.ORBITALS_WEB_COPIADO || require('electron').clipboard.readText(), // a variável é do roteiro de teste, que não mexe no que a pessoa copiou
+    local: webTeste && !!process.env.ORBITALS_WEB_LOCAL,
+    readClipboard: () => (webTeste && process.env.ORBITALS_WEB_COPIADO) || require('electron').clipboard.readText(),
     log: d.log,
-    onChanged: () => { d.onLocalLibraryChanged(); send('library:changed', { webGames: 1 }); }
+    onChanged: () => { d.onLocalLibraryChanged(); send('library:changed', { localLib: 1 }); } // localLib: a tela atualiza na hora
   });
-  webGames.load().then(n => { if (n) { d.onLocalLibraryChanged(); send('library:changed', { webGames: 1 }); } }).catch(e => logf('jogos Web: lista ilegível:', e.message));
+  webGames.load().then(n => { if (n) { d.onLocalLibraryChanged(); send('library:changed', { localLib: 1 }); } }).catch(e => logf('jogos Web: lista ilegível:', e.message));
   recompUpdater = require('./recomp-updater').createRecompUpdater({
     recomp,
     recompManual,
@@ -3653,6 +3654,7 @@ module.exports = {
   libraryScanStep,
   recompShelfEntries,
   webShelfEntries,
+  webArgs: id => (webGames ? webGames.argsFor(id) : ''),
   recompCover,
   recompBusyCheck: id => { if (recompUpdater && recompUpdater.isWorkingOn(id)) throw new Error(t('Este jogo está sendo atualizado ou recompilado. Espere terminar para jogar.')); },
   localFolderCover,

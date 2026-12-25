@@ -2,6 +2,29 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.40.0] - 2026-12-25
+
+### Destaques
+- **Jogos Web:** uma plataforma nova na Biblioteca para jogos que rodam no navegador. Basta o endereço: no modo Console, abra Biblioteca, Plataformas, Web e escolha Colar endereço copiado. O jogo abre em tela cheia, recebe o controle, conta horas e guarda o seu login, separado por perfil.
+- **Apps no modo Console:** uma seção nova no topo, com YouTube de TV, YouTube Music, Stremio, Netflix, Prime Video, Disney+, Crunchyroll e um Navegador, tudo dentro do Orbitals e pelo controle.
+- **Vídeo no canto durante o jogo:** com um vídeo do YouTube ou do Stremio aberto, inicie um jogo e ele continua num canto da tela, com volume próprio. No Guia dá para pausar, esconder, trocar de canto, mudar o tamanho ou voltar para a tela cheia. O botão Y também manda o vídeo para o canto.
+- **Mais de um emulador por plataforma:** no Switch, por exemplo, deixe o Eden como padrão e o Ryujinx (Ryubing) ao lado. Jogar abre o padrão, e a setinha ao lado mostra os outros. Para adicionar e trocar o padrão, abra Configurações, Biblioteca.
+- **Arquivos:** veja, copie, mova, renomeie e extraia arquivos pelo controle. O que você apaga vai para a Lixeira.
+- **Cor do seletor:** onze tons para a borda que mostra onde você está, em Configurações, Aparência e som. Cada perfil tem a sua.
+
+### Melhorias
+- **Tempo de uso dos Apps:** Atividade mostra quanto tempo cada app ficou aberto, num bloco separado das horas de jogo.
+- **Ícone de cada emulador:** as listas, as Configurações, a ficha do jogo e a tela de início mostram o ícone do programa ao lado do nome.
+- **Saves do Ryujinx no Memory Card:** com o Eden e o Ryujinx no mesmo PC, os saves dos dois aparecem. O progresso não passa de um para o outro.
+- **Mais jogos em Recompilações:** um jogo já montado no RecompLauncher podia ficar de fora. Agora ele aparece também em Recompilações, ao lado da versão original.
+
+### Correções
+- **Fim das travadas ao abrir:** com um HD externo adormecido ou ocupado, a janela e o controle paravam por vários segundos. Agora essa leitura roda por trás.
+- **Guia por cima do jogo aberto por fora:** o atalho trazia a janela do Orbitals para a frente. Agora o Guia abre por cima do jogo e, ao fechar, o jogo volta a receber o controle.
+- **Plataforma certa no resumo da sessão:** no modo Console, jogos de emulador apareciam com o logo do Windows.
+- **Jogar por Todos os jogos no modo Console:** o jogo podia não iniciar, com o aviso de que não estava numa pasta de jogos.
+- **Perfil certo na tela:** o nome, o avatar e os favoritos podiam ser de outro perfil da casa.
+
 ## [1.40.0-nightling.3] - 2026-12-25
 
 ### Novidades

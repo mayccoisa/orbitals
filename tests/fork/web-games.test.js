@@ -92,3 +92,36 @@ test('janela do jogo: só abre com id válido e só libera o que um jogo usa', (
   for (const p of ['media', 'geolocation', 'notifications', 'openExternal', 'clipboard-read', 'hid', 'usb', 'serial']) assert.ok(!h.ALLOWED.has(p), p);
   assert.ok(!decodeURIComponent(h.notice('<script>x</script>')).includes('<script>'));
 });
+
+test('trocar de perfil com a Biblioteca já montada: o próximo Jogar usa o login do perfil novo', async t => {
+  let perfil = 'p1'; const w = createWebGames({ dataDir: pasta(t), exe: 'x', profileId: () => perfil });
+  const { id } = await w.add({ url: SEGREDO });
+  assert.match(w.entries()[0].args, /--web-profile=p1$/);
+  perfil = 'p2'; assert.match(w.argsFor(id), /--web-profile=p2$/); assert.equal(w.argsFor('web-nada'), '');
+});
+
+test('adicionar logo na abertura espera a leitura, e uma lista estragada vira cópia', async t => {
+  const dataDir = pasta(t), arq = path.join(dataDir, FILE);
+  const a = createWebGames({ dataDir, exe: 'x' }); await a.add({ url: 'https://antigo.com/' });
+  const b = createWebGames({ dataDir, exe: 'x' }); b.load(); await b.add({ url: 'https://novo.com/' });
+  assert.equal(b.count(), 2, 'o jogo antigo continua na lista');
+  fs.writeFileSync(arq, '{"games":[{"url":"https://meio'); const log = [];
+  const c = createWebGames({ dataDir, exe: 'x', log: (...x) => log.push(x.join(' ')) }); assert.equal(await c.load(), 0);
+  assert.ok((await c.add({ url: 'https://depois.com/' })).ok);
+  const copia = fs.readdirSync(dataDir).find(f => f.includes('.corrupt-'));
+  assert.ok(copia && fs.readFileSync(path.join(dataDir, copia), 'utf8').includes('https://meio')); assert.ok(!log.join().includes('meio'));
+});
+
+test('janela do jogo: pasta de dados do portátil, endereços e janelas novas', () => {
+  const h = require('../../main/fork/web-game-host'), win = process.platform !== 'linux';
+  if (win) {
+    assert.equal(h.rootOf({ packaged: true, env: { PORTABLE_EXECUTABLE_DIR: 'D:\\Jogos' }, execPath: 'C:\\Temp\\x\\O.exe' }), 'D:\\Jogos');
+    assert.equal(h.rootOf({ packaged: true, env: {}, execPath: path.join('C:', 'O', 'O.exe') }), path.join('C:', 'O'));
+    assert.equal(h.rootOf({ packaged: false, env: {} }), path.resolve(__dirname, '..', '..'));
+  }
+  for (const u of ['https://a.com/', 'about:blank']) assert.ok(h.allowedUrl(u, false), u);
+  for (const u of ['http://127.0.0.1:80/', 'http://a.com', 'file:///C:/x', 'steam://run/1', 'ms-settings:', 'data:text/html,x', 'x']) assert.ok(!h.allowedUrl(u, false), u);
+  assert.ok(h.allowedUrl('http://127.0.0.1:80/', true)); assert.ok(!h.allowedUrl('http://127.0.0.1:80@mal.example/', true));
+  assert.deepEqual([h.POPUP.frame, h.POPUP.alwaysOnTop, h.POPUP.show, h.POPUP.closable, h.POPUP.opacity], [true, false, true, true, 1]);
+  assert.equal(h.titleOf('https://login.site.com/x', 'Entrar'), 'login.site.com · Entrar'); assert.equal(h.titleOf('about:blank', 'Entrar'), 'Entrar');
+});

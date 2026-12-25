@@ -455,25 +455,23 @@
     const ICO_REFRESH = ICO_RESCAN;
     const ICO_FOLDER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>';
     const ICO_DOWNLOAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5L12 16l4.5-4.5"/><path d="M5 19h14"/></svg>';
+    const icoBtn = (attr, id, label, hint, icon, cls = '') => `<button type="button" class="fkc-btn fkc-ico-act${cls}" ${attr} data-fx data-fx-group="content" data-fx-id="${id}" title="${label}" aria-label="${label}" data-fx-hints="ok:${hint};${hintTail}">${icon}</button>`;
     const localBtns = isLocal
-      ? `<button type="button" class="fkc-btn fkc-ico-act" data-local-act="scan" data-fx data-fx-group="content" data-fx-id="local-scan" title="${t('Buscar novos jogos')}" aria-label="${t('Buscar novos jogos')}" data-fx-hints="ok:${t('Buscar novos jogos')};${hintTail}">${ICO_REFRESH}</button><button type="button" class="fkc-btn fkc-ico-act" data-local-act="folders" data-fx data-fx-group="content" data-fx-id="local-folders" title="${t('Pastas monitoradas')}" aria-label="${t('Pastas monitoradas')}" data-fx-hints="ok:${t('Pastas')};${hintTail}">${ICO_FOLDER}</button>`
+      ? icoBtn('data-local-act="scan"', 'local-scan', t('Buscar novos jogos'), t('Buscar novos jogos'), ICO_REFRESH) + icoBtn('data-local-act="folders"', 'local-folders', t('Pastas monitoradas'), t('Pastas'), ICO_FOLDER)
       : '';
     const steamBtns = isSteam
-      ? `<button type="button" class="fkc-btn fkc-ico-act${steamBusy ? ' is-spinning' : ''}" data-steam-act="refresh" data-fx data-fx-group="content" data-fx-id="steam-refresh"${steamBusy ? ' disabled' : ''} title="${t('Atualizar jogos da Steam')}" aria-label="${t('Atualizar jogos da Steam')}" data-fx-hints="ok:${t('Atualizar jogos')};${hintTail}">${ICO_REFRESH}</button><button type="button" class="fkc-btn fkc-ico-act" data-steam-act="downloads" data-fx data-fx-group="content" data-fx-id="steam-downloads" title="${t('Downloads Steam')}" aria-label="${t('Downloads Steam')}" data-fx-hints="ok:${t('Abrir Downloads Steam')};${hintTail}">${ICO_DOWNLOAD}</button>`
+      ? icoBtn('data-steam-act="refresh"' + (steamBusy ? ' disabled' : ''), 'steam-refresh', t('Atualizar jogos da Steam'), t('Atualizar jogos'), ICO_REFRESH, steamBusy ? ' is-spinning' : '') + icoBtn('data-steam-act="downloads"', 'steam-downloads', t('Downloads Steam'), t('Abrir Downloads Steam'), ICO_DOWNLOAD)
       : '';
-    const webBtn = (id, extra) => `<button type="button" class="fkc-btn" data-web-add data-fx data-fx-group="content" data-fx-id="${id}"${extra} data-fx-hints="ok:${t('Adicionar jogo')};${hintTail}">${t('Adicionar jogo')}</button>`;
     const isOtherPlat = !isLocal && !isWeb && !isSteam && !isFavView;
-    const emuRefreshBtn = isOtherPlat
-      ? `<button type="button" class="fkc-btn fkc-ico-act" data-emu-refresh="${esc(p.id)}" data-fx data-fx-group="content" data-fx-id="emu-refresh" title="${t('Atualizar jogos desta plataforma')}" aria-label="${t('Atualizar jogos desta plataforma')}" data-fx-hints="ok:${t('Atualizar jogos')};${hintTail}">${ICO_REFRESH}</button>`
-      : '';
-    const emptyAction = isLocal && !entries.length
-      ? `<button type="button" class="fkc-btn" data-local-act="folders" data-fx data-fx-group="content" data-fx-id="local-add" data-fx-default data-fx-hints="ok:${t('Adicionar pasta')};back:${backHint}">${t('Adicionar pasta')}</button>`
-      : isWeb && !entries.length ? webBtn('web-add', ' data-fx-default') : '';
+    const emuRefreshBtn = isOtherPlat ? icoBtn(`data-emu-refresh="${esc(p.id)}"`, 'emu-refresh', t('Atualizar jogos desta plataforma'), t('Atualizar jogos'), ICO_REFRESH) : '';
+    const textBtn = (attr, id, label, tail) => `<button type="button" class="fkc-btn" ${attr} data-fx data-fx-group="content" data-fx-id="${id}" data-fx-hints="ok:${label};${tail}">${label}</button>`;
+    const addWeb = isWeb ? textBtn('data-web-add' + (entries.length ? '' : ' data-fx-default'), 'web-add', t('Adicionar jogo'), hintTail) : '';
+    const emptyAction = entries.length ? '' : isLocal ? textBtn('data-local-act="folders" data-fx-default', 'local-add', t('Adicionar pasta'), 'back:' + backHint) : addWeb;
     const sortBtn = `<button type="button" class="fkc-btn fkl-sort-btn" data-lib-sort="1" data-fx data-fx-group="content" data-fx-id="lib-sort" data-fx-hints="ok:${t('Trocar ordenação')};x:${t('Ordenar')}${mHint};back:${backHint}" title="${t('Mudar ordenação (X)')}">${esc(t('Ordenar: {s}', { s: sortObj.label }))}</button>`;
     const headTitle = platLogo
       ? `<h1 class="fkl-title" aria-label="${esc(title)}"><img class="fkl-head-logo" src="${esc(platLogo)}" alt="${esc(title)}"></h1>`
       : `<h1 class="fkl-title">${esc(title)}</h1>`;
-    return `<div class="fkl-head">${headTitle}<p class="fkl-count" aria-label="${t({ one: '1 jogo', other: '{n} jogos' }, { n: entries.length })}">${ico('game')}${entries.length}</p>${localBtns}${isWeb && entries.length ? webBtn('web-new', '') : ''}${steamBtns}${emuRefreshBtn}${sortBtn}${niN > 0 && p.id !== 'all' ? niBtnHtml(libIdOf(p), niOn, niN, 'x:' + t('Ordenar') + ';back:' + backHint, 'content') : ''}</div>
+    return `<div class="fkl-head">${headTitle}<p class="fkl-count" aria-label="${t({ one: '1 jogo', other: '{n} jogos' }, { n: entries.length })}">${ico('game')}${entries.length}</p>${localBtns}${entries.length ? addWeb : ''}${steamBtns}${emuRefreshBtn}${sortBtn}${niN > 0 && p.id !== 'all' ? niBtnHtml(libIdOf(p), niOn, niN, 'x:' + t('Ordenar') + ';back:' + backHint, 'content') : ''}</div>
       ${fl ? L3().html(st, backHint, title) : ''}<div class="fkl-grid" role="list" aria-label="${esc(t('Jogos de {title}', { title }))}"${fl ? ' hidden' : ''}>${tiles || fl || st.vgNeed ? tiles : emptyUi({ icon: isFavView ? 'heart' : 'game', title: isFavView ? t('Nenhum favorito ainda') : isLocal ? t('Nenhuma pasta de jogos ainda') : allHidden ? t('Nenhum jogo instalado') : t('Nenhum jogo aqui'), text: emptyText, action: emptyAction || undefined }, `<p class="fkl-lead">${emptyText}</p>${emptyAction}`)}</div>`;
   }
 
