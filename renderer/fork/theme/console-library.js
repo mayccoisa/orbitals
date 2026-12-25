@@ -542,6 +542,7 @@
     if (tabId === 'collections') {
       st.view = 'collections';
       st.platId = '';
+      if (colsMod()) colsMod().showHome(); // a aba abre sempre na vitrine
       if (colsMod() && colsMod().isDeep()) colsMod().backToOverview();
       else render();
       if (st.engine) st.engine.enterGroup('content');
@@ -727,6 +728,7 @@
       }
     }));
     wrap.classList.toggle('fkl-is-grid', st.view === 'grid' || st.view === 'favorites' || st.view === 'collections' || st.view === 'repacks' || st.view === 'downloads');
+    wrap.classList.toggle('fkl-is-colshow', st.view === 'collections' && !!colsMod() && colsMod().isShow());
     wrap.classList.toggle('fkl-is-showcase', st.view === 'spines' && st.platView === 'showcase' && !!PS() && st.groups.length > 0);
     if (L3()) L3().paint(st);
   }
@@ -925,11 +927,14 @@
         onRender: () => {
           if (!st) return;
           if (st.view === 'collections') {
-            const focusedId = st.engine && st.engine.focused() && st.engine.focused().getAttribute('data-fx-id');
+            const had = st.engine && st.engine.focused();
+            const focusedId = had && had.getAttribute('data-fx-id');
+            const inside = !!(had && st.host && st.host.contains(had));
             render();
             if (st.engine && focusedId) {
               const target = st.host && [...st.host.querySelectorAll('[data-fx-id]')].find(el => el.getAttribute('data-fx-id') === focusedId);
               if (target) st.engine.focus(target, 'restore');
+              else if (inside && !st.engine.top()) st.engine.enterGroup('content'); // o botão em foco saiu com o redesenho (grade → vitrine)
             }
           } else if (st.host) {
             const tabEl = st.host.querySelector('[data-ltab="collections"]');

@@ -17,6 +17,10 @@ export async function ate(page, expr, ms = 5000) {
     await new Promise(r => setTimeout(r, 100));
   }
 }
+// A aba Coleções abre na vitrine; cartões, Sugestões e Nova coleção ficam na grade "Todas as coleções"
+export const ABRE_GRADE_COLECOES = `(async () => { for (let i = 0; i < 60 && !document.querySelector('.fkcv'); i++) await new Promise(r => setTimeout(r, 100));
+  const b = document.querySelector('[data-cs-all]'); if (b) b.click(); })()`;
+
 export async function clicar(page, sel) {
   try { await page.locator(sel).filter({ visible: true }).first().click({ timeout: 5000 }); return null; }
   catch { return `não achei ${sel} visível`; }
@@ -286,6 +290,7 @@ export const FLUXOS = [
       await page.evaluate(`(() => { if (window.FORK_MODAL) FORK_MODAL.closeAll(); FORK_CONSOLE.goSection('library'); })()`);
       await page.locator('button, [role=tab]', { hasText: /^(Coleções|Collections)/ }).first().click({ timeout: 5000 });
       // o botão só nasce quando as sugestões chegam do processo principal (refresh assíncrono depois de abrir Coleções)
+      await page.evaluate(ABRE_GRADE_COLECOES);
       try { await page.locator('[data-col-sugs]').filter({ visible: true }).first().click({ timeout: 15000 }); }
       catch { return 'Coleções sem o botão Ver sugestões depois de 15 s'; }
       // Sugestões abre como camada do motor de foco do Console (.fkcol-layer, pushLayer), não pelo FORK_MODAL

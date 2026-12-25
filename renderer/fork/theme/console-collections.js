@@ -181,16 +181,64 @@
     }).join('');
   }
 
+  // ---- Vitrine (console-col-show.js, sob demanda; docs/COLECOES-DESTAQUE-PLAN.md) ----
+  const SHOW = () => root.FORK_CONSOLE_COL_SHOW || null;
+  let showLoad = null;
+  function loadShow() {
+    if (SHOW() || showLoad || typeof document === 'undefined' || !document.head) return showLoad || Promise.resolve();
+    const lk = document.createElement('link');
+    lk.rel = 'stylesheet';
+    lk.href = 'fork/theme/console-col-show.css';
+    const css = new Promise((ok, no) => { lk.onload = ok; lk.onerror = () => no(new Error('console-col-show.css não carregou')); });
+    document.head.appendChild(lk);
+    showLoad = Promise.all([css, new Promise((ok, no) => {
+      const sc = document.createElement('script');
+      sc.src = 'fork/theme/console-col-show.js';
+      sc.onload = ok;
+      sc.onerror = () => no(new Error('console-col-show.js não carregou'));
+      document.head.appendChild(sc);
+    })]).catch(e => { showLoad = null; lk.remove(); console.warn('[fork:console-collections] vitrine:', e && e.message); });
+    return showLoad;
+  }
+  const isShow = () => !!(st && !st.activeColId && !st.allGrid && SHOW() && (st.collections || []).length);
+  function showOpts() {
+    const { map } = ensureLookup();
+    return {
+      cols: st.collections, presets: st.presets, engine: st.engine, showId: st.showId,
+      stats: (st.ctx && st.ctx.getGameStats && st.ctx.getGameStats()) || {},
+      entriesOf: col => resolveCollectionGames(col, map),
+      coverOf: g => coverOf(g, st && st.ctx),
+      onShow: id => { if (st) st.showId = id; },
+      open: openCollection,
+      openGame: e => { if (st && st.ctx && st.ctx.openDetails) st.ctx.openDetails(e.game, e.shelf); },
+      openAll: () => setAllGrid(true)
+    };
+  }
+  // "Todas as coleções": a grade com sugestões e nova coleção; B volta à vitrine
+  function setAllGrid(on) {
+    if (!st) return;
+    st.allGrid = on;
+    if (st.onRender) st.onRender();
+    const el = !on && st.host && st.host.querySelector('[data-cs-all]');
+    if (st.engine) { if (el) st.engine.focus(el); else st.engine.enterGroup('content'); }
+  }
+
   function renderOverviewHtml(tabsBar) {
     if (st && !cachedList && !st.loading) {
       if (refreshTimer) { clearTimeout(refreshTimer); refreshTimer = null; }
       refresh();
     }
+    if (isShow()) return tabsBar + SHOW().html(showOpts());
+    if (!SHOW()) {
+      const token = st.token;
+      loadShow().then(() => { if (st && st.token === token && isShow() && st.onRender) st.onRender(); });
+    }
     const { map } = ensureLookup();
+    const backTo = st.allGrid && SHOW() ? t('Voltar') : t('Ir para a barra');
     const cols = st.collections || [];
     const sugs = (st && Array.isArray(st.suggestions)) ? st.suggestions : [];
     const sugBtn = sugs.length
-      ? `<button type="button" class="fkcol-btn-ghost" data-col-sugs data-fx data-fx-group="content" data-fx-id="col-sugs" data-fx-hints="ok:${t('Ver sugestões')};ltrt:${t('Aba')};back:${t('Ir para a barra')}"><span>${t('Sugestões')}</span><span class="fkcol-sug-badge">${sugs.length}</span></button>`
+      ? `<button type="button" class="fkcol-btn-ghost" data-col-sugs data-fx data-fx-group="content" data-fx-id="col-sugs" data-fx-hints="ok:${t('Ver sugestões')};ltrt:${t('Aba')};back:${backTo}"><span>${t('Sugestões')}</span><span class="fkcol-sug-badge">${sugs.length}</span></button>`
       : '';
     const toolbar = `
       <div class="fkcol-bar">
@@ -200,7 +248,7 @@
         </div>
         <div class="fkcol-bar-actions">
           ${sugBtn}
-          <button type="button" class="fkcol-btn-primary" data-col-new data-fx data-fx-group="content" data-fx-id="col-new"${!cols.length && !sugs.length ? ' data-fx-default' : ''} data-fx-hints="ok:${t('Criar coleção')};ltrt:${t('Aba')};back:${t('Ir para a barra')}">
+          <button type="button" class="fkcol-btn-primary" data-col-new data-fx data-fx-group="content" data-fx-id="col-new"${!cols.length && !sugs.length ? ' data-fx-default' : ''} data-fx-hints="ok:${t('Criar coleção')};ltrt:${t('Aba')};back:${backTo}">
             <span>${t('+ Nova coleção')}</span>
           </button>
         </div>
@@ -208,7 +256,7 @@
 
     if (!cols.length) {
       const emptyAct = sugs.length
-        ? `<button type="button" class="fkcol-btn-primary" data-col-sugs data-fx data-fx-group="content" data-fx-id="col-sugs-empty" data-fx-default data-fx-hints="ok:${t('Ver sugestões')};ltrt:${t('Aba')};back:${t('Ir para a barra')}">${t({ one: 'Ver 1 sugestão', other: 'Ver {n} sugestões' }, { n: sugs.length })}</button>`
+        ? `<button type="button" class="fkcol-btn-primary" data-col-sugs data-fx data-fx-group="content" data-fx-id="col-sugs-empty" data-fx-default data-fx-hints="ok:${t('Ver sugestões')};ltrt:${t('Aba')};back:${backTo}">${t({ one: 'Ver 1 sugestão', other: 'Ver {n} sugestões' }, { n: sugs.length })}</button>`
         : undefined;
       const emptyTxt = sugs.length
         ? t('Crie uma coleção personalizada ou abra as sugestões detectadas automaticamente na sua biblioteca.')
@@ -221,7 +269,7 @@
       const count = entries.length;
       return `<button type="button" class="fkcol-card" role="listitem" data-col-id="${esc(col.id)}"
         data-fx data-fx-group="content" data-fx-id="col-${esc(col.id)}"${idx === 0 ? ' data-fx-default' : ''}
-        data-fx-hints="ok:${t('Abrir coleção')};x:${t('Editar e capa')};y:${t('Nova coleção')};ltrt:${t('Aba')};back:${t('Ir para a barra')}"
+        data-fx-hints="ok:${t('Abrir coleção')};x:${t('Editar e capa')};y:${t('Nova coleção')};ltrt:${t('Aba')};back:${backTo}"
         aria-label="${esc(col.name)}, ${t({ one: '1 jogo', other: '{n} jogos' }, { n: count })}">
         ${renderCoverVisual(col, entries, true)}
         <span class="fkcol-meta">
@@ -502,6 +550,7 @@
     if (!st) return;
     const id = st.activeColId;
     st.activeColId = '';
+    st.showId = id;
     if (st.onRender) st.onRender();
     if (st.engine) {
       const card = st.host && st.host.querySelector(`[data-col-id="${CSS.escape(id || '')}"]`);
@@ -806,6 +855,7 @@
         if (res && Array.isArray(res.suggestions)) st.suggestions = res.suggestions;
         syncCache();
         if (st.activeColId && res.collection) st.activeColId = res.collection.id;
+        if (res && res.collection) st.showId = res.collection.id; // a vitrine mostra a que acabou de ser salva
       }
       closeEditor();
       if (st.onRender) st.onRender();
@@ -889,8 +939,9 @@
         collections: cachedList ? cachedList.collections : [],
         suggestions: cachedList ? cachedList.suggestions : [],
         presets: (cachedList && cachedList.presets) || DEFAULT_PRESETS,
-        activeColId: '', detailEntries: [], io: null, loading: false, token: {}
+        activeColId: '', showId: '', allGrid: false, detailEntries: [], io: null, loading: false, token: {}
       };
+      setTimeout(() => { if (st) loadShow(); }, 900); // a vitrine entra pronta quando a aba abrir (dois arquivos pequenos, do disco)
       const api = forkApi();
       if (!cachedList && api && api.collectionsList) {
         const token = st.token;
@@ -917,6 +968,7 @@
     if (refreshTimer) { clearTimeout(refreshTimer); refreshTimer = null; }
     if (isSuggestionsOpen()) closeSuggestionsModal();
     if (isEditorOpen()) closeEditor();
+    if (SHOW()) SHOW().destroy();
     if (st && st.io) { st.io.disconnect(); st.io = null; }
     if (st && st.cvg) { st.cvg.destroy(); st.cvg = null; }
     if (st) st.token = null;
@@ -927,6 +979,7 @@
     if (!st) return false;
     if (act === 'back') {
       if (st.activeColId) { backToOverview(); return true; }
+      if (st.allGrid && SHOW() && st.collections.length) { setAllGrid(false); return true; }
       return 'bar';
     }
     if (act === 'y' && !st.activeColId) {
@@ -939,7 +992,7 @@
         if (cur) { openEditor(cur); return true; }
       }
       const f = st.engine && st.engine.focused();
-      const cid = f && f.getAttribute('data-col-id');
+      const cid = f && (f.getAttribute('data-col-id') || (isShow() && f.closest('.fkcv') ? st.showId : ''));
       if (cid) {
         const col = st.collections.find(c => c.id === cid);
         if (col) { openEditor(col); return true; }
@@ -949,6 +1002,8 @@
       const f = st.engine && st.engine.focused();
       if (f) { f.click(); return true; }
     }
+    const used = isShow() && SHOW().handle(act);
+    if (used) return used;
     const moved = st.engine ? st.engine.handle(act) : false;
     if (st.cvg) st.cvg.sync();
     const now = st.engine && st.engine.focused();
@@ -968,12 +1023,17 @@
     suggestByPresetOrName,
     resolveCollectionGames,
     DEFAULT_PRESETS,
+    isShow,
+    showHome: () => { if (st) st.allGrid = false; },
+    esquecer: () => { cachedList = null; }, // testes: a próxima abertura começa sem a lista
     isDeep: () => !!(st && st.activeColId),
     count: () => (st && st.collections ? st.collections.length : 0),
     renderHtml: tabsBar => (!st ? '' : (st.activeColId ? renderDetailHtml(tabsBar) : renderOverviewHtml(tabsBar))),
     bind: wrap => {
       if (!st || !wrap) return;
+      if (SHOW()) SHOW().destroy();
       if (st.activeColId) bindDetail(wrap);
+      else if (isShow()) SHOW().bind(wrap, showOpts());
       else bindOverview(wrap);
     }
   };

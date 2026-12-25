@@ -1,0 +1,70 @@
+/* [FORK] Vitrine das coleções no tema Console (console-col-show.js). Medidas do quadro de 1920 x 1080 em --fkc-u.
+   As fontes de tema aparecem só no nome da coleção (guia.md, 2.1). */
+@font-face { font-family: 'Bangers'; font-weight: 400; font-display: swap; src: url(../../fonts/bangers-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Black Ops One'; font-weight: 400; font-display: swap; src: url(../../fonts/black-ops-one-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Cinzel Decorative'; font-weight: 400; font-display: swap; src: url(../../fonts/cinzel-decorative-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Creepster'; font-weight: 400; font-display: swap; src: url(../../fonts/creepster-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Press Start 2P'; font-weight: 400; font-display: swap; src: url(../../fonts/press-start-2p-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Racing Sans One'; font-weight: 400; font-display: swap; src: url(../../fonts/racing-sans-one-latin-400-normal.woff2) format('woff2'); }
+.fkl.fkl-is-colshow { position: relative; display: flex; flex-direction: column; overflow: hidden; padding-bottom: calc(10 * var(--fkc-u)); }
+.fkl.fkl-is-colshow > .fkl-tabs { position: relative; z-index: 2; flex: none; }
+.fkcv { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; gap: calc(74 * var(--fkc-u)); }
+
+.fkcv-bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.fkcv-bg-l { position: absolute; inset: 0; opacity: 0; transition: opacity .32s ease-out; }
+.fkcv-bg-l.on { opacity: 1; }
+.fkcv-bg-l canvas { width: 100%; height: 100%; display: block; }
+.fkcv-veil {
+  position: absolute; inset: 0;
+  background:
+    linear-gradient(90deg, rgba(13, 14, 17, .72) 0%, rgba(13, 14, 17, .5) 36%, rgba(13, 14, 17, .08) 70%, rgba(13, 14, 17, .14) 100%),
+    linear-gradient(180deg, rgba(13, 14, 17, .62) 0%, rgba(13, 14, 17, 0) 28%, rgba(13, 14, 17, 0) 62%, rgba(13, 14, 17, .9) 100%);
+}
+
+.fkcv-copy { position: relative; z-index: 1; flex: none; width: calc(640 * var(--fkc-u)); text-align: center; }
+.fkcv-text { display: flex; flex-direction: column; align-items: center; }
+.fkcv-ico { display: block; width: calc(76 * var(--fkc-u)); height: calc(76 * var(--fkc-u)); margin-bottom: calc(16 * var(--fkc-u)); color: var(--fkc-ink); filter: drop-shadow(0 2px 8px rgba(0, 0, 0, .4)); }
+.fkcv-name {
+  margin: 0; width: 100%; font-size: calc(116 * var(--fkc-u)); font-weight: 400; line-height: 1.08; color: var(--fkc-ink);
+  text-wrap: balance; overflow-wrap: break-word; text-shadow: 0 2px 18px rgba(0, 0, 0, .45);
+}
+.fkcv-name.is-one { white-space: nowrap; }
+.fkcv-tag {
+  margin: calc(22 * var(--fkc-u)) 0 0; padding: .7em 3.4em; font-size: var(--fkc-label); font-weight: 600; line-height: 1.2; color: var(--fkc-ink);
+  background: linear-gradient(90deg, transparent, rgba(243, 239, 232, .5), transparent) top / 100% 1px no-repeat,
+    linear-gradient(90deg, transparent, rgba(243, 239, 232, .5), transparent) bottom / 100% 1px no-repeat;
+}
+.fkcv-desc { margin: calc(22 * var(--fkc-u)) 0 0; font-size: var(--fkc-h3); line-height: 1.4; color: var(--fkc-ink); max-width: 32ch; text-wrap: balance;
+   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.fkcv-count { margin: calc(14 * var(--fkc-u)) 0 0; display: inline-flex; align-items: center; gap: .5em; font-size: var(--fkc-label); color: var(--fkc-ink-2); font-variant-numeric: tabular-nums; }
+.fkcv-count svg { width: 1.2em; height: 1.2em; }
+.fkcv-pos::before { content: '·'; margin-right: .5em; }
+.fkcv-acts { display: flex; justify-content: center; flex-wrap: wrap; gap: calc(16 * var(--fkc-u)); margin-top: calc(30 * var(--fkc-u)); }
+#forkHub .fkcv-btn { border-radius: calc(14 * var(--fkc-u)); } /* o foco do app trocava o canto só do botão marcado */
+.fkcv-btn { font-size: var(--fkc-label); padding: calc(16 * var(--fkc-u)) calc(34 * var(--fkc-u)); }
+
+/* posição entre as coleções, dentro da margem esquerda */
+.fkcv-dots { position: absolute; z-index: 1; left: calc(-1 * var(--fkc-gutter)); width: var(--fkc-gutter); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; }
+.fkcv-dot { appearance: none; border: 0; padding: 0; background: none; cursor: pointer; width: 32px; height: max(14px, calc(22 * var(--fkc-u))); display: grid; place-items: center; }
+.fkcv-dot::before { content: ''; width: calc(8 * var(--fkc-u)); height: calc(8 * var(--fkc-u)); min-width: 5px; min-height: 5px; border-radius: 999px; background: var(--fkc-ink); opacity: .34; transition: opacity .16s, transform .16s; }
+.fkcv-dot:hover::before { opacity: .7; }
+.fkcv-dot.is-on::before { opacity: 1; transform: scale(1.5); }
+
+/* a fileira vai até a borda da tela: a última capa cortada mostra que há mais; o respiro em volta é do anel de foco */
+.fkcv-covers {
+  position: relative; z-index: 1; flex: 1; min-width: 0; height: 100%; max-height: calc(600 * var(--fkc-u)); box-sizing: border-box; display: flex; gap: calc(24 * var(--fkc-u));
+  margin-right: calc(-1 * var(--fkc-gutter)); padding: 12px var(--fkc-gutter) 12px 12px; scroll-padding-inline: 12px var(--fkc-gutter);
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none; transition: opacity .12s;
+}
+.fkcv-covers.is-wait { opacity: 0; }
+.fkcv-cover {
+  appearance: none; border: 0; padding: 0; cursor: pointer; font: inherit; color: var(--fkc-ink-2); position: relative; flex: none;
+  height: 100%; aspect-ratio: 2 / 3; border-radius: calc(16 * var(--fkc-u)); overflow: hidden; background: var(--fkc-surface); box-shadow: 0 4px 8px rgba(0, 0, 0, .4);
+}
+.fkcv-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.fkcv-none { margin: auto; font-size: var(--fkc-label); color: var(--fkc-ink-2); }
+
+.fkcv-covers::-webkit-scrollbar { display: none; }
+body.perf-low .fkcv-bg-l, body.perf-handheld .fkcv-bg-l, body.reduce-motion .fkcv-bg-l,
+body.perf-low .fkcv-covers, body.reduce-motion .fkcv-covers,
+body.perf-low .fkcv-dot::before, body.reduce-motion .fkcv-dot::before { transition: none; }

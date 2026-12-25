@@ -46,6 +46,7 @@ const { FLUXOS_NOTIFICACOES } = await import('./fluxos-notificacoes.mjs'); // av
 const { FLUXOS_CAPAS } = await import('./fluxos-capas.mjs'); // capa do mesmo tamanho em todas as telas do Desktop
 const { FLUXOS_FUNDO } = await import('./fluxos-fundo.mjs');
 const { FLUXOS_APPS } = await import('./fluxos-apps.mjs'); // seção Apps: quadros, Arquivos e sites (só na estável)
+const { FLUXOS_COLECOES } = await import('./fluxos-colecoes.mjs'); // vitrine das coleções
 const { FLUXOS_CONSOLE_TELAS } = await import('./fluxos-console-telas.mjs'); // Notícias, coleção e Loja na tela do Ally
 const { FLUXOS_LOJAS_CONTAS } = await import('./fluxos-lojas-contas.mjs'); // com lojas falsas
 const { FLUXOS_STEAM_DESINSTALAR } = await import('./fluxos-steam-desinstalar.mjs'); // com uma Steam falsa
@@ -70,7 +71,7 @@ const diag = args.includes('--diag');
 const quieto = args.includes('--quieto'); // janelas fora da tela e sem foco: dá para rodar com alguém jogando (gancho-quieto.cjs); caso com `janela` abre janela ou manda tecla de verdade pelo Windows e fica de fora
 const nightling = args.includes('--nightling');
 const fluxosArg = args.includes('--so-fluxos') ? 'so' : args.includes('--sem-fluxos') ? 'sem' : 'com';
-const todosCasos = [...(fluxosArg === 'so' ? [] : mapa.casos), ...(fluxosArg === 'sem' ? [] : [...FLUXOS, ...FLUXOS_BIBLIOTECA, ...FLUXOS_JOGAR, ...FLUXOS_PAGINA, ...FLUXOS_INPUT, ...FLUXOS_POLIMENTO, ...FLUXOS_NOTIFICACOES, ...FLUXOS_BOOT, ...FLUXOS_CAPAS, ...FLUXOS_ICONES, ...FLUXOS_FUNDO, ...FLUXOS_STEAM_DOWNLOADS, ...FLUXOS_APPS, ...FLUXOS_CONSOLE_TELAS, ...FLUXOS_REPACKS, ...FLUXOS_STEAM_DESINSTALAR, ...FLUXOS_LOJAS_CONTAS, ...FLUXOS_ATUALIZAR, ...FLUXOS_RECOMPILAR, ...FLUXOS_CONTA, ...FLUXOS_COR_SELETOR, ...FLUXOS_EMULADORES, ...FLUXOS_WEB, ...FLUXOS_CANTO])];
+const todosCasos = [...(fluxosArg === 'so' ? [] : mapa.casos), ...(fluxosArg === 'sem' ? [] : [...FLUXOS, ...FLUXOS_BIBLIOTECA, ...FLUXOS_JOGAR, ...FLUXOS_PAGINA, ...FLUXOS_INPUT, ...FLUXOS_POLIMENTO, ...FLUXOS_NOTIFICACOES, ...FLUXOS_BOOT, ...FLUXOS_CAPAS, ...FLUXOS_ICONES, ...FLUXOS_FUNDO, ...FLUXOS_STEAM_DOWNLOADS, ...FLUXOS_APPS, ...FLUXOS_COLECOES, ...FLUXOS_CONSOLE_TELAS, ...FLUXOS_REPACKS, ...FLUXOS_STEAM_DESINSTALAR, ...FLUXOS_LOJAS_CONTAS, ...FLUXOS_ATUALIZAR, ...FLUXOS_RECOMPILAR, ...FLUXOS_CONTA, ...FLUXOS_COR_SELETOR, ...FLUXOS_EMULADORES, ...FLUXOS_WEB, ...FLUXOS_CANTO])];
 // Caso sem passo nenhum passaria sem testar nada (os casos de Tema Raro e Perfil ficaram assim com `run` no lugar de `rodar` até 20/12/2026).
 for (const c of todosCasos) if (!(c.rodar || (c.entrada && c.entrada.length) || (c.espera && c.espera.length))) throw new Error(`caso ${c.id} não tem rodar, entrada nem espera: não testaria nada`);
 const casos = todosCasos.filter(c => (temaArg === 'todos' || c.tema === temaArg) && (!casoIds.length || casoIds.includes(c.id)) && !(quieto && c.janela) && !(nightling && c.soEstavel && !casoIds.length)); // o que abre janela de propósito não roda com alguém jogando
