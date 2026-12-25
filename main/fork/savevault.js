@@ -1239,7 +1239,7 @@ async function isOpenable(target, cfg = null, shelves = []) {
   return det.some(d => (d.savePath && isSameOrInside(t, d.savePath)) || (d.ludusaviDir && isSameOrInside(t, d.ludusaviDir)));
 }
 
-async function maybeAutoBackupGame(gameId, systemId = '') {
+async function maybeAutoBackupGame(gameId, systemId = '', cfg = null) {
   const st = await loadStore();
   const entries = st.entries || {};
   const targets = [];
@@ -1248,6 +1248,13 @@ async function maybeAutoBackupGame(gameId, systemId = '') {
     for (const [eid, e] of Object.entries(entries)) {
       if (eid !== gameId && eid.startsWith('emu:') && e && e.autoBackup && e.systemId === systemId) {
         targets.push(eid);
+      }
+    }
+    // Outro emulador do mesmo console que chegou depois (o Ryujinx ao lado do Eden): sem registro, só o primeiro era copiado
+    if (targets.some(id => id.startsWith('emu:')) && isPlatformAutoEnabled(st, systemId)) {
+      for (const d of await detectEmulatorSaveRoots(cfg)) {
+        if (d.systemId !== systemId || entries[d.id]) continue;
+        try { await registerEntry({ ...d, autoBackup: true }); targets.push(d.id); } catch (e) { logf('auto-backup register failed:', d.id, e.message); }
       }
     }
   }
