@@ -93,7 +93,7 @@
       const romPrefix = val && val.romStatus === 'ok' ? '✓ ' : val && val.romStatus === 'missing' ? '✕' : val && (val.romStatus === 'empty' || val.romStatus === 'unset') ? '▲ ' : '';
       const scanBusy = !!busy['scan:' + s.id];
       const out = [
-        { section: t('Emulador e pasta de jogos'), id: `emu:${s.id}`, cfg: 'systems.emulator', type: 'action', emblem: emb, title: emuLabel, sub: `${emuPrefix}${emuStatusText}`, btn: t('Selecionar emulador') },
+        { section: t('Emulador e pasta de jogos'), id: `emu:${s.id}`, cfg: 'systems.emulator', type: 'action', emblem: EM().selo(s.c.emulator) || emb, title: emuLabel, sub: `${emuPrefix}${emuStatusText}`, btn: t('Selecionar emulador') },
         ...(s.id === 'sw2' ? [] : [EM().linha(s)]),
         { id: `rom:${s.id}`, cfg: 'systems.romDirs', type: 'action', title: t('Pasta dos jogos'), sub: `${romPrefix}${romStatusText}`, btn: dir ? t('Selecionar pasta') : t('Escolher pasta') },
         { id: `scan:${s.id}`, type: 'action', title: t('Atualizar jogos desta pasta'), sub: t('{n} jogos na biblioteca · escaneia a pasta em busca de jogos novos', { n: s.games }), btn: scanBusy ? t('Atualizando…') : t('Atualizar pasta') }

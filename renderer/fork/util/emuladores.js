@@ -85,14 +85,16 @@
   }
   // o ícone do próprio programa, que o main tira do .exe; sem ele (ou enquanto não chega), um controle no lugar
   const VAZIO = '<svg class="fk-emu-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="7" width="19" height="10.5" rx="5"/><path d="M7.5 10.6v3.2M5.9 12.2h3.2M15.6 11h.01M18 13.4h.01"/></svg>';
+  const img = url => `<img class="fk-emu-ico" src="${root.FORK_ESC(url)}" alt="" draggable="false">`;
+  const novos = {}; // os que a conferência das Configurações trouxe antes de a biblioteca atualizar
   function icone(exe) {
     const br = root.BS_FORK_BRIDGE, k = chave(exe);
     if (!k) return VAZIO;
     for (const s of (br && br.getShelves && br.getShelves()) || []) {
       const url = s && ((s.emulatorIcon && igual(s.emulator, exe) && s.emulatorIcon) || (s.emuIcons && s.emuIcons[k]));
-      if (url) return `<img class="fk-emu-ico" src="${root.FORK_ESC(url)}" alt="" draggable="false">`;
+      if (url) return img(url);
     }
-    return VAZIO;
+    return novos[k] ? img(novos[k]) : VAZIO;
   }
   // tela de início do jogo: troca o ícone só quando o emulador muda
   function pintar(el, exe) { const h = exe ? icone(exe) : ''; if (el._emu !== h) { el._emu = h; el.dataset.exe = exe; el.innerHTML = h; } }
@@ -137,14 +139,15 @@
     return s ? gerir({ nome: s.name, sc: () => (e.cfg().systems || {})[id] || s.c, pick: () => e.pickPath('file', t('Escolha o programa do emulador')), salvar: async () => {
       await e.salvar(); e.rescan();
       const f = root.boxshelf && root.boxshelf.fork;
-      if (f && f.emuValidate) { try { e.snap().emuVal = await f.emuValidate(); } catch (err) { console.warn('[fork:emuladores] conferência:', err && err.message); } }
+      if (f && f.emuValidate) { try { const v = e.snap().emuVal = await f.emuValidate(); Object.assign(novos, v && v[id] && v[id].emuIcons); } catch (err) { console.warn('[fork:emuladores] conferência:', err && err.message); } }
     } }) : '';
   }
+  const selo = exe => (exe ? `<span class="fk-emu-icos">${icone(exe)}</span>` : '');
   // Configurações do Console: a linha "Emuladores" de uma plataforma, com o ícone de cada um
   const linha = s => ({ id: `emus:${s.id}`, cfg: 'systems.emulators', type: 'action', emblem: `<span class="fk-emu-icos">${lista(s.c).slice(0, 3).map(x => icone(x.exe)).join('') || VAZIO}</span>`, title: t('Emuladores'),
     sub: lista(s.c).map(x => x.padrao ? `${x.nome} (${t('Padrão')})` : x.nome).join(' · ') || t('Nenhum ainda'), btn: t('Gerenciar') });
   // Configurações do Desktop: "+1" ao lado do nome do padrão
   const mais = s => { const n = s.id === 'sw2' ? 0 : lista(s.c).length - 1; return n > 0 ? `<span class="fk-emu-more">+${n}</span>` : ''; };
 
-  return { chave, linhas, icone, pintar, gerirTela, linha, mais, nome, conhecido, lista, adicionar, tornarPadrao, tirar, trocar, daPlataforma, escolhas, rotulo, perguntar, gerir };
+  return { chave, linhas, icone, pintar, gerirTela, selo, linha, mais, nome, conhecido, lista, adicionar, tornarPadrao, tirar, trocar, daPlataforma, escolhas, rotulo, perguntar, gerir };
 });

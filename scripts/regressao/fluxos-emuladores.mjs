@@ -160,6 +160,7 @@ async function gerenciar(page, { app, dados }, con) {
     await print(page, `${con ? 'console' : 'desktop'}-3-configuracoes`);
     m = await clicar(page, alvo); if (m) return m;
     if (!(await ate(page, `document.querySelectorAll('[data-cfo]').length === 3`, 3000))) return 'a janela não lista os dois emuladores e Adicionar';
+    if (!(await page.evaluate(`[...document.querySelectorAll('[data-cfo] .fk-emu-ico')].filter(x => x.naturalWidth > 0).length === 2`))) return 'o emulador recém-adicionado está sem o ícone dele';
     m = await cabe(page, '.fkcf-opts'); if (m) return m;
     await print(page, `${con ? 'console' : 'desktop'}-4-gerenciar`);
     m = (await escolher('Ryujinx')) || (await escolher('Usar como padrão')) || (await quando('Ryujinx.exe,eden.exe')); if (m) return 'trocar o padrão: ' + m;

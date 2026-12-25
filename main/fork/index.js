@@ -2207,6 +2207,9 @@ function registerIpc() {
       if (exe && !res[id].emuVersion && res[id].emuStatus === 'ok') {
         res[id].emuVersion = await detectInstalledVersion(exe);
       }
+      // um emulador recém-adicionado já aparece com o ícone dele, sem esperar a varredura da biblioteca
+      const mais = EMULADORES.lista(systems[id]);
+      if (mais.length > 1) res[id].emuIcons = Object.fromEntries(await Promise.all(mais.map(async x => [EMULADORES.chave(x.exe), deps.fileUrl(await require('../icons').iconFor(x.exe))])));
     }));
     return res;
   });
