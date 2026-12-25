@@ -2,6 +2,11 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.40.0-nightling.2] - 2026-12-25
+
+### Melhorias e Correções
+- **Atualizar com o YouTube Music aberto:** a atualização falhava quando o YouTube Music tinha sido aberto pelo Orbitals. A partir desta versão, as próximas atualizações funcionam com ele aberto. Para instalar esta, saia antes do YouTube Music, pelo ícone perto do relógio.
+
 ## [1.40.0-nightling.1] - 2026-12-24
 
 ### Novidades

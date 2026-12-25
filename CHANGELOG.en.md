@@ -2,6 +2,11 @@
 
 What's new in each official **Orbitals Game** release (`mayccoisa/orbitals`), shown inside the app when a new version is available. Versions before 1.28.0 are only in Portuguese.
 
+## [1.40.0-nightling.2] · 2026-12-25
+
+### Improvements and Fixes
+- **Updating with YouTube Music open:** the update failed when YouTube Music had been opened by Orbitals. From this version on, future updates work with it open. To install this one, quit YouTube Music first, from the icon near the clock.
+
 ## [1.40.0-nightling.1] · 2026-12-24
 
 ### New
