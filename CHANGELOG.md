@@ -17,7 +17,7 @@ Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayc
 - **Ryujinx fechava ao abrir:** a tela de início aparecia e o Orbitals voltava para o menu. Agora o jogo abre.
 - **Jogo pausado depois de fechar o Guia:** o Ryujinx podia continuar pausado, parecendo travado.
 - **Conquistas com número diferente dentro e fora do jogo:** as duas telas mostram a mesma contagem, e a página aberta se atualiza quando uma conquista chega.
-- **Menos travadas:** a leitura das conquistas de uma biblioteca grande parava o app por cerca de meio segundo.
+- **Menos travadas:** a leitura das conquistas de uma biblioteca grande parava o app por cerca de meio segundo. Para quem tem o Switch 2 configurado, some também a parada de 6 a 7 segundos logo depois de abrir.
 
 ## [1.40.0] - 2026-12-25
 

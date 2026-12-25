@@ -17,7 +17,7 @@ What's new in each official **Orbitals Game** release (`mayccoisa/orbitals`), sh
 - **Ryujinx closed on launch:** the launch screen showed and Orbitals went back to the menu. The game now opens.
 - **Game still paused after closing the Guide:** Ryujinx could stay paused and look frozen.
 - **Different achievement counts inside and outside the game:** both screens show the same count, and an open page updates when an achievement arrives.
-- **Fewer freezes:** reading the achievements of a large library stopped the app for about half a second.
+- **Fewer freezes:** reading the achievements of a large library stopped the app for about half a second. With Switch 2 set up, the 6 to 7 second freeze shortly after opening is also gone.
 
 ## [1.40.0] · 2026-12-25
 
