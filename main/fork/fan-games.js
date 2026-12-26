@@ -15,6 +15,11 @@ const FILE = 'fork-fan-games.json';
 const CHECK_EVERY = 12 * 3600e3;
 const CHECK_SOON = 10 * 60e3; // abrir a aba Downloads não confere de novo antes disso
 const OUT_DIR = path.join(os.tmpdir(), 'orbitals-fan'); // o que o atualizador escreve enquanto roda
+/** Só o que ficou de outro dia: o que é de hoje pode ser de um atualizador ainda rodando. */
+async function limparSobras(dir = OUT_DIR, agora = Date.now()) {
+  const nomes = await fsp.readdir(dir).catch(e => { if (e.code === 'ENOENT') return []; throw e; });
+  for (const n of nomes) { const f = path.join(dir, n); if (agora - (await fsp.stat(f)).mtimeMs > 86400000) await fsp.rm(f, { force: true }); }
+}
 const GUIDED_EXE = /^updater\.exe$/i;
 const UPDATER_NAME = /^[\w .-]*(updater|atualizador|patcher)\.(exe|bat|cmd)$/i;
 // Fan games conhecidos, pelo nome sem espaço nem acento. Só sugere: quem confirma é a pessoa.
@@ -268,4 +273,4 @@ function createFanGames({ dataDir, localLib, run = runAside, isGameRunning = () 
   };
 }
 
-module.exports = { createFanGames, parseLine, parseStatus, isKnown, reason };
+module.exports = { limparSobras, createFanGames, parseLine, parseStatus, isKnown, reason };

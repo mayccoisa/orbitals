@@ -52,7 +52,7 @@ async function pastasDoPlaynite(conhecida = '', discos = 'CDEFGHIJKLMNOPQRSTUVWX
 function createRaContas({ dataDir, safeStorage, perfil = () => ({ id: 'p1', nome: '', unico: true }), getRa = () => ({}), aplicar = () => {}, testar,
   nuvem = null, log = () => {}, onChanged = () => {}, esperaMs = 3000 }) {
   const file = path.join(dataDir, 'ra-contas.json');
-  let contas = null, lendo = null, gravando = Promise.resolve(), aplicando = false, timer = null, indo = null, proxima = null, parado = false;
+  let contas = null, lendo = null, gravando = Promise.resolve(), aplicando = false, emUso = '', timer = null, indo = null, proxima = null, parado = false;
   const abertas = {};
   const passadas = new Set(); // contas que já estiveram em cfg.ra nesta sessão e saíram: uma tela aberta desde antes ainda pode salvá-las
   const marca = c => JSON.stringify([c.user, c.key]);
@@ -109,12 +109,15 @@ function createRaContas({ dataDir, safeStorage, perfil = () => ({ id: 'p1', nome
 
   async function trocarPerfil() {
     await load();
-    usar(conta(perfil().id) || VAZIA);
+    if (!emUso || perfil().id === emUso) return; // o aviso de perfis vem também a cada favorito
+    emUso = perfil().id;
+    if (Object.keys(contas).length) usar(conta(emUso) || VAZIA); // sem nenhuma conta guardada não há o que trocar
     marcar(0);
   }
 
   async function iniciar() {
     await load();
+    emUso = perfil().id;
     const { id } = perfil(), c = conta(id), antiga = limpa(getRa());
     if (c || c === undefined) usar(c || VAZIA);
     else if (antiga.user && antiga.key && !Object.keys(contas).length) { if (por(id, antiga, { sujo: 'migrada' })) await gravar(); }

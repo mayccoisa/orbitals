@@ -2,6 +2,21 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.43.0] - 2026-12-26
+
+### Destaques
+- **RetroAchievements por perfil e em todos os aparelhos:** cada perfil do Orbitals tem a sua conta e só vê as próprias conquistas. A conta vai para a nuvem e vale nos seus outros aparelhos, no perfil de mesmo nome, sem digitar a chave de novo. Se você já usava uma conta, ela fica com o perfil que abrir primeiro nesta versão.
+- **Trazer do Playnite:** se a conta do RetroAchievements já está no Playnite deste PC, um toque em Configurações, Conquistas, conecta tudo.
+- **Conquistas dos jogos retrô antes de jogar:** a página de um jogo de emulador já mostra a lista completa do RetroAchievements, mesmo sem nenhuma conquista ganha. As listas chegam aos poucos em segundo plano e esperam enquanto você joga.
+- **Fan games no lugar deles:** o Orbitals reconhece fan games que já estão na sua biblioteca e sugere mover todos de uma vez para a plataforma Fan Games. Nada muda sem você confirmar.
+
+### Melhorias
+- **Atualização de fan games:** quando sai uma versão nova de um fan game com atualizador compatível, o Orbitals avisa, e o download aparece na aba Downloads junto com os da Steam e os das recompilações. Só atualiza quando você manda, e nunca com o jogo aberto.
+- **Pasta de Fan Games:** escolha uma pasta nas Configurações e tudo o que aparecer nela já entra na plataforma.
+
+### Correções
+- **Conquistas de emulador na página do jogo:** abrir um jogo sem lista guardada agora busca as conquistas na hora.
+
 ## [1.42.2] - 2026-12-26
 
 ### Correções

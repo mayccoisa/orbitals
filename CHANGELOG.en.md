@@ -2,6 +2,21 @@
 
 What's new in each official **Orbitals Game** release (`mayccoisa/orbitals`), shown inside the app when a new version is available. Versions before 1.28.0 are only in Portuguese.
 
+## [1.43.0] · 2026-12-26
+
+### Highlights
+- **RetroAchievements per profile, on every device:** each Orbitals profile has its own account and only sees its own achievements. The account goes to the cloud and works on your other devices, in the profile with the same name, without typing the key again. If you already had an account set up, it stays with the first profile opened in this version.
+- **Bring from Playnite:** if your RetroAchievements account is already set up in Playnite on this PC, one tap in Settings, Achievements connects it.
+- **Retro game achievements before you play:** an emulator game's page now shows the full RetroAchievements list, even with nothing earned yet. Lists arrive gradually in the background and wait while you play.
+- **Fan games where they belong:** Orbitals recognizes fan games already in your library and suggests moving them all to the Fan Games platform at once. Nothing changes unless you confirm.
+
+### Improvements
+- **Fan game updates:** when a fan game with a compatible updater gets a new version, Orbitals tells you, and the download shows up in the Downloads tab along with Steam and recompilation ones. It only updates when you say so, never with the game open.
+- **Fan Games folder:** choose a folder in Settings and everything that shows up in it joins the platform.
+
+### Fixes
+- **Emulator achievements on the game page:** opening a game with no saved list now fetches its achievements right away.
+
 ## [1.42.2] · 2026-12-26
 
 ### Fixes

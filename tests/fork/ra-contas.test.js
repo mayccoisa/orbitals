@@ -22,9 +22,9 @@ function servidor() {
   } };
   return s;
 }
-function aparelho({ nuvem = null, ra = { user: '', key: '' }, perfis = { p1: 'Ana', p2: 'Bia' }, dir = pasta(), logs = [] } = {}) {
+function aparelho({ nuvem = null, ra = { user: '', key: '' }, perfis = { p1: 'Ana', p2: 'Bia' }, dir = pasta(), logs = [], cifra = true } = {}) {
   const a = { dir, logs, ativo: 'p1', perfis, cfg: { ra: { enabled: true, ...ra } }, testes: 0, espera: null };
-  a.m = createRaContas({ dataDir: dir, safeStorage: cofre, log: (...x) => logs.push(x.join(' ')), esperaMs: 1e6,
+  a.m = createRaContas({ dataDir: dir, safeStorage: { ...cofre, isEncryptionAvailable: () => cifra }, log: (...x) => logs.push(x.join(' ')), esperaMs: 1e6,
     perfil: () => ({ id: a.ativo, nome: a.perfis[a.ativo], unico: Object.keys(a.perfis).length === 1 }), getRa: () => a.cfg.ra,
     aplicar: c => a.salvaCfg({ ...a.cfg.ra, ...c }), nuvem: nuvem && { temChave: () => true, trocar: nuvem.trocar },
     testar: async (user, key) => { a.testes++; await a.espera; if (/ruim/.test(key)) throw new Error('chave recusada: ' + key); return { user, points: 10 }; } });
@@ -46,6 +46,12 @@ test('cada perfil tem a sua conta, e a que já existia fica com quem estava usan
   const b = aparelho({ dir: a.dir, ra: { user: 'ana', key: 'k-ana' } }); // reabriu com o outro perfil ativo
   b.ativo = 'p2'; await a.m.gravado(); await b.m.iniciar();
   assert.equal(b.cfg.ra.user, 'bia');
+});
+
+test('sem a cifra do Windows a conta antiga continua valendo, nem favorito nem troca de perfil a apagam', async () => {
+  const a = aparelho({ ra: { user: 'ana', key: 'k-ana' }, cifra: false }); await a.m.iniciar();
+  await a.m.trocarPerfil(); assert.equal(a.cfg.ra.user, 'ana');
+  await a.troca('p2'); assert.equal(a.cfg.ra.user, 'ana');
 });
 
 test('a chave não fica legível no disco nem no log', async () => {

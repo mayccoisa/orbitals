@@ -27,7 +27,7 @@
     return r.code === 'sem-conta' ? t('O Playnite deste PC não tem conta do RetroAchievements.') : t('Não achei o Playnite nessa pasta.');
   }
   /** Console: um campo por vez. O usuário novo espera a chave dele antes de valer. */
-  let digitado = '';
+  let digitado = '', perfilVisto = '';
   function campo(qual, v) {
     const br = root.BS_FORK_BRIDGE, ra = (br && br.getConfig && br.getConfig() || {}).ra || {};
     if (qual === 'user' && !v) { digitado = ''; return salvar('', ''); }
@@ -43,5 +43,8 @@
     return r && r.state === 'ok' ? t('Conectado') : r && r.state === 'none' ? t('Preencha usuário e chave primeiro') : r && r.msg ? t('Não conectou: {erro}', { erro: r.msg }) : t('Não conectou');
   }
   if (f().onRaChanged) f().onRaChanged(atualizar);
+  if (f().onProfilesChanged) f().onProfilesChanged(v => { // o usuário digitado pela metade não passa para outro perfil
+    if (v && v.active !== perfilVisto) { if (perfilVisto) digitado = ''; perfilVisto = v.active; }
+  });
   root.FORK_RA = { salvar, importar, testar, campo, usuario };
 })(window);

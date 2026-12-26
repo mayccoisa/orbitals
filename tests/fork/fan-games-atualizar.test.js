@@ -213,3 +213,13 @@ test('fan-games-worker.js: roda o programa fora do processo principal e devolve 
   const b = await roda(['-e', 'setInterval(()=>{},1000)']);
   assert.ok('code' in b.at(-1), 'parar funciona');
 });
+
+test('as sobras do atualizador: apaga as de outro dia, nunca a de um que pode estar rodando', async () => {
+  const { limparSobras } = require('../../main/fork/fan-games');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orbitals-fan-t-')), velho = path.join(dir, 'velho.txt'), novo = path.join(dir, 'novo.txt');
+  fs.writeFileSync(velho, ''); fs.writeFileSync(novo, '');
+  const ontem = new Date(Date.now() - 2 * 86400000); fs.utimesSync(velho, ontem, ontem);
+  await limparSobras(dir);
+  assert.deepEqual(fs.readdirSync(dir), ['novo.txt']);
+  await limparSobras(path.join(dir, 'nao-existe'));
+});

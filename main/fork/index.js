@@ -12,7 +12,6 @@ const { t } = require('./i18n'); // textos do main em pt e en (M4)
 
 const fs = require('fs');
 const fsp = require('fs/promises');
-const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 
@@ -1796,7 +1795,7 @@ function registerIpc() {
     return r;
   });
   const idsOf = o => (Array.isArray(obj(o).ids) ? o.ids.slice(0, 500).map(x => str(x, 64)) : []);
-  handle('fork:fan:suggestions', o => fanGames.suggestions({ deep: obj(o).deep === true, all: obj(o).deep === true }));
+  handle('fork:fan:suggestions', o => fanGames.suggestions({ deep: true, all: obj(o).deep === true }));
   handle('fork:fan:accept', o => fanGames.accept(idsOf(o)));
   handle('fork:fan:dismiss', o => fanGames.dismiss(idsOf(o)));
   handle('fork:fan:downloads', async o => { if (obj(o).check) await fanGames.check({ force: true }); return { pending: fanGames.pending(), status: fanGames.getStatus() }; });
@@ -3466,7 +3465,7 @@ function startup(globalShortcut) {
     });
   }
   runStage3('fan-games', () => {
-    fsp.rm(path.join(os.tmpdir(), 'orbitals-fan'), { recursive: true, force: true }).catch(e => logf('fan-games, sobras:', e.message)); // app fechado no meio de uma atualização
+    require('./fan-games').limparSobras().catch(e => logf('fan-games, sobras:', e.message)); // app fechado no meio de uma atualização
     fanGames.suggest(false).catch(e => logf('fan-games:', e.message)); // só pelo nome: não acorda os HDs
     const look = () => fanGames.check().catch(e => logf('fan-games:', e.message)); // ela mesma espera as 12 h e o jogo aberto
     startupTimers.push(setTimeout(look, 3 * 60000));
