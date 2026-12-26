@@ -84,7 +84,14 @@ async function downloadFile(fetchFn, url, destTmp, { onProgress, signal } = {}) 
 
   await fsp.mkdir(path.dirname(destTmp), { recursive: true });
   const hash = crypto.createHash('sha256');
-  let received = 0;
+  let received = 0, told = -1, toldAt = 0;
+  // uma notícia por ponto percentual ou por segundo: cada pedaço viraria uma mensagem para a tela
+  const tell = () => {
+    const pct = total > 0 ? Math.min(100, Math.round((received / total) * 100)) : 0, at = Date.now();
+    if (!onProgress || (pct === told && at - toldAt < 1000)) return;
+    told = pct; toldAt = at;
+    onProgress(pct, { done: received, total });
+  };
 
   if (res.body && typeof res.body.getReader === 'function') {
     const reader = res.body.getReader();
@@ -96,7 +103,7 @@ async function downloadFile(fetchFn, url, destTmp, { onProgress, signal } = {}) 
         received += buf.length;
         if (received > MAX_DOWNLOAD_BYTES) throw new Error(t('Arquivo da release excedeu o limite.'));
         hash.update(buf);
-        if (onProgress && total > 0) onProgress(Math.min(100, Math.round((received / total) * 100)));
+        tell();
         yield buf;
       }
     };
@@ -112,7 +119,7 @@ async function downloadFile(fetchFn, url, destTmp, { onProgress, signal } = {}) 
     if (received > MAX_DOWNLOAD_BYTES) throw new Error(t('Arquivo da release excedeu o limite.'));
     hash.update(buf);
     await fsp.writeFile(destTmp, buf);
-    if (onProgress) onProgress(100);
+    if (onProgress) onProgress(100, { done: received, total: received });
   }
   return { bytes: received, sha256: hash.digest('hex') };
 }
@@ -197,13 +204,17 @@ function createRecompUpdater({
   onProgress = () => {},
   onDone = () => {},
   log = () => {},
-  now = Date.now
+  now = Date.now,
+  holdMs = 4000 // de quanto em quanto tempo a fila parada confere se o jogo fechou
 } = {}) {
   const own = (recomp && recomp.own) || createRecompOwn({ dataDir, log, isLauncherRunning, now });
   const dlDir = dataDir ? path.join(dataDir, 'recomp-downloads') : '';
   let running = false;
   let working = ''; // o jogo cujos arquivos estão sendo mexidos agora: ele não abre enquanto isso
   let cancelFlag = false;
+  const waiting = []; // a fila (docs/DOWNLOADS-RECOMPS-PLAN.md): o que ainda não começou
+  let active = null;
+  let holdTimer = null;
   let activeChild = null;
   let activeAbort = null;
   let status = {
@@ -214,11 +225,18 @@ function createRecompUpdater({
     queueTotal: 0,
     pct: 0,
     message: '',
-    results: []
+    results: [],
+    bytesDone: 0,
+    bytesTotal: 0,
+    bytesPerSec: 0,
+    waiting: [], // [{ id, title }] na ordem em que vão rodar
+    held: false, // esperando o jogo aberto fechar
+    finished: [] // desde que o app abriu: [{ id, title, ok, version, compiled, note, error }]
   };
 
   function emit(patch) {
-    status = { ...status, ...patch };
+    if (patch.phase && patch.phase !== 'downloading') patch = { bytesDone: 0, bytesTotal: 0, bytesPerSec: 0, ...patch };
+    status = { ...status, ...patch, waiting: waiting.map(x => ({ id: x.id, title: x.title })) };
     try { onProgress({ ...status }); } catch (e) { log('[fork:recomp-updater] onProgress:', e.message); }
   }
 
@@ -353,7 +371,6 @@ function createRecompUpdater({
 
   // O jogo aberto por fora do Orbitals, ou o RecompLauncher compilando: dois programas na mesma pasta estragam o jogo.
   async function checkFree(game) {
-    if (isGameRunning()) throw new Error(t('Feche o jogo antes de atualizar ou recompilar.'));
     let list = [];
     try { list = await processPaths(); }
     catch (e) { log('[fork:recomp-updater] não deu para ver os programas abertos:', e.message); }
@@ -400,7 +417,6 @@ function createRecompUpdater({
       first = await own.startBuild(game, copy); // o instalador apaga o próprio registro no começo: o nosso conserta depois
     }
     if (cancelFlag) throw new Error(t('Compilação cancelada.'));
-    if (isGameRunning()) throw new Error(t('Feche o jogo antes de atualizar ou recompilar.'));
     emit({ phase: 'compiling', current: { id: game.id, title: game.title }, pct: 0, message: 'Iniciando compilação…' });
     try {
       await runCompile(cmd, game);
@@ -440,9 +456,10 @@ function createRecompUpdater({
 
     try {
       emit({ phase: 'downloading', current: { id: game.id, title: game.title }, pct: 0, message: `Baixando ${asset.name}…` });
+      const t0 = now();
       const dl = await downloadFile(fetchFn, asset.url, zipTmp, {
         signal: activeAbort.signal,
-        onProgress: pct => emit({ phase: 'downloading', current: { id: game.id, title: game.title }, pct, message: `Baixando ${asset.name} (${pct}%)` })
+        onProgress: (pct, b) => emit({ phase: 'downloading', current: { id: game.id, title: game.title }, pct, bytesDone: b.done, bytesTotal: b.total, bytesPerSec: now() - t0 > 500 ? Math.round(b.done / ((now() - t0) / 1000)) : 0, message: `Baixando ${asset.name} (${pct}%)` })
       });
       activeAbort = null;
 
@@ -479,6 +496,7 @@ function createRecompUpdater({
       if (cancelFlag) throw new Error(t('Atualização cancelada.'));
       // o download demora: o jogo pode ter aberto, e o RecompLauncher pode ter mexido no mesmo jogo
       await checkFree(game);
+      if (cancelFlag) throw new Error(t('Atualização cancelada.'));
       const inLib = await libraryEntry(recomp.file, game.key);
       if (!inLib) throw new Error(t('O jogo não está mais na biblioteca do RecompLauncher; nada foi trocado.'));
       if (game.tag && inLib.tag.trim().slice(0, 60) !== (game.libTag || game.tag)) throw new Error(t('O RecompLauncher acabou de mexer neste jogo; nada foi trocado. Tente de novo.'));
@@ -530,124 +548,146 @@ function createRecompUpdater({
 
   const wants = (game, opts) => (typeof opts.compile === 'boolean' ? opts.compile : !game.rebuild || game.rebuild.on);
 
-  async function updateOne(id, opts = {}) {
-    if (running) throw new Error(t('Já há uma atualização de recompilação em andamento.'));
-    if (isGameRunning()) throw new Error(t('Feche o jogo antes de atualizar ou recompilar.'));
-    const isManual = String(id || '').startsWith('rm-');
-    if (isManual) {
+  // ---------- a fila: um por vez, na ordem dos pedidos (docs/DOWNLOADS-RECOMPS-PLAN.md) ----------
+  const isManual = id => id.startsWith('rm-');
+  const titleOf = id => {
+    const g = isManual(id) ? recompManual && recompManual.entries().find(x => x.id === id) : recomp && recomp.info(id);
+    return (g && g.title) || '';
+  };
+
+  async function work(item) {
+    if (isManual(item.id)) {
       if (!recompManual) throw new Error(t('Pastas manuais indisponíveis.'));
-      running = true; cancelFlag = false;
-      try {
-        emit({ running: true, phase: 'extracting', queueIndex: 1, queueTotal: 1, pct: 0, message: 'Extraindo versão nova…', results: [] });
-        const r = await recompManual.apply(id);
-        const res = { id, title: r.title, ok: true, version: r.version, compiled: false };
-        emit({ running: false, phase: 'done', pct: 100, message: 'Concluído', results: [res] });
-        return res;
-      } catch (e) {
-        emit({ running: false, phase: 'error', message: e.message });
-        throw e;
-      } finally { running = false; working = ''; }
+      emit({ phase: 'extracting', message: 'Extraindo versão nova…' });
+      working = item.id;
+      const r = await recompManual.apply(item.id);
+      return { ...r, id: item.id, ok: true, compiled: false };
     }
-
-    running = true; cancelFlag = false; // antes de reler a biblioteca: um segundo pedido nessa espera rodaria junto
-    try {
-      // o RecompLauncher atualiza sozinho: lê a biblioteca dele agora, senão a tela oferece uma versão que já está instalada
-      if (recomp) await recomp.refresh({ force: true });
-      const game = recomp ? recomp.info(id) : null;
-      if (!game) throw new Error(t('Este jogo não está mais na biblioteca do RecompLauncher.'));
-      if (!game.update) return { id: game.id, title: game.title, ok: true, version: game.version || game.tag, alreadyLatest: true };
-      return await single(game, 'downloading', () => updateSingleLauncherGame(game, { compile: wants(game, opts) }), 1);
-    } finally { running = false; working = ''; }
-  }
-
-  // "Recompilar agora": a mesma versão do pacote, construída de novo
-  async function rebuildOne(id) {
-    if (running) throw new Error(t('Já há uma atualização de recompilação em andamento.'));
-    if (isGameRunning()) throw new Error(t('Feche o jogo antes de atualizar ou recompilar.'));
-    running = true; cancelFlag = false;
-    try {
-      if (recomp) await recomp.refresh({ force: true });
-      const game = recomp ? recomp.info(id) : null;
+    // o RecompLauncher atualiza sozinho: lê a biblioteca dele agora, senão a tela oferece uma versão que já está instalada
+    if (recomp) await recomp.refresh({ force: true });
+    if (cancelFlag) throw new Error(t('Atualização cancelada.'));
+    const game = recomp ? recomp.info(item.id) : null;
+    if (item.rebuild) {
+      // "Recompilar agora": a mesma versão do pacote, construída de novo
       if (!game || !game.rebuild) throw new Error(t('Este jogo não tem o que recompilar.'));
-      return await single(game, 'compiling', async () => {
-        working = game.id;
-        if (!(await build(game, game.tag))) throw new Error(t('Este jogo não tem o que recompilar.'));
-        await recomp.refresh({ force: true });
-        return { id: game.id, title: game.title, ok: true, version: game.tag, compiled: true, skippedCompile: '' };
-      }, 0);
-    } finally { running = false; working = ''; }
+      emit({ phase: 'compiling' });
+      working = game.id;
+      if (!(await build(game, game.tag))) throw new Error(t('Este jogo não tem o que recompilar.'));
+      await recomp.refresh({ force: true });
+      return { id: game.id, title: game.title, ok: true, version: game.tag, compiled: true, skippedCompile: '' };
+    }
+    if (!game) throw new Error(t('Este jogo não está mais na biblioteca do RecompLauncher.'));
+    if (!game.update) return { id: game.id, title: game.title, ok: true, version: game.version || game.tag, alreadyLatest: true };
+    return updateSingleLauncherGame(game, { compile: wants(game, item.opts) });
   }
 
-  async function single(game, phase, work, updated) {
+  const finishedWith = (id, entry) => [...(entry ? [entry] : []), ...status.finished.filter(x => x.id !== id)].slice(0, 20);
+  // aviso na central de quem pediu um jogo só; o Atualizar todas avisa uma vez no fim
+  function announce(summary) { try { onDone(summary); } catch (e) { log('[fork:recomp-updater] onDone:', e.message); } }
+
+  async function runItem(item) {
     const t0 = now();
     try {
-      emit({ running: true, phase, current: { id: game.id, title: game.title }, queueIndex: 1, queueTotal: 1, pct: 0, message: 'Preparando…', results: [] });
-      const res = await work();
-      emit({ running: false, phase: 'done', pct: 100, message: 'Concluído', results: [res] });
-      try { onDone({ results: [res], updated, compiled: res.compiled ? 1 : 0, failed: 0 }); } catch (e) { log('[fork:recomp-updater] onDone:', e.message); }
-      return res;
+      const res = await work(item);
+      item.result = res;
+      emit({ finished: res.alreadyLatest ? finishedWith(item.id) : finishedWith(item.id, { id: res.id, title: res.title, ok: true, version: res.version || '', compiled: !!res.compiled, rebuilt: !!item.rebuild, note: res.skippedCompile || '' }), results: [...status.results, res] });
+      if (item.solo && !res.alreadyLatest) announce({ results: [res], updated: item.rebuild ? 0 : 1, compiled: res.compiled ? 1 : 0, failed: 0 });
+      item.done(res);
     } catch (e) {
-      emit({ running: false, phase: 'error', message: e.message });
-      // quem pediu pode não estar mais na tela do jogo (e o menu já disse que segue em segundo plano): o motivo vai para a central
-      if (!cancelFlag && now() - t0 > 2500) {
-        try { onDone({ results: [{ id: game.id, title: game.title, ok: false, error: e.message }], updated: 0, compiled: 0, failed: 1 }); } catch (e2) { log('[fork:recomp-updater] onDone:', e2.message); }
+      if (cancelFlag) e.canceled = true;
+      else {
+        log('[fork:recomp-updater] falha em', item.title || item.id, ':', e.message);
+        const res = { id: item.id, title: item.title, ok: false, error: e.message };
+        emit({ finished: finishedWith(item.id, { ...res, rebuilt: !!item.rebuild }), results: [...status.results, res] });
+        // quem pediu pode não estar mais na tela do jogo (e o menu já disse que segue em segundo plano): o motivo vai para a central
+        if (item.solo && now() - t0 > 2500) announce({ results: [res], updated: 0, compiled: 0, failed: 1 });
       }
-      throw e;
+      item.fail(e);
     }
+  }
+
+  async function pump() {
+    if (active) return;
+    clearTimeout(holdTimer); holdTimer = null;
+    let ran = false;
+    while (waiting.length) {
+      if (isGameRunning()) { // D3: o que estava em andamento terminou; os próximos esperam o jogo fechar
+        emit({ running: true, held: true, phase: 'waiting', current: null, pct: 0, message: '' });
+        holdTimer = setTimeout(pump, holdMs);
+        return;
+      }
+      active = waiting.shift();
+      running = true; cancelFlag = false; ran = true;
+      if (!status.running) status = { ...status, results: [], queueIndex: 0 };
+      emit({ running: true, held: false, phase: 'starting', current: { id: active.id, title: active.title }, pct: 0, message: 'Preparando…', queueIndex: status.queueIndex + 1, queueTotal: status.queueIndex + 1 + waiting.length });
+      await runItem(active);
+      running = false; working = ''; active = null; activeChild = null; activeAbort = null;
+    }
+    const last = status.results[status.results.length - 1];
+    if (ran || status.running) emit({ running: false, held: false, phase: last && !last.ok ? 'error' : 'done', pct: 100, message: last && !last.ok ? last.error : 'Concluído' });
+  }
+
+  // O mesmo jogo pedido de novo conta um só. Atualizar e recompilar na fila viram um: baixa e compila.
+  function enqueue(id, extra) {
+    const key = String(id || ''), rebuild = !!extra.rebuild;
+    const same = waiting.find(x => x.id === key) || (active && !cancelFlag && active.id === key && active.rebuild === rebuild ? active : null);
+    if (same) {
+      if (same !== active && same.rebuild !== rebuild) { same.rebuild = false; same.opts = { compile: true }; }
+      if (extra.solo === false) same.solo = false;
+      return same.promise;
+    }
+    const item = { id: key, title: titleOf(key), opts: {}, rebuild: false, solo: true, ...extra };
+    item.promise = new Promise((ok, no) => { item.done = ok; item.fail = no; });
+    item.promise.catch(() => {}); // quem pediu pode já ter saído da tela
+    waiting.push(item);
+    return item.promise;
+  }
+  function start() {
+    if (active) emit({ queueTotal: status.queueIndex + waiting.length });
+    else pump().catch(e => log('[fork:recomp-updater] fila:', e.message));
+  }
+
+  async function updateOne(id, opts = {}) { const p = enqueue(id, { opts }); start(); return p; }
+  async function rebuildOne(id) { const p = enqueue(id, { rebuild: true }); start(); return p; }
+
+  // O que dá para atualizar agora, do RecompLauncher e das pastas da pessoa
+  function pending() {
+    const rl = recomp ? recomp.entries() : [];
+    return [...rl, ...(recompManual ? recompManual.entries(rl) : [])].filter(g => g.update);
   }
 
   async function updateAll(opts = {}) {
-    if (running) throw new Error(t('Já há uma atualização de recompilação em andamento.'));
-    if (isGameRunning()) throw new Error(t('Feche o jogo antes de atualizar ou recompilar.'));
     // o jogo de fora do pacote só atualiza compilando: sem a escolha, fica para o botão da página dele
-    const rlGames = recomp ? recomp.entries().filter(g => g.update && !(g.outside && g.outside.kind && !wants(g, opts))) : [];
-    const manGames = recompManual ? recompManual.entries(rlGames).filter(g => g.update) : [];
-    const queue = [
-      ...rlGames.map(g => ({ kind: 'launcher', game: g })),
-      ...manGames.map(g => ({ kind: 'manual', game: g }))
-    ];
-    if (!queue.length) return { ok: true, updated: 0, compiled: 0, failed: 0, results: [] };
-
-    running = true; cancelFlag = false;
-    const results = [];
-    try {
-      for (let i = 0; i < queue.length; i++) {
-        if (cancelFlag || isGameRunning()) break;
-        const item = queue[i];
-        emit({ running: true, queueIndex: i + 1, queueTotal: queue.length, current: { id: item.game.id, title: item.game.title }, pct: 0, results: results.slice() });
-        try {
-          if (item.kind === 'manual') {
-            emit({ phase: 'extracting', message: `Extraindo ${item.game.title}…` });
-            const r = await recompManual.apply(item.game.id);
-            results.push({ id: item.game.id, title: r.title, ok: true, version: r.version, compiled: false });
-          } else {
-            const r = await updateSingleLauncherGame(item.game, { compile: wants(item.game, opts) });
-            results.push(r);
-          }
-        } catch (e) {
-          log('[fork:recomp-updater] falha em', item.game.title, ':', e.message);
-          results.push({ id: item.game.id, title: item.game.title, ok: false, error: e.message });
-        }
-        working = '';
-      }
-      const updated = results.filter(r => r.ok).length;
-      const compiled = results.filter(r => r.ok && r.compiled).length;
-      const failed = results.filter(r => !r.ok).length;
-      const summary = { ok: failed === 0, updated, compiled, failed, canceled: cancelFlag, results };
-      emit({ running: false, phase: 'done', pct: 100, message: `${updated} atualizada(s)`, results });
-      try { onDone(summary); } catch (e) { log('[fork:recomp-updater] onDone:', e.message); }
-      return summary;
-    } finally {
-      running = false; working = '';
-      activeChild = null;
-      activeAbort = null;
-    }
+    const list = pending().filter(g => !(g.outside && g.outside.kind && !wants(g, opts)));
+    if (!list.length) return { ok: true, updated: 0, compiled: 0, failed: 0, results: [] };
+    const asked = list.map(g => enqueue(g.id, { opts, title: g.title, solo: false }));
+    start();
+    const ends = await Promise.allSettled(asked), results = [];
+    let canceled = false;
+    ends.forEach((x, i) => {
+      if (x.status === 'fulfilled') results.push(x.value);
+      else if (x.reason && x.reason.canceled) canceled = true;
+      else results.push({ id: list[i].id, title: list[i].title, ok: false, error: (x.reason && x.reason.message) || '' });
+    });
+    const failed = results.filter(r => !r.ok).length;
+    const summary = { ok: failed === 0, updated: results.filter(r => r.ok && !r.alreadyLatest).length, compiled: results.filter(r => r.ok && r.compiled).length, failed, canceled, results };
+    announce(summary);
+    return summary;
   }
 
-  function cancel() {
-    cancelFlag = true;
-    if (activeAbort) activeAbort.abort();
-    killTree(activeChild);
+  // Sem id: para tudo (Configurações e fechar o app). Com id: só aquele jogo, e a fila segue.
+  function cancel(id = '') {
+    const key = String(id || '');
+    for (const item of waiting.filter(x => !key || x.id === key)) {
+      waiting.splice(waiting.indexOf(item), 1);
+      item.fail(Object.assign(new Error(t('Atualização cancelada.')), { canceled: true }));
+    }
+    if (active && (!key || active.id === key)) {
+      cancelFlag = true;
+      if (activeAbort) activeAbort.abort();
+      killTree(activeChild);
+    } else if (!active && !waiting.length) pump().catch(e => log('[fork:recomp-updater] fila:', e.message));
+    emit({});
     return { ok: true };
   }
 
@@ -656,6 +696,7 @@ function createRecompUpdater({
     updateAll,
     rebuildOne,
     cancel,
+    pending,
     isWorkingOn: id => running && !!working && working === String(id || ''),
     getStatus: () => ({ ...status })
   };

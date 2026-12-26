@@ -1655,7 +1655,16 @@ function registerIpc() {
     return recompUpdater.updateAll(typeof p.compile === 'boolean' ? { compile: p.compile } : {});
   });
   handle('fork:recomp:updateStatus', () => (recompUpdater ? recompUpdater.getStatus() : { running: false, phase: 'idle' }));
-  handle('fork:recomp:updateCancel', () => (recompUpdater ? recompUpdater.cancel() : { ok: false }));
+  handle('fork:recomp:updateCancel', o => (recompUpdater ? recompUpdater.cancel(str(obj(o).id, 200)) : { ok: false }));
+  // Aba Downloads: o que dá para atualizar e a fila; com check, relê as pastas e pergunta ao GitHub o que já venceu
+  handle('fork:recomp:downloads', async o => {
+    if (!recompUpdater) return { pending: [], status: null };
+    const check = obj(o).check === true;
+    if (check && recompManual) await recompManual.scan();
+    if (recomp) { await recomp.refresh(); if (check) await recomp.checkRemote(); }
+    const pending = recompUpdater.pending().map(g => ({ id: g.id, title: g.title, version: g.version || g.tag || '', latest: g.latest, manual: g.id.startsWith('rm-'), compiles: !!(g.rebuild && g.rebuild.on), missing: ((g.rebuild && g.rebuild.on && (g.rebuild.missing || [])[0]) || {}).label || '' }));
+    return { pending, status: recompUpdater.getStatus() };
+  });
   // Recompilar agora, a escolha por jogo e o arquivo original que falta (docs/RECOMP-SEM-LAUNCHER-PLAN.md): o jogo e a
   // entrada chegam por id e são conferidos na biblioteca; o caminho só sai da janela de escolha do Windows
   const recompGameOf = o => {
@@ -1693,7 +1702,7 @@ function registerIpc() {
   });
   handle('fork:recomp:removeDir', o => recompManual.removeDir(str(obj(o).dir, 1000)).then(dirs => ({ dirs })));
   // "Extrair e trocar" / "Desfazer": the game by id and the swap by index; every path comes from main's own scan
-  handle('fork:recomp:applyManual', o => recompManual.apply(str(obj(o).id, 200)));
+  handle('fork:recomp:applyManual', o => (recompUpdater || { updateOne: recompManual.apply }).updateOne(str(obj(o).id, 200)));
   handle('fork:recomp:undoManual', o => recompManual.undo(Number(obj(o).index)));
   // [FORK] Multi conta: accounts and switching (slice 1). Ids and names are checked again in profiles.js.
   handle('fork:profiles:list', () => profiles.list());

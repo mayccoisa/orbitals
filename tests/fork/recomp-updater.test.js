@@ -308,7 +308,7 @@ test('jogo que o RecompLauncher já atualizou: relê a biblioteca e responde a v
   assert.deepEqual([r.ok, r.alreadyLatest, r.version, leu, baixou], [true, true, '2', 1, 0]);
 });
 
-test('segundo pedido enquanto relê a biblioteca é recusado, e a trava solta no fim', async () => {
+test('segundo pedido enquanto relê a biblioteca entra na fila, e o repetido conta um só', async () => {
   const g = { id: 'recomp-jogo', key: 'jogo', title: 'Jogo', version: '2', update: false };
   let soltar;
   const u = createRecompUpdater({
@@ -317,10 +317,14 @@ test('segundo pedido enquanto relê a biblioteca é recusado, e a trava solta no
   });
   const um = u.updateOne('recomp-jogo', {});
   while (!soltar) await new Promise(r => setTimeout(r, 2));
-  await assert.rejects(u.updateOne('recomp-outro', {}), /em andamento/);
-  await assert.rejects(u.updateAll({}), /em andamento/);
-  soltar();
+  const outro = u.updateOne('recomp-outro', {}), repetido = u.updateOne('recomp-jogo', {});
+  assert.deepEqual(u.getStatus().waiting.map(x => x.id), ['recomp-outro']);
+  soltar(); soltar = null;
   assert.equal((await um).alreadyLatest, true);
+  assert.equal(await repetido, await um);
+  while (!soltar) await new Promise(r => setTimeout(r, 2));
+  soltar();
+  assert.equal((await outro).ok, true);
   const dois = u.updateOne('recomp-jogo', {});
   await new Promise(r => setTimeout(r, 20)); soltar();
   assert.equal((await dois).ok, true);

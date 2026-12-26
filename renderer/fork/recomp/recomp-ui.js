@@ -75,6 +75,7 @@ window.FORK_RECOMP = (() => {
       let unsub = null;
       if (a.onRecompUpdateProgress) {
         unsub = a.onRecompUpdateProgress(st => {
+          if (st && (st.waiting || []).some(x => x.id === id)) { tell(id, st.held ? t('Espera o jogo aberto fechar') : t('Na fila')); return; }
           if (!st || !st.current || st.current.id !== id) return;
           if (st.phase === 'downloading') tell(id, t('Baixando {pct}%…', { pct: st.pct || 0 }));
           else if (st.phase === 'extracting') tell(id, t('Extraindo atualização…'));

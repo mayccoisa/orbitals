@@ -138,10 +138,20 @@
 .fkdl-title-line {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
   gap: 12px;
 }
+/* De onde vem: Steam ou Recompilação */
+.fkdl-src {
+  flex: none;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: rgba(243, 239, 232, 0.1);
+  font-size: var(--fkc-caption, 12px);
+  font-weight: 500;
+  color: var(--fkc-ink-2, rgba(243, 239, 232, 0.72));
+}
 .fkdl-title {
+  min-width: 0;
   font-size: var(--fkc-label, 17px);
   font-weight: 500;
   line-height: 1.25;
@@ -150,6 +160,7 @@
   text-overflow: ellipsis;
 }
 .fkdl-pct {
+  margin-left: auto;
   font-size: var(--fkc-label, 17px);
   font-weight: 600;
   font-variant-numeric: tabular-nums;

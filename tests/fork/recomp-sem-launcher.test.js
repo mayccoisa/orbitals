@@ -36,7 +36,7 @@ async function montar({ entry = {}, pkg = {}, zip = {}, fora = null, aberto = fa
   await recomp.refresh();
   const manual = { entries: () => [], apply: async () => null };
   const updater = createRecompUpdater({
-    recomp, recompManual: manual, dataDir: data, isGameRunning: () => st.jogando, processPaths: async () => { if (st.aoOlhar) st.aoOlhar(); return st.programas; },
+    holdMs: 5, onDone: () => { st.avisos = (st.avisos || 0) + 1; }, recomp, recompManual: manual, dataDir: data, isGameRunning: () => st.jogando, processPaths: async () => { if (st.aoOlhar) st.aoOlhar(); return st.programas; },
     fetchFn: async () => ({ ok: true, url: URL_ZIP, headers: { get: () => '3' }, arrayBuffer: async () => Buffer.from('zip') }),
     extract: async (_z, w) => { put(w, zip); return { root: w }; },
     spawnFn: (bin, argv, opts) => {
@@ -48,9 +48,9 @@ async function montar({ entry = {}, pkg = {}, zip = {}, fora = null, aberto = fa
   });
   const lib = () => JSON.parse(fs.readFileSync(path.join(root, 'library.json'), 'utf8')).installed.jogo;
   const mexerLib = fn => { const f = path.join(root, 'library.json'), j = JSON.parse(fs.readFileSync(f, 'utf8')); fn(j.installed.jogo, j); fs.writeFileSync(f, JSON.stringify(j)); };
-  return { manual, base, dir, dk, data, recomp, updater, st, lib, mexerLib, jogo: () => recomp.info('rl-jogo'), ler: f => fs.readFileSync(path.join(dir, f), 'utf8'), fim: () => { recomp.stop(); fs.rmSync(base, { recursive: true, force: true }); } };
+  return { manual, base, dir, dk, data, recomp, updater, st, lib, mexerLib, jogo: () => recomp.info('rl-jogo'), ler: f => fs.readFileSync(path.join(dir, f), 'utf8'), fim: () => { recomp.stop(); fs.rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }); } };
 }
-const caso = (nome, opts, fn) => test(nome, async () => { const c = await montar(opts); try { await fn(c); } finally { c.fim(); } });
+const caso = (nome, opts, fn) => test(nome, async () => { const c = await montar(opts); try { await fn(c); } finally { c.st.jogando = false; c.updater.cancel(); c.fim(); } }); // sem isto, uma falha com o jogo "aberto" deixa a fila esperando e o arquivo nunca termina
 
 caso('RecompLauncher aberto: atualiza, não toca no library.json, e passa para lá quando ele fecha', { aberto: true, zip: { 'jogo.exe': 'v2', 'novo.dll': 'x' } }, async c => {
   const antes = JSON.stringify(c.lib());
@@ -177,10 +177,84 @@ caso('arquivo original que falta: diz qual, e o que a pessoa apontar passa a val
   assert.deepEqual(c.st.rodou[0].argv, [`--game=${__filename}`]);
 });
 
-caso('com jogo aberto nada recompila', { entry: { setup_inputs: { game: __filename } }, pkg: comReceita }, async c => {
+const respiro = (ms = 40) => new Promise(r => setTimeout(r, ms));
+/** Espera acontecer, não um tempo fixo: com o PC cheio, 80 ms não bastavam. */
+const ate = async f => { for (let i = 0; i < 2000 && !f(); i++) await respiro(5); };
+const parada = c => ate(() => c.updater.getStatus().held);
+caso('com jogo aberto o pedido espera na fila e roda quando ele fecha', { entry: { setup_inputs: { game: __filename } }, pkg: comReceita }, async c => {
   c.st.jogando = true;
-  await assert.rejects(c.updater.rebuildOne('rl-jogo'), /Feche o jogo/);
-  assert.equal(c.st.rodou.length, 0);
+  const p = c.updater.rebuildOne('rl-jogo');
+  await parada(c);
+  const s = c.updater.getStatus();
+  assert.deepEqual([c.st.rodou.length, s.held, s.running, s.current, s.waiting], [0, true, true, null, [{ id: 'rl-jogo', title: 'Jogo' }]]);
+  c.st.jogando = false;
+  await p;
+  assert.equal(c.st.rodou.length, 1);
+  await ate(() => !c.updater.getStatus().running);
+  assert.deepEqual([c.updater.getStatus().held, c.updater.getStatus().running], [false, false]);
+});
+
+caso('cancelar o que espera o jogo fechar esvazia a fila', { entry: { setup_inputs: { game: __filename } }, pkg: comReceita }, async c => {
+  c.st.jogando = true;
+  const p = c.updater.rebuildOne('rl-jogo');
+  await parada(c);
+  c.updater.cancel('rl-jogo');
+  await assert.rejects(p, /cancelada/);
+  c.st.jogando = false;
+  await respiro();
+  const s = c.updater.getStatus();
+  assert.deepEqual([c.st.rodou.length, s.running, s.held, s.waiting, s.finished], [0, false, false, [], []]);
+});
+
+caso('jogo aberto no meio: o recomp em andamento termina e o próximo espera', { zip: { 'jogo.exe': 'v2' } }, async c => {
+  c.manual.entries = () => [{ id: 'rm-b', title: 'B', update: true }];
+  let aplicou = 0;
+  c.manual.apply = async () => { aplicou++; return { title: 'B', version: '2' }; };
+  c.st.aoOlhar = () => { c.st.jogando = true; };
+  const todos = c.updater.updateAll();
+  await parada(c);
+  assert.equal(c.ler('jogo.exe'), 'v2', 'o que estava em andamento terminou com o jogo aberto');
+  assert.deepEqual([aplicou, c.updater.getStatus().held, c.updater.getStatus().waiting.map(x => x.id)], [0, true, ['rm-b']]);
+  c.st.jogando = false;
+  assert.equal((await todos).updated, 2);
+  assert.deepEqual(c.updater.getStatus().finished.map(x => x.id), ['rm-b', 'rl-jogo']);
+});
+
+caso('Recompilar agora com a atualização na fila: um pedido só, que baixa e compila', { entry: { setup_inputs: { game: __filename }, rebuild_after_update: false }, pkg: comReceita, zip: { 'jogo.exe': 'v2', ...comReceita } }, async c => {
+  c.st.jogando = true;
+  const um = c.updater.updateOne('rl-jogo'), dois = c.updater.rebuildOne('rl-jogo');
+  await parada(c);
+  assert.equal(c.updater.getStatus().waiting.length, 1);
+  c.st.jogando = false;
+  assert.equal((await um).compiled, true);
+  assert.equal(await dois, await um);
+  assert.equal(c.ler('jogo.exe'), 'v2');
+});
+
+caso('pedir de novo o jogo que está sendo cancelado entra na fila', { zip: { 'jogo.exe': 'v2' } }, async c => {
+  let outra = null;
+  c.st.aoOlhar = () => { c.st.aoOlhar = null; c.updater.cancel(); outra = c.updater.updateOne('rl-jogo'); };
+  await assert.rejects(c.updater.updateOne('rl-jogo'), /cancelada/);
+  assert.equal((await outra).version, 'v2');
+});
+
+caso('Atualizar todas com um jogo já pedido: um aviso só', { zip: { 'jogo.exe': 'v2' } }, async c => {
+  c.st.jogando = true;
+  c.updater.updateOne('rl-jogo');
+  const todos = c.updater.updateAll();
+  c.st.jogando = false;
+  await todos;
+  assert.equal(c.st.avisos, 1);
+});
+
+caso('cancelar um jogo só: a fila segue com o próximo', { zip: { 'jogo.exe': 'v2' } }, async c => {
+  c.manual.entries = () => [{ id: 'rm-b', title: 'B', update: true }];
+  c.manual.apply = async () => ({ title: 'B', version: '2' });
+  c.st.aoOlhar = () => c.updater.cancel('rl-jogo');
+  const um = c.updater.updateOne('rl-jogo'), dois = c.updater.updateOne('rm-b');
+  await assert.rejects(um, /cancelada/);
+  assert.equal((await dois).version, '2');
+  assert.equal(c.ler('jogo.exe'), 'v1');
 });
 
 test('receita: opção em duas partes sai inteira, obrigatório falta, e o que não conhecemos não roda', () => {
@@ -219,11 +293,9 @@ caso('jogo já jogado sem saves na pasta: nada recompila', { ...DKV, entry: { ta
   assert.equal(c.st.rodou.length, 0);
 });
 
-caso('cancelar durante a cópia dos saves, ou abrir o jogo nessa hora, não deixa compilar', DKV, async c => {
+caso('cancelar durante a cópia dos saves não deixa compilar', DKV, async c => {
   c.st.aoOlhar = () => { c.st.aoOlhar = null; c.updater.cancel(); };
   await assert.rejects(c.updater.updateOne('rl-jogo'), /cancelada/);
-  c.st.aoOlhar = () => { c.st.jogando = true; };
-  await assert.rejects(c.updater.updateOne('rl-jogo'), /Feche o jogo/);
   assert.equal(c.st.rodou.length, 0);
 });
 
