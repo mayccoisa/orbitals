@@ -275,6 +275,10 @@ contextBridge.exposeInMainWorld('boxshelf', {
     achievementsSummaryMap: () => call('fork:achievements:summaryMap'),
     achievementsSaveSettings: patch => call('fork:achievements:settings', patch || {}),
     achievementsRefresh: id => call('fork:achievements:refresh', { id: String(id || '') }),
+    raEstado: () => call('fork:ra:estado'), // [FORK] RetroAchievements por perfil
+    raSalvar: c => call('fork:ra:salvar', { user: String((c && c.user) || ''), key: String((c && c.key) || '') }),
+    raImportar: o => call('fork:ra:importar', { escolher: !!(o && o.escolher) }),
+    onRaChanged: fn => { const h = () => fn(); ipcRenderer.on('fork:ra:changed', h); return () => ipcRenderer.removeListener('fork:ra:changed', h); },
     achievementsSyncLibrary: () => call('fork:achievements:sync'),
     achievementsImport: o => call('fork:achievements:import', o || {}),
     achievementsPreview: (type, settings) => call('fork:achievements:preview', { type: String(type || ''), settings: settings && typeof settings === 'object' ? settings : undefined }),

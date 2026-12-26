@@ -43,6 +43,21 @@ Module._load = function (req, parent, isMain) {
     m.createRecompLauncher = opts => orig({ ...opts, isLauncherRunning: async () => true });
     m.__e2e = true;
   }
+  // RetroAchievements: a suíte nunca lê o Playnite de quem roda, e o site é o falso do caso (abaixo)
+  if (m && !m.__e2e && typeof m.pastasDoPlaynite === 'function') { m.pastasDoPlaynite = async () => (global.__e2eRa && global.__e2eRa.playnite) || []; m.__e2e = true; }
   return m;
+};
+// O retroachievements.org: com global.__e2eRa ligado responde o caso; sem ele, a suíte não chega no site.
+const https = require('https'), httpsGet = https.get;
+https.get = function (u, o, cb) {
+  if (typeof u !== 'string' || !u.startsWith('https://retroachievements.org/')) return httpsGet.apply(this, arguments);
+  const url = new URL(u), res = new (require('events'))(), req = new (require('events'))();
+  Object.assign(req, { setTimeout() {}, destroy() {} }); Object.assign(res, { resume() {}, setEncoding() {} });
+  setImmediate(() => {
+    if (!global.__e2eRa) return req.emit('error', new Error('RetroAchievements fechado na suíte'));
+    const [status, dado] = global.__e2eRa.responde(url.pathname.split('/').pop().replace('.php', ''), Object.fromEntries(url.searchParams));
+    res.statusCode = status; cb(res); res.emit('data', JSON.stringify(dado)); res.emit('end');
+  });
+  return req;
 };
 global.__e2eCache = Module._cache;

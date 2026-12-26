@@ -442,5 +442,7 @@ module.exports = {
   "1 jogo parece ser Fan Game": "1 game looks like a Fan Game",
   "{n} jogos parecem ser Fan Games": "{n} games look like Fan Games",
   "Abra para mover.": "Open to move.",
+  'Onde está o Playnite?': 'Where is Playnite?',
+  'Preencha usuário e chave primeiro': 'Fill in the username and key first',
   "Jogo não encontrado.": "Game not found."
 };

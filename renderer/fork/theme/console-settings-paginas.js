@@ -70,6 +70,7 @@
         { section: 'RetroAchievements', id: 'sw:ra.enabled', cfg: 'ra.enabled', type: 'toggle', title: t('Conquistas do RetroAchievements'), sub: t('Desbloqueia conquistas nos jogos retrô'), on: ra.enabled !== false },
         { id: 'txt:ra.user', cfg: 'ra.user', type: 'link', title: t('Usuário'), sub: t('Seu nome de usuário no site'), val: ra.user || t('Não preenchido') },
         { id: 'txt:ra.key', cfg: 'ra.key', type: 'link', title: t('Chave da Web API'), sub: t('Fica guardada e nunca volta para a tela'), val: ra.key ? t('Salva') : t('Não preenchida') },
+        { id: 'raPlaynite', cfg: 'ra.playnite', type: 'action', title: t('Trazer do Playnite'), sub: t('Usa a conta que já está configurada no Playnite deste PC'), btn: busy.raPlaynite ? t('Trazendo…') : t('Trazer') },
         { id: 'raTest', cfg: 'ra.test', type: 'action', title: t('Testar conexão'), sub: busy.raMsg || 'Confere usuário e chave no site', btn: busy.raTest ? t('Testando…') : t('Testar') },
         { section: 'Steam', id: 'txt:steam.id', cfg: 'steam.id', type: 'link', title: 'SteamID64', sub: t('Número de 17 dígitos do seu perfil'), val: sd.steamId || t('Não preenchido') },
         { id: 'txt:steam.key', cfg: 'steam.key', type: 'link', title: t('Chave da Web API da Steam'), sub: t('Fica guardada e nunca volta para a tela'), val: sd.hasApiKey || sd.apiKey ? t('Salva') : t('Não preenchida') },

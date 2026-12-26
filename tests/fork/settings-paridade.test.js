@@ -12,7 +12,7 @@ const consoleSrc = R('theme/console-settings.js') + R('theme/console-settings-ro
 const desktopSrc = R('desktop/desktop-settings.js') + R('desktop/desktop-settings-lang.js') + R('desktop/desktop-settings-native.js');
 
 const ALIAS = {
-  'local.tagDrive': 'local.tagDriveAsFeature', steamPath: 'steam.path', raTest: 'ra.test', raSave: 'ra.save', raEmu: 'ra.emulators',
+  'local.tagDrive': 'local.tagDriveAsFeature', steamPath: 'steam.path', raTest: 'ra.test', raSave: 'ra.save', raPlaynite: 'ra.playnite', raEmu: 'ra.emulators',
   steamTest: 'steam.test', steamSave: 'steam.save', achImport: 'ach.import', recompOpen: 'recomp.open', recompPick: 'recomp.launcher',
   recompAdd: 'recomp.dirs', recompUpdAll: 'recomp.updateAll', 'recomp.': 'recomp.game', capDest: 'captures.destinationFolder', openMemcard: 'memcard.open', openMusic: 'music.open'
 };

@@ -139,8 +139,10 @@ function worker(task) {
   });
 }
 
-function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPath = () => '', getSteamCredentials = null, getEmulatorProgress = null, getRaShelfProgress = null, getCoverOptions = null, fileUrl = p => p, syncSaveMs = 5000, diagnostics = null, log = () => {}, onEvent = () => {}, fetchImpl = globalThis.fetch, watchMs = undefined, enrichDelayMs = 0 }) {
+function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPath = () => '', getSteamCredentials = null, getEmulatorProgress = null, getRaShelfProgress = null, getRaConta = () => '', getCoverOptions = null, fileUrl = p => p, syncSaveMs = 5000, diagnostics = null, log = () => {}, onEvent = () => {}, fetchImpl = globalThis.fetch, watchMs = undefined, enrichDelayMs = 0 }) {
   const stateFile = path.join(dataDir, 'achievements.json');
+  // [FORK] As do RetroAchievements têm arquivo próprio: são centenas de jogos, e a conquista da Steam no meio da partida não os regrava.
+  const raFile = path.join(dataDir, 'achievements-ra.json');
   const settingsFile = path.join(dataDir, 'achievements-settings.json');
   const artDir = path.join(dataDir, 'achievement-art');
   const icons = createIconCache({ dir: artDir, fetchImpl, log });
@@ -152,11 +154,12 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
     if (loaded) return;
     if (!loading) loading = (async () => {
       settings = cleanSettings(await fsx.readJson(settingsFile, {}));
-      const saved = await fsx.readJson(stateFile, { games: [] });
-      for (const g of (Array.isArray(saved.games) ? saved.games : []).slice(0, 10000)) {
+      const saved = await Promise.all([stateFile, raFile].map(f => fsx.readJson(f, { games: [] })));
+      for (const g of saved.flatMap(x => (x && Array.isArray(x.games) ? x.games : []).slice(0, 10000))) {
         if (!g || !g.key || !Array.isArray(g.achievements)) continue;
         games.set(text(g.key, 300), { ...g, achievements: g.achievements.slice(0, 20000).map(normalizeAchievement) });
       }
+      raMudou = (saved[0] && Array.isArray(saved[0].games) ? saved[0].games : []).some(g => g && eRa(g)); // de antes do arquivo próprio
       loaded = true;
       scheduleEnrich();
     })();
@@ -178,15 +181,23 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
     enrichTimer = setTimeout(() => enricher.run().catch(error => log('[fork:achievements] Enrich:', error.message)), delay);
     if (enrichTimer.unref) enrichTimer.unref();
   }
+  const eRa = g => g.provider === 'RetroAchievements';
+  let raMudou = false;
   function persist() {
-    serial = serial.catch(error => log('[fork:achievements] Previous write:', error.message)).then(() => fsx.writeJsonAtomic(stateFile, { version: 1, games: [...games.values()] }));
+    serial = serial.catch(error => log('[fork:achievements] Previous write:', error.message)).then(async () => {
+      if (raMudou) { raMudou = false; try { await fsx.writeJsonAtomic(raFile, { version: 1, games: [...games.values()].filter(eRa) }); } catch (error) { raMudou = true; throw error; } }
+      await fsx.writeJsonAtomic(stateFile, { version: 1, games: [...games.values()].filter(g => !eRa(g)) });
+    });
     return serial;
   }
+  // A conta do RetroAchievements é de cada perfil: o que é de outra conta fica guardado e não aparece.
+  const raConta = () => { const u = String(getRaConta() || '').trim().toLowerCase(); return u ? crypto.createHash('sha1').update(u).digest('hex').slice(0, 10) : ''; };
+  const visiveis = () => { const c = raConta(); return [...games.values()].filter(g => !g.raConta || g.raConta === c); };
   // Na sincronização, o arquivo inteiro (9 MB com 560 jogos) não é regravado a cada jogo, nem a tela refeita: de tempos em
   // tempos e no fim. Se o app fechar no meio, a próxima sincronização lê tudo de novo das mesmas fontes.
   let unsaved = false, savedAt = 0;
   async function commit(batch) {
-    if (batch && Date.now() - savedAt < syncSaveMs) { unsaved = true; return; }
+    if (batch && Date.now() - savedAt < (batch > 1 ? batch : syncSaveMs)) { unsaved = true; return; }
     unsaved = false;
     savedAt = Date.now();
     try { await persist(); } catch (error) { unsaved = true; throw error; } // o fim da sincronização tenta de novo
@@ -235,7 +246,7 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
   function findGame(id) {
     if (games.has(id)) return games.get(id);
     let best = null;
-    for (const g of games.values()) {
+    for (const g of visiveis()) {
       // O vínculo persistido já é suficiente, mesmo durante a primeira varredura da biblioteca.
       let exact = g.libraryId === id;
       if (!exact) { const match = libraryMatch(g); if (!match || match.item.id !== id) continue; exact = match.exact; }
@@ -278,7 +289,7 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
   async function list(options = {}) {
     await load();
     const query = text(options.search, 200).toLocaleLowerCase('pt-BR');
-    let items = [...games.values()].filter(g => (!settings.providers.length || settings.providers.includes(g.provider)) && (!options.provider || options.provider === g.provider));
+    let items = visiveis().filter(g => (!settings.providers.length || settings.providers.includes(g.provider)) && (!options.provider || options.provider === g.provider));
     items = uniqueGames(items); // o mesmo jogo na Steam e no histórico importado conta uma vez
     const summary = { games: items.length, earned: 0, total: 0, completed: 0, inProgress: 0, tiers: { platinum: 0, gold: 0, silver: 0, bronze: 0 } };
     for (const g of items) {
@@ -329,7 +340,7 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
   async function guideList({ title = '' } = {}) {
     await load();
     const name = text(title, 300).toLocaleLowerCase('pt-BR');
-    const g = (session && (games.get(session.key) || findGame(session.id))) || (name && uniqueGames([...games.values()]).find(x => x.title.toLocaleLowerCase('pt-BR') === name));
+    const g = (session && (games.get(session.key) || findGame(session.id))) || (name && uniqueGames(visiveis()).find(x => x.title.toLocaleLowerCase('pt-BR') === name));
     if (!g || !g.achievements.length) return null;
     const s = stats(g);
     return { title: g.title, total: s.total, earned: s.earned,
@@ -362,6 +373,7 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
         games.set(key, { key, provider: text(row.ProviderKey, 40), providerGameId: text(providerGameId, 200), playniteId: text(row.PlayniteGameId), title: text(row.GameName), total: Math.max(Number(row.TotalAchievements) || 0, achievements.length), updatedAt: timestamp(row.LastUpdatedUtc), iconRoot: path.dirname(data.file), accountId, achievements });
       }
       for (const [key, g] of games) if (!g.providerGameId) games.delete(key);
+      raMudou = true;
       await persist();
       onEvent({ type: 'import', games: data.games.length });
       return { imported: data.games.length, achievements: data.definitions.length };
@@ -381,6 +393,8 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
     const rawId = text(id, 300);
     let g = findGame(rawId) || games.get(`Steam:${steamAppIdOf(rawId)}`); // jogo da Steam fora da biblioteca
     let match = g && libraryMatch(g);
+    const rom = libraryIndex().id.get(rawId);
+    if (rom && rom.item.kind === 'rom') { match = rom; if (g && g.provider === 'Steam') g = undefined; } // [FORK] a ROM com o nome de um jogo da Steam não é ele
     if (!match) for (const shelf of getShelves() || []) { const item = (shelf.games || []).find(item => item.id === rawId); if (item) { match = { item, shelf }; break; } }
     const directAppId = steamAppIdOf(rawId);
     const appId = g && g.provider === 'Steam' ? g.providerGameId : (match && (match.item.appid || ((match.item.id || '').match(/steam[-_:](\d+)/i) || [])[1])) || directAppId;
@@ -411,10 +425,18 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
       await commit(batch); return game(key);
     }
     if (!match || match.item.kind !== 'rom' || !getEmulatorProgress) return game(rawId);
+    const daConta = raConta(); // de quem é a pergunta: o perfil pode trocar enquanto o site responde
     const raw = await getEmulatorProgress({ systemId: match.shelf.id, title: match.item.title, titleId: match.item.titleId, file: match.item.file, force: true });
-    if (!raw || !Array.isArray(raw.achievements)) return game(rawId);
+    if (!raw || !Array.isArray(raw.achievements) || daConta !== raConta()) return game(rawId);
     const provider = match.shelf.id === 'x360' ? 'Xenia' : match.shelf.id === 'ps3' ? 'RPCS3' : 'RetroAchievements';
-    const key = g ? g.key : `${provider}:${rawId}`;
+    // [FORK] o registro do RetroAchievements é só dele: o achado pelo título pode ser o do mesmo jogo na Steam
+    const porConta = provider === 'RetroAchievements' && !!daConta;
+    if (porConta) {
+      games.delete(`${provider}:${match.item.id}`); // de antes da conta por perfil, sem dono: o site acabou de dizer o que é de quem
+      g = games.get(`${provider}:${daConta}:${match.item.id}`) || null;
+      raMudou = true;
+    }
+    const key = porConta ? `${provider}:${daConta}:${match.item.id}` : g ? g.key : `${provider}:${rawId}`;
     const previous = new Map((g && g.achievements || []).map(a => [a.id, a]));
     const gradeRarity = { platinum: 1, gold: 5, silver: 20, bronze: 60 };
     const achievements = raw.achievements.map(a => {
@@ -422,8 +444,16 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
       return normalizeAchievement({ id: a.id || a.title, name: a.title, description: a.desc, unlocked: a.earned, unlockedAt: a.date || a.earnedAt, points: a.points, rarity, icon: a.badge });
     });
     for (const a of achievements) { const old = previous.get(a.id); if (old && old.unlocked) { a.unlocked = true; a.unlockedAt = old.unlockedAt || a.unlockedAt; } }
-    g = { ...(g || {}), key, libraryId: rawId, provider, providerGameId: String(raw.gameId || rawId), title: match.item.title, total: Number(raw.total) || achievements.length, updatedAt: Date.now(), achievements };
+    g = { ...(g || {}), key, ...(porConta ? { raConta: daConta } : {}), libraryId: porConta ? match.item.id : rawId, provider, providerGameId: String(raw.gameId || rawId), title: match.item.title, total: Number(raw.total) || achievements.length, updatedAt: Date.now(), achievements };
     games.set(key, g); await commit(batch); return game(key);
+  }
+  /** O que uma varredura (refreshGame com batch) deixou por gravar. */
+  const gravarPendente = () => (unsaved ? commit() : Promise.resolve());
+  /** O jogo retrô ainda não tem a lista completa da conta de agora, ou ganhou conquista por lá. p: { total, earned } da prateleira. */
+  async function faltaRa(id, p) {
+    await load();
+    const g = games.get(`RetroAchievements:${raConta()}:${id}`);
+    return !g || !g.achievements.length || stats(g).earned < (Number(p && p.earned) || 0);
   }
   async function syncLibrary() {
     await load();
@@ -675,7 +705,7 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
     // jogos diferentes na mesma chave: no id da Biblioteca vale pick; no número da loja, a Steam; no título, a lista maior
     const put = (map, key, g, wins) => { const cur = key && map.get(key); if (key && (!cur || (sameSteam(g, cur) ? betterGame(g, cur) : wins(cur)))) map.set(key, g); };
     const byId = new Map();
-    for (const g of games.values()) {
+    for (const g of visiveis()) {
       if (!stats(g).total) continue;
       const match = libraryMatch(g);
       const id = match && match.item && match.item.id;
@@ -689,7 +719,7 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
   }
   async function getSettings() { await load(); return cleanSettings(settings); }
   function stop() { enricher.stop(); clearInterval(pollTimer); pollTimer = null; if (session && session.watcher) session.watcher.stop(); session = null; }
-  return { list, game, guideList, summaryMap, refreshGame, syncLibrary, importPlaynite, saveSettings, getSettings, startSession, endSession, stop, artDir, load, enrich: () => load().then(() => enricher.run()) };
+  return { list, game, guideList, summaryMap, refreshGame, syncLibrary, importPlaynite, faltaRa, gravarPendente, saveSettings, getSettings, startSession, endSession, stop, artDir, load, enrich: () => load().then(() => enricher.run()) };
 }
 
 module.exports = { createAchievementsManager, stats, cleanSettings, TROPHIES, BUILTIN_SOUNDS, shouldScreenshot, normalizeAchievement, classifyRarity, rarityCounts };

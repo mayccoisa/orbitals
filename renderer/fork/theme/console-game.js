@@ -314,13 +314,13 @@
   }
 
   const ov = () => root.FORK_CONSOLE_GAME_OVERVIEW || null;
-  // as conquistas de PS3 e X360 só aparecem depois de ler a pasta do emulador
+  // sem lista guardada, o jogo de emulador lê a pasta do emulador (PS3 e X360) ou o RetroAchievements na hora
   const loadAch = (owner = st) => async () => {
     const api = forkApi(), id = owner.game.id;
     const cached = api && api.achievementsGame ? await api.achievementsGame(id) : null;
     if (cached && cached.total) return cached;
-    const shId = String((owner.shelf && owner.shelf.id) || '').toLowerCase();
-    return (shId === 'ps3' || shId === 'x360') && api && api.achievementsRefreshGame ? api.achievementsRefreshGame(id) : cached;
+    if (owner.game.kind !== 'rom' || !api || !api.achievementsRefresh) return cached;
+    try { return await api.achievementsRefresh(id) || cached; } catch (e) { console.warn('[fork:game] conquistas:', e && e.message); return cached; }
   };
   const stageHelpers = () => ({ esc, tierTrophy, gameInfo, platName, tabs: tabsOf(st.game), loadAch: loadAch(), isFavorite, hasMenu: !!gmenu(), config: () => (st && st.ctx.getConfig ? st.ctx.getConfig() : null), once, fmtDuration, fmtWhen, buildDayChart, findVaultEntry, setPanel, isCurrent: owner => st === owner });
   function shellHtml() {

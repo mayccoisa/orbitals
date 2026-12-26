@@ -174,7 +174,7 @@
   }
 
   const TEXT = {
-    'ra.user': { title: t('Usuário do RetroAchievements'), sub: t('O mesmo nome do login no site'), value: () => (getCfg().ra || {}).user || '' },
+    'ra.user': { title: t('Usuário do RetroAchievements'), sub: t('O mesmo nome do login no site'), value: () => root.FORK_RA.usuario(getCfg().ra) },
     'ra.key': { title: t('Chave da Web API do RetroAchievements'), sub: t('Copie em retroachievements.org, em Configurações'), value: () => '' },
     'steam.id': { title: 'SteamID64', sub: t('Número de 17 dígitos do seu perfil'), value: () => ((snap.steamDl && snap.steamDl.config) || {}).steamId || '' },
     'steam.key': { title: t('Chave da Web API da Steam'), sub: t('Gere em steamcommunity.com/dev/apikey'), value: () => '' }
@@ -182,14 +182,7 @@
 
   async function saveText(key, v) {
     const f = api() || {};
-    const cfg = getCfg();
-    if (key === 'ra.user' || key === 'ra.key') {
-      if (key === 'ra.key' && !v) return '';
-      cfg.ra = cfg.ra || { user: '', key: '', enabled: true };
-      cfg.ra[key === 'ra.user' ? 'user' : 'key'] = v;
-      await saveCfg();
-      return t('Conta do RetroAchievements salva.');
-    }
+    if (key === 'ra.user' || key === 'ra.key') return root.FORK_RA.campo(key.slice(3), v);
     if (!f.steamDownloadsSetConfig) return '';
     if (key === 'steam.key' && !v) return '';
     // O estado sem force devolve o retrato antigo; a resposta do setConfig já traz a conta gravada.
@@ -315,11 +308,9 @@
       case 'recompPick': if (f.recompPickLauncher) await f.recompPickLauncher(); if (f.recompState) snap.recomp = await f.recompState(); return '';
       case 'recompUpdAll': return root.FORK_RECOMP_SETROWS.updateAll(f, snap, busy.recompUpdAll, fn => step('recompUpdAll', fn), t);
       case 'recompAdd': { if (!f.recompAddDir) return ''; const r = await f.recompAddDir(); if (r && r.dirs) snap.recomp = Object.assign({}, snap.recomp, { dirs: r.dirs }); return r && r.canceled ? '' : t('Pasta adicionada.'); }
+      case 'raPlaynite': { busy.raMsg = ''; return step('raPlaynite', () => root.FORK_RA.importar()); }
       case 'raTest': {
-        if (!bs() || !bs().testApi) return t('O teste não está disponível aqui.');
-        const r = await step('raTest', () => bs().testApi('ra').catch(e => ({ state: 'fail', msg: e && e.message })));
-        busy.raMsg = r && r.state === 'ok' ? t('Conectado') : r && r.state === 'none' ? t('Preencha usuário e chave primeiro') : r && r.msg ? t('Não conectou: {erro}', { erro: r.msg }) : t('Não conectou');
-        return busy.raMsg;
+        return (busy.raMsg = await step('raTest', root.FORK_RA.testar));
       }
       case 'steamTest': {
         if (!f.steamDownloadsRefreshOwned) return '';

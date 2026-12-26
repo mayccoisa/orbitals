@@ -76,7 +76,7 @@ function montar(respostas = {}) {
   const igdb = gravador('igdb'), arcade = { SYSTEMS: new Set(['arcade', 'neogeo']) };
   // o main.js copia as funções do igdb para um objeto dele: precisam existir de fato
   const igdbInteiro = { init: igdb.init, client: () => gravador('igdb.cliente', { ready: () => true }), lookupInfo: igdb.lookupInfo, merge: (s, g, info) => info, put: igdb.put };
-  const fixos = { arcadenames: arcade, i18n: { t: (s, v) => String(s && s.other || s).replace(/\{(\w+)\}/g, (_, k) => (v && k in v ? v[k] : `{${k}}`)) }, linux: { isLinux: false }, paths: { appRoot: () => RAIZ, expand: s => String(s || ''), isFile: s => !!s, ...(respostas.inDir ? { inDir: respostas.inDir } : {}) }, config: { load: CFG, normalize: real.normalize, defaults: real.defaults, sanitize: real.sanitize } };
+  const fixos = { fork: { raDaConfig: c => c }, arcadenames: arcade, i18n: { t: (s, v) => String(s && s.other || s).replace(/\{(\w+)\}/g, (_, k) => (v && k in v ? v[k] : `{${k}}`)) }, linux: { isLinux: false }, paths: { appRoot: () => RAIZ, expand: s => String(s || ''), isFile: s => !!s, ...(respostas.inDir ? { inDir: respostas.inDir } : {}) }, config: { load: CFG, normalize: real.normalize, defaults: real.defaults, sanitize: real.sanitize } };
   m.require = id => {
     if (id === 'electron') return electron;
     if (/^(node:)?fs(\/promises)?$/.test(id)) return /promises/.test(id) ? disco.promises : disco;

@@ -151,6 +151,7 @@ let hubSync = null;
 // detectado na Steam deste aparelho. Fica gravado no steam-downloads.json, então vale também sem rede; a marca
 // steam-conta.json lembra que o valor veio da conta, para sair da conta devolver o aparelho à Steam detectada.
 let steamIdDaConta = '';
+let raContas = null, raListas = null; // [FORK] RetroAchievements por perfil e as listas completas (docs/RETROACHIEVEMENTS-PLAN.md)
 const marcaSteamDaConta = () => path.join(deps.app.getPath('userData'), 'steam-conta.json');
 function adotarSteamIdDaConta(id) {
   id = String(id || '');
@@ -178,6 +179,7 @@ async function credenciaisSteam() {
   return steamIdDaConta ? { ...(c || {}), steamId: steamIdDaConta } : c;
 }
 async function lerSteamIdDaConta() {
+  if (raContas) raContas.sincronizar().catch(e => logf('[fork:ra] nuvem:', e.message)); // a outra coisa que vem da conta
   if (!hubSync || !hubSync.hasKey()) return '';
   try { const r = await hubSync.steamExchange(false); if (r && r.steamId) adotarSteamIdDaConta(r.steamId); return steamIdDaConta; }
   catch (e) { console.warn('[fork:steam] Steam ID da conta indisponível:', e && e.message); return ''; }
@@ -430,6 +432,7 @@ async function pickFolder(title) {
 
 function onLibraryBuilt(shelves) {
   lastShelves = shelves || [];
+  if (raListas) raListas.agendar(60000); // depois que a tela assentou; sem conta, nem começa
   if (autoArt) {
     if (bootCoord) bootCoord.enqueue('auto-art', () => { if (autoArt) autoArt.schedule(lastShelves); });
     else autoArt.schedule(lastShelves);
@@ -835,6 +838,8 @@ function onGameEnd() {
         })
       : Promise.resolve(null);
     const saveMeta = metaLookup(rec.id);
+    // [FORK] jogo retrô: o emulador já mandou as conquistas para o site; a lista daqui se atualiza sozinha
+    if (achievements && raUsuario() && deps.ra.temConsole(rec.systemId)) setTimeout(() => achievements.refreshGame(rec.id).catch(e => logf('[fork:ra] depois de jogar:', e.message)), 5000).unref();
     const saveTitle = rec.title || saveMeta.title || 'Jogo';
     send('fork:saveVaultProgress', { running: true, title: saveTitle, auto: true });
     const savePromise = saveVault.maybeAutoBackupGame(rec.id, rec.systemId, deps.getCfg()).then(res => {
@@ -1103,7 +1108,18 @@ function registerIpc() {
   handle('fork:achievements:summaryMap', () => achievements.summaryMap());
   handle('fork:achievements:settings', o => achievements.saveSettings(obj(o)));
   handle('fork:achievements:refresh', o => achievements.refreshGame(str(obj(o).id, 300)));
-  handle('fork:achievements:sync', () => achievements.syncLibrary());
+  handle('fork:achievements:sync', () => { if (raListas) raListas.agendar(0); return achievements.syncLibrary(); });
+  // [FORK] RetroAchievements: a chave entra aqui e não volta
+  handle('fork:ra:estado', () => raContas.estado());
+  handle('fork:ra:salvar', o => raContas.salvar({ user: str(obj(o).user, 100), key: str(obj(o).key, 200) }));
+  handle('fork:ra:importar', async o => {
+    if (obj(o).escolher) {
+      const dir = await pickFolder(t('Onde está o Playnite?'));
+      return dir ? raContas.importar([dir]) : { ok: false, canceled: true };
+    }
+    const pn = playnite.detectPlaynite();
+    return raContas.importar(await require('./ra-contas').pastasDoPlaynite(pn && pn.rootPath));
+  });
   handle('fork:achievements:import', async o => {
     if (!obj(o).pickFile) return achievements.importPlaynite();
     const choice = await deps.openDialog(deps.getWin() || undefined, { title: 'Selecione achievement_cache.db do Playnite Achievements', properties: ['openFile'], filters: [{ name: 'Banco de conquistas', extensions: ['db'] }] });
@@ -2608,11 +2624,12 @@ function init(d) {
     onToast: payload => achievementToast && achievementToast.push(payload)
   });
   autoArt = createAutoArtFor(d, dataDir);
+  createRa(d, dataDir);
   achievements = createAchievementsManager({ dataDir, enrichDelayMs: process.env.ORBITALS_DATA_DIR ? Number(process.env.ORBITALS_ENRICH_MS) || 0 : 30000, getShelves: () => lastShelves.length ? lastShelves : (d.getLastLib ? d.getLastLib() : []),
     getSteamPath: () => { if (d.getSteamPath) return d.getSteamPath() || ''; const cfg = d.getCfg(); return cfg && cfg.steam && cfg.steam.path || ''; },
     getSteamCredentials: () => credenciaisSteam(),
     getEmulatorProgress: d.getAchievements,
-    getRaShelfProgress: d.getRaShelfProgress,
+    getRaShelfProgress: d.getRaShelfProgress, getRaConta: raUsuario,
     fileUrl: d.fileUrl, getCoverOptions: d.getCoverOptions, diagnostics, log: d.log, onEvent: event => {
       if (event.type === 'sync-progress') {
         send('fork:achievementsSyncProgress', { done: event.done || 0, total: event.total || 0, foundNew: event.foundNew || 0, active: !!event.active });
@@ -2924,6 +2941,7 @@ function init(d) {
       send('fork:activityChanged', { profile: v.active });
       const trocou = v.active !== perfilVisto, freq = `${v.active}|${profiles.scanEvery()}`;
       perfilVisto = v.active;
+      if (trocou && raContas) raContas.trocarPerfil().catch(e => logf('[fork:ra] troca de perfil:', e.message));
       if (trocou && lojasContas) lojasContas.conferir().catch(e => logf('lojasContas', 'troca de perfil:', e.message)); // a conta da loja é por perfil (D11)
       if (freq !== escaneioVisto && localCheck) localCheck.reschedule(); // a frequência da varredura é por conta
       escaneioVisto = freq;
@@ -2931,6 +2949,7 @@ function init(d) {
     }
   });
   profiles.load().then(async () => {
+    if (raContas) raContas.iniciar().catch(e => logf('[fork:ra] início:', e.message));
     const list = await profiles.list();
     const required = !!(list && Array.isArray(list.accounts) && list.accounts.length >= 2 && !list.autoLogin);
     if (bootCoord) bootCoord.setProfileGate({ required });
@@ -3567,6 +3586,30 @@ function quitStep(name, fn) {
   try { fn(); return true; } catch (e) { logf(name, 'failed:', e.message); return false; }
 }
 // Fan Games: a central avisa de jogo reconhecido, versão nova e fim da atualização; com jogo aberto, sem toast
+const raUsuario = () => { const c = deps && deps.getCfg && deps.getCfg(); return (deps && deps.ra && deps.ra.ligado() && c && c.ra && c.ra.user) || ''; };
+// Chamado por applyCfg a cada configuração salva: nada aqui pode falhar nem esperar
+function raDaConfig(next) {
+  if (!raContas || !next || !next.ra) return next;
+  try { const ra = raContas.daConfig(next.ra); return ra === next.ra ? next : { ...next, ra }; } catch (e) { logf('[fork:ra] configuração:', e.message); return next; }
+}
+function createRa(d, dataDir) {
+  if (!d.ra) return;
+  let safeStorage = null;
+  try { safeStorage = require('electron').safeStorage || null; } catch (e) { logf('[fork:ra] fora do Electron:', e.message); }
+  const contaMudou = () => { send('fork:ra:changed', {}); send('fork:achievementsChanged', { type: 'conta' }); raListas.agendar(4000); };
+  raContas = require('./ra-contas').createRaContas({
+    dataDir, safeStorage, log: d.log, testar: d.ra.testar, aplicar: d.ra.aplicar, onChanged: contaMudou,
+    getRa: () => (d.getCfg() || {}).ra,
+    perfil: () => { const v = profiles && profiles.atual(); return { id: (v && v.id) || 'p1', nome: (v && v.name) || '', unico: !v || v.unico }; },
+    nuvem: { temChave: () => !!(hubSync && hubSync.hasKey()), trocar: o => hubSync.raExchange(o) }
+  });
+  raListas = require('./ra-listas').createRaListas({
+    prateleiras: () => lastShelves, progresso: d.getRaShelfProgress, temConsole: d.ra.temConsole, conta: raUsuario, log: d.log,
+    falta: (id, p) => achievements.faltaRa(id, p), buscar: id => achievements.refreshGame(id, { batch: 60000 }), gravar: () => achievements.gravarPendente(),
+    ocupado: () => sessionActive || !!(d.isGameRunning && d.isGameRunning()),
+    aviso: a => send('fork:ra:listas', a)
+  });
+}
 function createFanGamesModule(d, dataDir) {
   const busy = () => sessionActive || !!(d.isGameRunning && d.isGameRunning());
   const say = n => { if (notifications) notifications.push({ category: 'system', icon: 'system', showToast: !busy(), ...n }); };
@@ -3600,6 +3643,7 @@ function stop() {
   if (newsReader) newsReader.clear().catch(e => logf('news-reader ao sair:', e.message));
   quitStep('stop.bootCoord', () => { if (bootCoord) bootCoord.dispose(); });
   quitStep('stop.achievements', () => { if (achievements) achievements.stop(); });
+  quitStep('stop.ra', () => { if (raContas) raContas.parar(); if (raListas) raListas.parar(); });
   quitStep('stop.autoArt', () => { if (autoArt) autoArt.stop(); });
   clearTimeout(achievementsSyncTimer);
   achievementsSyncTimer = null;
@@ -3695,6 +3739,7 @@ module.exports = {
   stop,
   dispose,
   onLibraryBuilt,
+  raDaConfig,
   guideAchievements: g => (achievements ? achievements.guideList(g) : null),
   onGameStart,
   onGuideClosed: () => { if (ally) ally.guideClosed(); },

@@ -714,7 +714,9 @@
     if (api.activityByGame) api.activityByGame(game.id).then(res => { if (live() && res) { st.act = res; scheduleDraw(); } }).catch(e => console.warn('[fork:desktop-game] atividade:', e && e.message));
     if (api.capturesGallery && !st.caps) loadCaptures(false);
     if (api.achievementsGame) {
-      api.achievementsGame(game.id).then(res => {
+      // sem lista guardada, o jogo de emulador lê a fonte na hora (RetroAchievements, RPCS3, Xenia)
+      const lerAch = r => ((r && Number(r.total)) || game.kind !== 'rom' || !api.achievementsRefresh ? r : api.achievementsRefresh(game.id).then(n => n || r, e => { console.warn('[fork:desktop-game] conquistas:', e && e.message); return r; }));
+      api.achievementsGame(game.id).then(lerAch).then(res => {
         if (!live()) return;
         st.achData = res || false;
         if (res && Number(res.total) > 0) st.ach = { total: res.total, earned: res.earned };

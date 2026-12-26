@@ -211,11 +211,11 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     const on = k => s[k] !== false;
     const raStatus = busy.raMsg || (ra.user && ra.key ? t('Conta salva') : t('Sem conta'));
     const keyPh = saved => (saved ? '••••••••  ' + t('salva') : t('Cole a chave'));
-    return sec('RetroAchievements', t('Progresso dos jogos de console nos detalhes de cada jogo.'), card(
+    return sec('RetroAchievements', t('A conta vale só para o seu perfil. Com a Nuvem do Orbitals ligada, ela aparece nos seus outros aparelhos.'), card(
       row(t('Mostrar conquistas'), esc(raStatus), sw('ra.enabled', ra.enabled !== false, t('Mostrar conquistas do RetroAchievements')))
       + row(t('Usuário'), '', `<input class="fkds-input" data-dn-in="ra.user" value="${esc(ra.user || '')}" placeholder="${t('Seu usuário')}" aria-label="${t('Usuário do RetroAchievements')}">`)
       + row(t('Chave da Web API'), t('Em retroachievements.org, Configurações, Chaves. Fica criptografada.'), `<input class="fkds-input" type="password" data-dn-in="ra.key" value="" placeholder="${keyPh(ra.key)}" aria-label="${t('Chave da Web API do RetroAchievements')}">`)
-      + `<div class="fkds-dashed-row">${btn('raSave', t('Salvar conta'))}${btn('raTest', busy.raTest ? t('Testando…') : t('Testar conexão'))}</div>`))
+      + `<div class="fkds-dashed-row">${btn('raSave', t('Salvar conta'))}${btn('raPlaynite', busy.raPlaynite ? t('Trazendo…') : t('Trazer do Playnite'))}${btn('raTest', busy.raTest ? t('Testando…') : t('Testar conexão'))}</div>`))
       + sec('Steam', t('Conquistas e lista de jogos da sua conta Steam.'), card(
         row('SteamID64', sd.accountName ? esc(t('Conta {conta}', { conta: sd.accountName })) : t('Preenchido sozinho quando a Steam é encontrada'), `<input class="fkds-input" data-dn-in="steam.id" value="${esc(sd.steamId || '')}" placeholder="76561198000000000" aria-label="SteamID64">`)
         + row(t('Chave da Web API'), sd.hasApiKey ? t('Salva e criptografada') : t('Opcional, lista também os jogos não instalados'), `<input class="fkds-input" type="password" data-dn-in="steam.key" value="" placeholder="${keyPh(sd.hasApiKey)}" aria-label="${t('Chave da Web API da Steam')}">`)
@@ -413,16 +413,11 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
       case 'recompPick': if (f.recompPickLauncher) await f.recompPickLauncher(); snap.recomp = f.recompState ? await f.recompState() : snap.recomp; return '';
       case 'recompUpdAll': return window.FORK_RECOMP_SETROWS.updateAll(f, snap, busy.recompUpdAll, fn => step('recompUpdAll', fn), t);
       case 'recompAdd': { if (!f.recompAddDir) return ''; const r = await f.recompAddDir(); if (r && r.dirs) snap.recomp = Object.assign({}, snap.recomp, { dirs: r.dirs }); return r && r.canceled ? '' : t('Pasta adicionada.'); }
+      case 'raPlaynite': { busy.raMsg = ''; return step('raPlaynite', () => window.FORK_RA.importar()); }
       case 'raSave': case 'raTest': {
-        cfg.ra = cfg.ra || { user: '', key: '', enabled: true };
-        cfg.ra.user = val(host, 'ra.user');
-        const k = val(host, 'ra.key'); if (k) cfg.ra.key = k;
-        await saveCfg();
-        if (act === 'raSave') return t('Conta do RetroAchievements salva.');
-        if (!bs() || !bs().testApi) return t('O teste não está disponível aqui.');
-        const r = await step('raTest', () => bs().testApi('ra').catch(e => ({ state: 'fail', msg: e && e.message })));
-        busy.raMsg = r && r.state === 'ok' ? t('Conectado') : r && r.state === 'none' ? t('Preencha usuário e chave primeiro') : (r && r.msg ? t('Não conectou: {erro}', { erro: r.msg }) : t('Não conectou'));
-        return busy.raMsg;
+        const u = val(host, 'ra.user'), k = val(host, 'ra.key');
+        if (act === 'raSave' || k) return step(act, () => window.FORK_RA.salvar(u, u ? k || (cfg.ra || {}).key : ''));
+        return (busy.raMsg = await step('raTest', window.FORK_RA.testar));
       }
       case 'steamSave': case 'steamTest': {
         if (!f.steamDownloadsSetConfig) return '';

@@ -13,7 +13,7 @@ Decisões fechadas com o dono em 30/11/2026, por grilling em duas rodadas.
 | D2 | **Saves separados de verdade.** Na troca de conta, o Orbitals guarda os saves de quem saiu e coloca os de quem entrou, para cada um continuar o próprio progresso. Vale para os jogos cujo local de save o Cofre conhece (manifesto do Ludusavi). Backup antes de qualquer troca; **se o backup falhar, a troca não acontece** (`safe-file-operations`). | Dono, 30/11 |
 | D3 | **Tela "Quem vai jogar?" ao abrir** (estilo console), mais **Trocar conta no Guia**, sem reiniciar o app. | Dono, 30/11 |
 | D4 | **Tudo que existe hoje vira a conta principal (do dono).** Horas, sessões, capturas, saves, favoritos e perfil atuais passam a ser da conta 1. A segunda conta começa limpa. | Dono, 30/11 |
-| D5 | **Conquistas e contas de loja são da casa.** Steam, Xbox, RetroAchievements e Hub continuam sendo uma conta só do PC; as conquistas aparecem iguais nos dois perfis. | Dono, 30/11 |
+| D5 | **Conquistas e contas de loja são da casa.** Steam, Xbox, RetroAchievements e Hub continuam sendo uma conta só do PC; as conquistas aparecem iguais nos dois perfis. | Dono, 30/11. Desde 26/12/2026 o RetroAchievements é por perfil (RETROACHIEVEMENTS-PLAN.md). |
 
 ### Decisões provisórias (o dono confirma no teste da fatia)
 

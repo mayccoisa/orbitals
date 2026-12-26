@@ -1222,7 +1222,7 @@ handle('config:save', next => { if (!next || typeof next !== 'object' || !next.s
 // the player cleared on purpose is one main didn't just find, so it stays cleared)
 let steamAuto = ''; // Art Studio styles and locks change through art:* only: a Settings save with its older copy mustn't undo them. (beta.8) The same for what main itself keeps: each game's own name and emulator (Details → Rename / Emulator), Set up for me's waiting list and Switch 2's last build: a screen's older copy saved later used to undo a rename, or bring back a setup that was already done
 // settings saved (or restored from a backup): store them and put every change into effect now
-function applyCfg(next) { const prev = cfg, hadMenu = cfg.ui.homeMenu !== false; next = rememberEmus(prev, next); const x = o => o && o.systems && o.systems.x360 && o.systems.x360.emulator; if (x(next) !== x(prev)) next = fixXenia(next); /* (the folder walk only when that path changed) */ cfg = persistCfg(config.normalize(next)); applyArtLibrary(); applyScale(); setTimeout(watchRoms, 0); if (cfg.ui.wiimote === false) wiimote.stop(); else if (wmReady) wmStart(); /* (Settings → Controller → Wii remote, at once) */
+function applyCfg(next) { const prev = cfg, hadMenu = cfg.ui.homeMenu !== false; next = fork.raDaConfig(rememberEmus(prev, next)); /* [FORK] a conta do RetroAchievements é de cada perfil */ const x = o => o && o.systems && o.systems.x360 && o.systems.x360.emulator; if (x(next) !== x(prev)) next = fixXenia(next); /* (the folder walk only when that path changed) */ cfg = persistCfg(config.normalize(next)); applyArtLibrary(); applyScale(); setTimeout(watchRoms, 0); if (cfg.ui.wiimote === false) wiimote.stop(); else if (wmReady) wmStart(); /* (Settings → Controller → Wii remote, at once) */
   // Home menu switched on/off: start or stop the shelf's Guide watcher now (not after the next game)
   if (!launcher.isRunning() && hadMenu !== (cfg.ui.homeMenu !== false)) { if (cfg.ui.homeMenu === false) padwatch.stop(); else watchShelf(); }
   ra.setCredentials(cfg.ra && cfg.ra.enabled !== false ? cfg.ra.user : '', cfg.ra && cfg.ra.key);
@@ -3332,6 +3332,7 @@ fork.init({
   cleanArtTitle: cleanLocalArtTitle, // [FORK] auto-art: o mesmo título limpo que a Steam usou
   getAchievements: queryGameAchievements, // [FORK]
   getRaShelfProgress: (systemId, titles) => ra.shelfProgress(systemId, titles), // [FORK]
+  ra: { testar: (user, key) => ra.test(user, key), temConsole: id => !!ra.CONSOLE_ID[id], ligado: () => ra.enabled(), aplicar: c => applyCfg({ ...cfg, ra: { ...cfg.ra, user: c.user, key: c.key } }) }, // [FORK]
   getSteamPath: () => (cfg && cfg.steam ? (steamMain || steamRoot(cfg.steam.path) || cfg.steam.path || '') : ''), // [FORK]
   getRunningEmuKind: () => homemenu.activeEmulatorKind(), // [FORK]
   app, handle, shell, openDialog, log, fileUrl, loadHistory, padwatch, homemenu, pcgames,
