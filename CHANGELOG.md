@@ -2,6 +2,15 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.42.1] - 2026-12-26
+
+### Melhorias
+- **Sincronizar conquistas ficou bem mais rápido:** com uma biblioteca grande, o que levava 14 segundos agora leva uns 3, e a tela não engasga enquanto isso.
+
+### Correções
+- **Stremio abre sem travar:** na primeira vez do dia, a tela podia parar por um ou dois segundos ao abrir o Stremio pelos Apps.
+- **Um item aceso por vez nos Apps:** ao trocar o ponteiro pelo direcional, o item onde o ponteiro estava continuava destacado. Agora ele apaga.
+
 ## [1.42.0] - 2026-12-25
 
 ### Destaques

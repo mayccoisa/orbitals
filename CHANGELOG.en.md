@@ -2,6 +2,15 @@
 
 What's new in each official **Orbitals Game** release (`mayccoisa/orbitals`), shown inside the app when a new version is available. Versions before 1.28.0 are only in Portuguese.
 
+## [1.42.1] · 2026-12-26
+
+### Improvements
+- **Syncing achievements is much faster:** with a large library, what took 14 seconds now takes about 3, and the screen doesn't stutter meanwhile.
+
+### Fixes
+- **Stremio opens without freezing:** the first time each day, the screen could stop for a second or two when opening Stremio from Apps.
+- **One highlighted item at a time in Apps:** when you switched from the pointer to the D-pad, the item under the pointer stayed highlighted. Now it goes off.
+
 ## [1.42.0] · 2026-12-25
 
 ### Highlights
