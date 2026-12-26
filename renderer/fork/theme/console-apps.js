@@ -105,6 +105,7 @@
       <p role="status">${esc(message || t('Abrindo…'))}</p>${state === 'error' ? `<div class="fkap-web-acts">${btn('retry', t('Tentar de novo'), true)}${btn('back', t('Voltar'))}</div>`
         : state === 'note' ? `<div class="fkap-web-acts">${btn('force', t('Abrir assim mesmo'), true)}${btn('back', t('Voltar'))}</div>` : `<span class="fkap-web-load"></span><p class="fkap-web-tip">${a.tv ? t('O analógico esquerdo move o mouse, Y deixa o vídeo no canto e View fecha.') : a.kind === 'browser' ? t('O analógico esquerdo move o mouse, X abre as opções e View fecha.') : a.corner ? t('O analógico esquerdo move o mouse, X pausa, Y deixa o vídeo no canto e View fecha.') : t('O analógico esquerdo move o mouse, X pausa e View fecha.')}</p>`}</div>`;
   }
+  let cornerMouse = null; // quem desligou o mouse e mandou o vídeo para o canto o encontra desligado na volta
   function openWeb(a, url) {
     closeWeb();
     const el = document.createElement('div');
@@ -113,7 +114,8 @@
     el.innerHTML = webHtml(a, 'loading');
     el.addEventListener('click', ev => { const b = ev.target.closest('[data-web]'); if (b && web && web.el === el) { if (b.dataset.web === 'back') closeWeb(); else load(b.dataset.web === 'force'); } });
     st.shell.modalHost().appendChild(el);
-    web = { app: a, url, el, state: 'loading', busy: 0, typing: false };
+    web = { app: a, url, el, state: 'loading', busy: 0, typing: false, mouse: cornerMouse && cornerMouse.id === a.id ? cornerMouse.mouse : undefined };
+    cornerMouse = null;
     st.engine.pushLayer(el, onWebAction, 'web');
     // janela do Orbitals por cima (aviso, configurações): a página sai da frente e volta sozinha
     bodyWatch = new root.MutationObserver(syncWeb);
@@ -137,6 +139,7 @@
   }
   function onWebChanged(p) {
     if (!web || !p || p.id !== web.app.id) return;
+    if (p.state === 'corner') cornerMouse = { id: p.id, mouse: web.mouse };
     if (p.state === 'closed' || p.state === 'corner') leaveWeb();
     else if (p.state === 'error') fail(p.message);
     else if (p.state === 'note') ask('note', p.message);

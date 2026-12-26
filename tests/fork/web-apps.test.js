@@ -15,6 +15,7 @@ function bancada({ server = null } = {}) {
     constructor(o) {
       this.prefs = o.webPreferences; this.visivel = true; b.views.push(this);
       const wc = this.webContents = Object.assign(new EventEmitter(), {
+        isLoadingMainFrame: () => !!b.indo,
         session: b.sessao, urls: [], morto: false, isDestroyed: () => wc.morto, setUserAgent: u => { wc.ua = u; }, getUserAgent: () => 'x Chrome/142.0.7444.265 Electron/39 y', getURL: () => wc.urls.at(-1) || '',
         setWindowOpenHandler: f => { wc.abrir = f; }, loadURL: async u => { wc.urls.push(u); }, insertCSS: async () => '', insertText: async v => { b.texto = v; }, delete: () => { b.texto = ''; },
         close: () => { wc.morto = true; }, navigationHistory: { canGoBack: () => !!b.voltar, goBack: () => { b.voltou = (b.voltou || 0) + 1; } },
@@ -204,6 +205,17 @@ test('desligar no meio de um movimento não deixa o ponteiro voltar, e ligar atr
   assert.deepEqual(b.ratos, []); assert.equal(b.isolado[0], 'pageField');
   b.web.visible({ on: false }); assert.equal((await b.web.point({ on: true })).ok, false);
   b.web.visible({ on: true }); assert.equal((await b.web.point({ dx: 0.1, dy: 0 })).ok, true);
+});
+
+test('clique barrado ou que virou download não prende o controle', async () => {
+  const b = bancada();
+  await b.abre('ytmusic');
+  b.resposta = { pageCursor: { x: 1, y: 1, fx: 0, fy: 0 }, pageMove: true };
+  b.wc.emit('did-start-navigation', { isMainFrame: true, isSameDocument: false });
+  b.indo = true; b.wc.emit('did-fail-load', {}, -3, '', '', true); b.isolado.length = 0; await b.web.key({ key: 'down' });
+  assert.deepEqual(b.isolado, [], 'trocada por outra: a nova ainda não chegou');
+  b.indo = false; b.wc.emit('did-fail-load', {}, -3, '', '', true); await b.web.key({ key: 'down' });
+  assert.ok(b.isolado.length > 0, 'nada mais está a caminho');
 });
 
 test('fechar solta tudo, e a tela que recarrega não deixa a página para trás', async () => {

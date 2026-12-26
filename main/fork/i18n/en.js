@@ -407,6 +407,7 @@ module.exports = {
   "App desconhecido.": "Unknown app.",
   "Janela indisponível.": "Window unavailable.",
   "Mouse ligado: o analógico esquerdo move, A clica e o direito rola. L3 + R3 desliga.": "Mouse on: the left stick moves, A clicks and the right stick scrolls. L3 + R3 turns it off.",
+  "Não deu para ver se este jogo está aberto. Feche o jogo e tente de novo.": "Could not tell whether this game is open. Close the game and try again.",
   "Mouse desligado. L3 + R3 liga de novo.": "Mouse off. L3 + R3 turns it back on.",
   "Controle": "Controller",
   "Mouse ligado": "Mouse on",

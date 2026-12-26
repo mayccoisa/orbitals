@@ -65,7 +65,10 @@ function createShellPage({ id, app, win, allowed, on, log, WebContentsView }) {
   });
   const solid = () => { if (alive() && !painted) { painted = true; view.setBackgroundColor('#0d0e11'); } };
   wc.on('did-finish-load', solid);
-  wc.on('did-fail-load', (_ev, code, _desc, _url, isMainFrame) => { if (isMainFrame && code !== -3) on.fail(code); }); // -3: navegação trocada por outra
+  wc.on('did-fail-load', (_ev, code, _desc, _url, isMainFrame) => {
+    if (isMainFrame && !wc.isLoadingMainFrame()) going = false; // barrada no caminho, ou virou download: a página de antes segue valendo
+    if (isMainFrame && code !== -3) on.fail(code); // -3: navegação trocada por outra
+  });
   wc.on('render-process-gone', () => on.gone());
   wc.on('input-event', (_ev, i) => { if (/^(mouseUp|gestureTap|touchEnd)$/.test(i.type)) on.tap(); });
   // Todo carregamento toma o foco, e sem ele o Orbitals não lê o controle. A devolução espera o evento acabar: dentro

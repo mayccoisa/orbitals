@@ -373,7 +373,10 @@ function createRecompUpdater({
   async function checkFree(game) {
     let list = [];
     try { list = await processPaths(); }
-    catch (e) { log('[fork:recomp-updater] não deu para ver os programas abertos:', e.message); }
+    catch (e) {
+      log('[fork:recomp-updater] não deu para ver os programas abertos:', e.message);
+      if (isGameRunning()) throw new Error(t('Não deu para ver se este jogo está aberto. Feche o jogo e tente de novo.'));
+    }
     const dirs = [game.dir, game.outside && game.outside.dest].filter(Boolean);
     const p = list.find(x => dirs.some(d => isInsideDir(x, d)));
     if (p) throw new Error(t('Feche {programa} antes: ele está aberto na pasta deste jogo.', { programa: path.basename(p) }));
@@ -533,7 +536,7 @@ function createRecompUpdater({
         if (failed.length) {
           keepBackup = true;
           log('[fork:recomp-updater] não voltou tudo de', game.title, '; cópia em', backupDir, ':', failed.slice(0, 5).join(' | '));
-          throw new Error(`${e.message} ${t('Parte dos arquivos antigos ficou guardada em {pasta}.', { pasta: backupDir })}`);
+          throw Object.assign(new Error(`${e.message} ${t('Parte dos arquivos antigos ficou guardada em {pasta}.', { pasta: backupDir })}`), { broken: true });
         }
       }
       throw e;
@@ -567,7 +570,7 @@ function createRecompUpdater({
     if (recomp) await recomp.refresh({ force: true });
     if (cancelFlag) throw new Error(t('Atualização cancelada.'));
     const game = recomp ? recomp.info(item.id) : null;
-    if (item.rebuild) {
+    if (item.rebuild || (item.both && game && !game.update && game.rebuild)) { // pediu os dois e a versão nova já chegou: falta compilar
       // "Recompilar agora": a mesma versão do pacote, construída de novo
       if (!game || !game.rebuild) throw new Error(t('Este jogo não tem o que recompilar.'));
       emit({ phase: 'compiling' });
@@ -587,6 +590,7 @@ function createRecompUpdater({
 
   async function runItem(item) {
     const t0 = now();
+    working = item.id; // desde já: enquanto relê a biblioteca, o jogo não pode abrir
     try {
       const res = await work(item);
       item.result = res;
@@ -594,7 +598,7 @@ function createRecompUpdater({
       if (item.solo && !res.alreadyLatest) announce({ results: [res], updated: item.rebuild ? 0 : 1, compiled: res.compiled ? 1 : 0, failed: 0 });
       item.done(res);
     } catch (e) {
-      if (cancelFlag) e.canceled = true;
+      if (cancelFlag && !e.broken) e.canceled = true; // troca que não voltou inteira é sempre avisada, mesmo cancelada
       else {
         log('[fork:recomp-updater] falha em', item.title || item.id, ':', e.message);
         const res = { id: item.id, title: item.title, ok: false, error: e.message };
@@ -632,7 +636,7 @@ function createRecompUpdater({
     const key = String(id || ''), rebuild = !!extra.rebuild;
     const same = waiting.find(x => x.id === key) || (active && !cancelFlag && active.id === key && active.rebuild === rebuild ? active : null);
     if (same) {
-      if (same !== active && same.rebuild !== rebuild) { same.rebuild = false; same.opts = { compile: true }; }
+      if (same !== active && same.rebuild !== rebuild) { same.rebuild = false; same.both = true; same.opts = { compile: true }; }
       if (extra.solo === false) same.solo = false;
       return same.promise;
     }

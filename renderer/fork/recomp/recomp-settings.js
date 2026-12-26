@@ -53,23 +53,22 @@
       ${ups ? `<div class="cb-section"><div class="cb-sec-head">${t('Versões novas encontradas')}</div>${ups}</div>` : ''}
       ${games ? `<div class="cb-section"><div class="cb-sec-head">${t('Jogos nas pastas')}</div>${games}</div>` : ''}
       ${swaps ? `<div class="cb-section"><div class="cb-sec-head">${t('Trocas feitas')}</div>${swaps}</div>` : ''}</div>`;
-    host.querySelectorAll('[data-rc-update-all]').forEach(b => b.addEventListener('click', () => act(a => a.recompUpdateAll(), r => t('{n} atualizada(s), {c} compilada(s){e}.', { n: r.updated || 0, c: r.compiled || 0, e: r.failed ? ', ' + t({ one: '1 com erro', other: '{n} com erro' }, { n: r.failed }) : '' }), t('Atualizando recompilações em segundo plano…'))));
+    host.querySelectorAll('[data-rc-update-all]').forEach(b => b.addEventListener('click', () => act(a => queued(a, () => a.recompUpdateAll()), r => r.wait ? t('Na fila. Acompanhe em Biblioteca, Downloads.') : t('{n} atualizada(s), {c} compilada(s){e}.', { n: r.updated || 0, c: r.compiled || 0, e: r.failed ? ', ' + t({ one: '1 com erro', other: '{n} com erro' }, { n: r.failed }) : '' }), t('Atualizando recompilações em segundo plano…'))));
     host.querySelectorAll('[data-rc-cancel-all]').forEach(b => b.addEventListener('click', () => { const a = api(); if (a && a.recompUpdateCancel) a.recompUpdateCancel(); }));
     host.querySelectorAll('[data-rc-auto]').forEach(b => b.addEventListener('click', () => act(a => a.recompSetRebuild(b.dataset.rcGame, b.dataset.rcAuto === '1'), () => t('Preferência salva.'))));
     host.querySelectorAll('[data-rc-need]').forEach(b => b.addEventListener('click', () => act(a => a.recompPickInput(b.dataset.rcGame, b.dataset.rcNeed), r => (r && r.ok ? t('Arquivo guardado.') : ''))));
     host.querySelectorAll('[data-rc-add]').forEach(b => b.addEventListener('click', () => act(a => a.recompAddDir(), r => (r && r.canceled ? '' : t('Pasta adicionada.')))));
     host.querySelectorAll('[data-rc-remove]').forEach(b => b.addEventListener('click', () => act(a => a.recompRemoveDir(b.dataset.rcRemove), () => t('Pasta removida das Recompilações.'))));
-    host.querySelectorAll('[data-rc-apply]').forEach(b => b.addEventListener('click', () => act(a => queued(a, b.dataset.rcApply), r => r.wait ? t('Na fila. Acompanhe em Biblioteca, Downloads.') : t('{jogo} agora está na versão {v}. A pasta antiga ficou guardada.', { jogo: r.title, v: r.version }), t('Extraindo a versão nova…'))));
+    host.querySelectorAll('[data-rc-apply]').forEach(b => b.addEventListener('click', () => act(a => queued(a, () => a.recompApplyManual(b.dataset.rcApply)), r => r.wait ? t('Na fila. Acompanhe em Biblioteca, Downloads.') : t('{jogo} agora está na versão {v}. A pasta antiga ficou guardada.', { jogo: r.title, v: r.version }), t('Extraindo a versão nova…'))));
     host.querySelectorAll('[data-rc-undo]').forEach(b => b.addEventListener('click', () => act(a => a.recompUndoManual(b.dataset.rcUndo), r => t('{jogo} voltou para a versão {v}.', { jogo: r.title, v: r.version }))));
     focusRing(false);
   }
 
-  // com outra recompilação em andamento, a troca espera a vez: a tela não fica presa até lá
-  async function queued(a, id) {
-    const st = await a.recompUpdateStatus(), p = a.recompApplyManual(id);
-    if (!st.running) return p;
-    p.catch(e => console.warn('[fork:recomp] troca na fila falhou:', e.message));
-    return { wait: true };
+  // com outra recompilação em andamento ou um jogo aberto, o pedido espera a vez: a tela não fica presa até lá
+  async function queued(a, ask) {
+    const before = await a.recompUpdateStatus(), p = ask();
+    p.catch(e => console.warn('[fork:recomp] pedido falhou:', e.message));
+    return before.running || (await a.recompUpdateStatus()).held ? { wait: true } : p;
   }
 
   async function act(fn, okMsg, busyMsg) {

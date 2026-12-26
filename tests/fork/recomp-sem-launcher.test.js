@@ -238,6 +238,30 @@ caso('pedir de novo o jogo que está sendo cancelado entra na fila', { zip: { 'j
   assert.equal((await outra).version, 'v2');
 });
 
+caso('Recompilar e Atualizar na fila, e a versão nova chega por fora: ainda compila', { entry: { setup_inputs: { game: __filename } }, pkg: comReceita }, async c => {
+  c.st.jogando = true;
+  const um = c.updater.rebuildOne('rl-jogo'), dois = c.updater.updateOne('rl-jogo');
+  await parada(c);
+  c.recomp.info = (orig => id => ({ ...orig(id), update: false }))(c.recomp.info);
+  c.st.jogando = false;
+  assert.equal((await um).compiled, true);
+  assert.equal(await dois, await um);
+  assert.equal(c.st.rodou.length, 1);
+});
+
+caso('sem saber se o jogo está aberto, nada é trocado', { zip: { 'jogo.exe': 'v2' } }, async c => {
+  c.st.aoOlhar = () => { c.st.jogando = true; throw new Error('sem lista'); };
+  await assert.rejects(c.updater.updateOne('rl-jogo'), /Não deu para ver se este jogo está aberto/);
+  assert.equal(c.ler('jogo.exe'), 'v1');
+});
+
+caso('cancelar no meio de uma troca que não volta inteira: o motivo aparece', { zip: { 'jogo.exe': 'v2' } }, async c => {
+  const { rename } = fs.promises, exe = path.join(c.dir, 'jogo.exe');
+  c.recomp.own.record = async () => { c.updater.cancel(); fs.promises.rename = async (a, b) => { if (b === exe) throw new Error('preso'); return rename(a, b); }; throw new Error('disco'); };
+  try { await assert.rejects(c.updater.updateOne('rl-jogo'), e => /ficou guardada em/.test(e.message) && !e.canceled); } finally { fs.promises.rename = rename; }
+  assert.match(c.updater.getStatus().finished[0].error, /ficou guardada em/);
+});
+
 caso('Atualizar todas com um jogo já pedido: um aviso só', { zip: { 'jogo.exe': 'v2' } }, async c => {
   c.st.jogando = true;
   c.updater.updateOne('rl-jogo');
