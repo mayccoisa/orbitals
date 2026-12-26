@@ -189,7 +189,7 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
     if (batch && Date.now() - savedAt < syncSaveMs) { unsaved = true; return; }
     unsaved = false;
     savedAt = Date.now();
-    await persist();
+    try { await persist(); } catch (error) { unsaved = true; throw error; } // o fim da sincronização tenta de novo
     onEvent({ type: 'changed' });
   }
   // A Biblioteca indexada numa passada só: casar cada registro percorrendo tudo travava o app por até 0,9 s. Vale até o fim

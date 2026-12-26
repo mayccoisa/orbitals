@@ -102,9 +102,9 @@ test('sincronizar muitos jogos grava o arquivo uma vez no fim, com todos, e não
   const run = async (options, fail = false) => {
     const dir = await temp(t), file = path.join(dir, 'achievements.json'), logs = [], events = [];
     let writes = 0;
-    fsx.writeJsonAtomic = async (...a) => { if (a[0] === file) { writes++; if (fail) throw new Error('disco cheio'); } return original(...a); };
+    fsx.writeJsonAtomic = async (...a) => { if (a[0] === file) { writes++; if (fail === true || writes === fail) throw new Error('disco cheio'); } return original(...a); };
     const manager = createAchievementsManager({ dataDir: dir, getShelves: () => [shelf], log: (...a) => logs.push(a.join(' ')), onEvent: e => events.push(e), ...options,
-      getEmulatorProgress: async o => ({ gameId: o.title, total: 1, achievements: [{ id: 'a', title: 'A', earned: true, date: 1795200000000 }] }) });
+      getEmulatorProgress: async o => { if (fail === 1 && o.title === 'Jogo 10') await new Promise(r => setTimeout(r, 60)); return ({ gameId: o.title, total: 1, achievements: [{ id: 'a', title: 'A', earned: true, date: 1795200000000 }] }); } });
     const result = await manager.syncLibrary();
     return { manager, file, writes, logs, events, result };
   };
@@ -119,6 +119,9 @@ test('sincronizar muitos jogos grava o arquivo uma vez no fim, com todos, e não
   assert.equal(once.events.filter(e => e.type === 'changed').length, 2);
   // sincronização longa: vai guardando pelo caminho
   assert.equal((await run({ syncSaveMs: -1 })).writes, N);
+  // uma gravação do meio que falha é refeita no fim
+  const soluco = await run({ syncSaveMs: 40 }, 1);
+  assert.equal(JSON.parse(await fs.readFile(soluco.file, 'utf8')).games.length, N);
   const cheio = await run({}, true);
   assert.equal(cheio.events.at(-1).active, false, 'a barra some mesmo sem conseguir gravar');
   assert.match(cheio.logs.join('\n'), /disco cheio/);

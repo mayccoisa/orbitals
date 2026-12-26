@@ -160,12 +160,12 @@ function createWebApps({ getWin, onChanged = () => {}, log = () => {}, WebConten
       const win = await corner.open(me.win);
       if (cur !== me) { corner.close(); return { ok: false }; }
       me.corner = { hidden: false };
-      me.shown = me.pointer = false;
+      me.shown = false;
       me.page.moveTo(win);
       corner.show(true);
       used(me, true);
       emit(me.id, 'corner');
-      me.page.run(nav.pageCursor).catch(e => log('[fork:canto] cursor', e.message));
+      hidePointer(me).catch(e => log('[fork:canto] cursor', e.message));
       await soft(me);
       return { ok: true };
     })().catch(e => { log('[fork:canto] não abriu:', e.message); return { ok: false }; }).finally(() => { me.going = null; }));

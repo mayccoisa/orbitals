@@ -31,10 +31,11 @@ function bancada(t) {
       const wc = this.webContents = Object.assign(new EventEmitter(), {
         session: Object.assign(new EventEmitter(), { setPermissionRequestHandler() {}, setPermissionCheckHandler() {}, webRequest: { onHeadersReceived() {} } }),
         isDestroyed: () => !!wc.morto, close: () => { wc.morto = true; }, setUserAgent() {}, getUserAgent: () => 'x', setWindowOpenHandler() {}, getURL: () => b.url,
-        loadURL: async u => { b.urls.push(u); }, insertCSS: async () => '', navigationHistory: { canGoBack: () => false }, debugger: { isAttached: () => true, sendCommand: async () => {} },
+        loadURL: async u => { b.urls.push(u); }, insertCSS: async () => '', navigationHistory: { canGoBack: () => false }, debugger: { isAttached: () => true, sendCommand: async (m, p) => { if (m === 'Input.dispatchMouseEvent') (b.ratos ||= []).push([p.type, p.x, p.y]); } },
         executeJavaScriptInIsolatedWorld: async (_w, [{ code }]) => {
           const [, nome, arg] = /^\(function (\w+)[^]*\)\(([^]*?)\)$/.exec(code) || [];
           if (nome === 'pageVideo') return b.video;
+          if (nome === 'pageCursor') return arg && arg !== 'null' && arg !== 'undefined' ? { x: 50, y: 40, fx: 0.5, fy: 0.5 } : null;
           if (nome === 'pageMedia') { b.tocou++; const que = JSON.parse(arg); if (b.video) b.video.playing = que === 'play' ? true : que === 'pause' ? false : !b.video.playing; return true; }
           if (nome === 'pageVolume') b.volume = arg === '' || arg === 'null' ? 'da página' : Number(arg);
           return null;
@@ -75,6 +76,15 @@ test('abrir o app de novo traz o vídeo para a tela cheia do ponto em que está'
   assert.deepEqual([b.main.contentView.filhos.length, b.mini.morta, b.urls.length, b.volume, b.eventos.at(-1)], [1, true, 1, 'da página', 'ready']);
   assert.deepEqual([b.view.bounds.width, b.view.bounds.height], [1920, 1080]);
   assert.deepEqual(await b.web.key({ key: 'ok' }), { ok: true });
+});
+
+test('ao ir para o canto, o ponteiro sai da página e nada fica aceso debaixo dele', async t => {
+  const b = bancada(t);
+  await b.abre();
+  await b.web.point({ on: true }); await b.web.point({ dx: 0.1 });
+  assert.deepEqual(b.ratos.at(-1), ['mouseMoved', 50, 40]);
+  await b.web.toCorner(); await new Promise(setImmediate);
+  assert.deepEqual(b.ratos.at(-1), ['mouseMoved', -1, -1]);
 });
 
 test('jogo abriu: vídeo tocando vai para o canto; pausado, na lista ou em app fora da regra, a página fecha', async t => {
