@@ -26,12 +26,12 @@ function guardSession(ses, app, allowed) {
   });
 }
 
-/** on: { load, fail(código), gone, tap, closed }. */
+/** on: { load (a página já dá para usar), fail(código), gone, tap, closed }. */
 function createShellPage({ id, app, win, allowed, on, log, WebContentsView }) {
   const View = WebContentsView || require('electron').WebContentsView;
   const view = new View({ webPreferences: { partition: 'persist:orbitals-' + id, nodeIntegration: false, contextIsolation: true, sandbox: true, backgroundThrottling: false, spellcheck: false } });
   const wc = view.webContents;
-  let added = false, painted = false, small = null; // small: a janela do canto, enquanto a página está nela
+  let added = false, painted = false, going = false, small = null; // small: a janela do canto, enquanto a página está nela
   const alive = () => !wc.isDestroyed();
   const load = url => wc.loadURL(url).catch(e => { if (e.code !== 'ERR_ABORTED') log('[fork:web]', id, e.code || e.message); });
   function fit() {
@@ -53,16 +53,24 @@ function createShellPage({ id, app, win, allowed, on, log, WebContentsView }) {
   const guard = (ev, url) => { if (!allowed(app, url)) { ev.preventDefault(); log('[fork:web]', id, 'endereço barrado'); } };
   wc.on('will-navigate', guard);
   wc.on('will-redirect', (ev, url, _inPlace, isMainFrame) => { if (isMainFrame !== false) guard(ev, url); });
-  wc.on('did-finish-load', () => {
+  // O fim do carregamento pode nunca chegar (um anúncio preso basta). O controle é liberado quando a página já existe.
+  wc.on('did-start-navigation', d => { if (d.isMainFrame && !d.isSameDocument) going = true; });
+  wc.on('did-stop-loading', () => { going = false; });
+  wc.on('dom-ready', () => {
     if (!alive()) return;
+    going = false;
+    setTimeout(solid, 4000);
     if (app.spatial) Promise.all([wc.insertCSS(nav.FOCUS_CSS), wc.executeJavaScriptInIsolatedWorld(WORLD, [{ code: nav.call(nav.pageKeep) }])]).catch(e => log('[fork:web] css', e.message));
-    if (!painted) { painted = true; view.setBackgroundColor('#0d0e11'); }
     on.load();
   });
+  const solid = () => { if (alive() && !painted) { painted = true; view.setBackgroundColor('#0d0e11'); } };
+  wc.on('did-finish-load', solid);
   wc.on('did-fail-load', (_ev, code, _desc, _url, isMainFrame) => { if (isMainFrame && code !== -3) on.fail(code); }); // -3: navegação trocada por outra
   wc.on('render-process-gone', () => on.gone());
   wc.on('input-event', (_ev, i) => { if (/^(mouseUp|gestureTap|touchEnd)$/.test(i.type)) on.tap(); });
-  if (!app.site) wc.on('focus', () => { if (!small && !win.isDestroyed()) win.webContents.focus(); });
+  // Todo carregamento toma o foco, e sem ele o Orbitals não lê o controle. A devolução espera o evento acabar: dentro
+  // dele o Windows a ignora (medido em 25/12/2026).
+  wc.on('focus', () => setImmediate(() => { if (!small && alive() && !win.isDestroyed() && win.isFocused()) win.webContents.focus(); }));
   wc.on('destroyed', () => on.closed()); // a própria página se fechou ("Sair do YouTube")
 
   return {
@@ -83,7 +91,7 @@ function createShellPage({ id, app, win, allowed, on, log, WebContentsView }) {
       view.setVisible(true);
       return true;
     },
-    loading: () => wc.isLoadingMainFrame(),
+    loading: () => going,
     canBack: () => wc.navigationHistory.canGoBack(),
     back: () => wc.navigationHistory.goBack(),
     // true = gesto do usuário: sem ele o Chromium não conta a página nova no histórico (o B fecharia) nem deixa tocar

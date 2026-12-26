@@ -167,7 +167,7 @@ function build(){
   MORE={};const appRows=[];(info.apps||[]).forEach(a=>{const p=`apps.${a.id}.`;appRows.push(M(a.name,"app-"+a.id,`${a.name}'s settings: whether it shows on the Media shelf, how it starts, and where it's installed.`,`Launched from the Media shelf.`,[
     T(`Show ${a.name}`,p+"enabled",true,a.id==="stremio"?"Puts Stremio on the Media shelf, and your Stremio library on the museum's movie shelves.":`Puts ${a.name} on the Media shelf.`,{rescan:true}),
     T("Go fullscreen after start",p+"fullscreen",true,"Presses the app's fullscreen key once its window is up."),
-    T("Controller as mouse",p+"padMouse",false,"The left stick moves a pointer and A clicks, for apps with no controller support. Leave it off when the app has its own (Stremio: Settings → Enable gamepad support)."),
+    T("Controller as mouse",p+"padMouse",true/* [FORK] */,"The left stick moves a pointer and A clicks, for apps with no controller support. Leave it off when the app has its own (Stremio: Settings → Enable gamepad support)."),
     F("Program",p+"path","file",`Found automatically. Point to ${(a.exeNames||[a.name+".exe"])[0]} if it's installed somewhere unusual.`,{rescan:true,ph:"Not found",filters:[{name:a.name,extensions:["exe"]}],want:"file",keys:a.name+" exe"}),
     A(`Get ${a.name}`,"Open site",`Opens ${a.name}'s download page in your browser.`,()=>openLink(OFFICIAL[a.id]||""),{when:()=>!!OFFICIAL[a.id]&&!gp(p+"path"),ns:true})],
     {btn:()=>!gp(p+"path")?"Not installed":gp(p+"enabled")===false?"Hidden":"On",keys:a.name+" app media"}))});

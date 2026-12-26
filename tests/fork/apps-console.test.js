@@ -18,12 +18,23 @@ test('quadros: os da casa primeiro, depois os programas achados, sem o Stremio r
 test('botões com a página aberta: View fecha, X pausa, os outros comandos existem no processo principal', () => {
   assert.deepEqual(apps.webAction('view'), { close: true });
   assert.deepEqual([apps.webAction('x', { kind: 'browser' }), apps.webAction('rt', {}), apps.webAction('lt', {}), apps.webAction('rt', { tv: true })], [{ menu: true }, { key: 'pgdn' }, { key: 'pgup' }, {}]);
-  const st = (x, y) => apps.stick({ mapping: 'standard', axes: [1, 1, x, y] });
-  assert.deepEqual([st(0.1, 0.1), apps.stick(null), apps.stick({ mapping: '', axes: [0, 0, 1, 1] })], [{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }]);
-  assert.ok(st(1, 0).x > 0.7 && st(0.4, 0).x < 0.12 && st(-1, 0).x < 0, 'devagar perto do centro, rápido na ponta');
+  const st = (...axes) => apps.mouseSticks({ mapping: 'standard', axes }), nada = { x: 0, y: 0, scroll: 0 };
+  assert.deepEqual([st(0.1, 0.1, 1, 0.1), apps.mouseSticks(null), apps.mouseSticks({ mapping: '', axes: [1, 1, 1, 1] })], [nada, nada, nada]);
+  assert.ok(st(1, 0).x > 1 && st(0.4, 0).x < 0.2 && st(-1, 0).x < 0, 'devagar perto do centro, rápido na ponta');
+  assert.ok(Math.abs(st(0, 1).y / st(1, 0).x - 16 / 9) < 0.01, 'a mesma velocidade em pixels para os lados e para baixo');
+  assert.ok(st(0, 0, 0, 1).scroll > 1 && st(0, 0, 0, -1).scroll < -1 && st(0, 0, 0, 1).x === 0, 'o direito só rola');
   for (const a of apps.BUILT_IN.filter(x => x.kind === 'web' || x.kind === 'browser')) assert.equal(!!web.APPS[a.id].edge, !!a.win, a.id + ': o motor e a plataforma combinam');
   for (const a of ['up', 'down', 'left', 'right', 'ok', 'back', 'x']) assert.ok(web.KEYS[apps.webAction(a).key], a);
   for (const a of ['lb', 'menu', 'y', '']) assert.deepEqual(apps.webAction(a), {});
+});
+
+test('toque curto em L3 + R3 liga e desliga; segurar ou apertar um só não conta', () => {
+  const pad = (...on) => ({ buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: on.includes(i) })) });
+  const roda = passos => { const st = {}; return passos.map(([ms, ...b]) => apps.mouseTap(pad(...b), st, ms)); };
+  assert.deepEqual(roda([[100, 10], [120, 10, 11], [250, 11], [280]]), [false, false, false, true]);
+  assert.deepEqual(roda([[100, 10, 11], [900], [950]]), [false, false, false], 'segurado');
+  assert.deepEqual(roda([[100, 10], [200], [300, 11], [400]]), [false, false, false, false], 'um de cada vez');
+  assert.equal(apps.mouseTap(null, {}, 5), false);
 });
 
 test('arquivos: pasta sempre antes, nome com número na ordem natural, tamanho, data e filtro', () => {

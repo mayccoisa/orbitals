@@ -28,7 +28,7 @@ function bancada({ prepare = async () => 'web-edge.exe', respostas = {} } = {}) 
     return p;
   };
   const h = Buffer.alloc(8); h.writeBigUInt64LE(4242n);
-  const janela = Object.assign(new EventEmitter(), { isDestroyed: () => false, getNativeWindowHandle: () => h, webContents: Object.assign(new EventEmitter(), { focus() {} }) });
+  const janela = Object.assign(new EventEmitter(), { isDestroyed: () => false, getNativeWindowHandle: () => h, getContentBounds: () => ({ width: 1280, height: 720 }), webContents: Object.assign(new EventEmitter(), { focus() {} }) });
   b.edge = createEdge({ binDir: 'x', userDir: 'dados', prepare, open, onDownload: r => b.baixados.push(r), log: (...a) => b.log.push(a.join(' ')) });
   b.web = createWebApps({ getWin: () => janela, onChanged: e => b.eventos.push(e), log: (...a) => b.log.push(a.join(' ')), edge: b.edge,
     browser: { state: async () => ({ favorites: b.favoritos, recent: [] }), favorite: async (p, on) => { b.favoritos = on ? [p] : []; return true; }, visited: async p => { b.visitas.push(p); }, forget: async () => { b.esquecidas++; } } });
@@ -47,6 +47,18 @@ test('streaming: a janela do Edge recebe o dono, o perfil e a lista de endereço
   assert.deepEqual(p.cmds.filter(c => c[0] === 'mostra').map(c => c[1]), ['1', '0', '1']);
   b.web.close();
   assert.deepEqual([p.cmds.at(-1)[0], b.eventos.at(-1).state], ['sai', 'closed']);
+});
+
+// O Google recusa a senha no motor do Orbitals ("Não foi possível fazer o login") e aceita no do Edge: conferido nos dois em 25/12/2026.
+test('YouTube Music abre no motor do Edge, com o caminho do login do Google liberado', async () => {
+  const b = bancada();
+  const p = await b.abre({ id: 'ytmusic' });
+  assert.equal(p.args[2], 'ytmusic');
+  const hosts = p.args[4].split(',');
+  for (const h of ['music.youtube.com', 'accounts.google.com', 'accounts.google.com.br', 'accounts.youtube.com', 'gds.google.com']) assert.ok(hosts.includes(h), h);
+  assert.ok(!hosts.some(h => h.startsWith('.') || h === '*'), 'só endereços exatos');
+  assert.deepEqual(p.cmds.filter(x => x[0] !== 'cdp').slice(0, 2), [['abre', 'https://music.youtube.com/'], ['mostra', '1']]);
+  b.web.close();
 });
 
 test('sem o motor do Edge, streaming e Navegador não abrem', async () => {
@@ -94,17 +106,17 @@ test('setas, A, B, rolagem e texto chegam ao motor do Edge num mundo isolado', a
 });
 
 test('cursor: soma o que chega no meio, clica onde está e volta a andar por itens com o direcional', async () => {
-  const b = bancada({ respostas: { pageCursor: { x: 10, y: 20, wheel: 30 }, pageTapped: true, pageField: { label: 'Buscar', value: '', password: false, submit: true }, pageMove: true } });
-  await b.abre({ id: 'browser', url: 'site.com' });
+  const b = bancada({ respostas: { pageCursor: { x: 10, y: 20, fx: 0.1, fy: 0.2 }, pageTapped: true, pageField: { label: 'Buscar', value: '', password: false, submit: true }, pageMove: true } });
+  await b.abre({ id: 'browser', url: 'site.com' }); await b.web.point({ on: true });
   b.p.cmds.length = 0;
-  await Promise.all([b.web.point({ dx: 0.1, dy: 0 }), b.web.point({ dx: 0.05, dy: 9 }), b.web.point({ dx: NaN, dy: undefined })]);
+  await Promise.all([b.web.point({ dx: 0.1, dy: 0 }), b.web.point({ dx: 0.05, dy: 9, sy: 0.05 }), b.web.point({ dx: NaN, dy: undefined })]);
   const passos = b.p.cmds.filter(c => /pageCursor/.test(c[3])).map(c => /\)\((\{.*\})\)$/.exec(JSON.parse(c[3]).expression)[1]);
-  assert.deepEqual(passos.map(x => JSON.parse(x)), [{ dx: 0.1, dy: 0 }, { dx: 0.05, dy: 0.2 }]);
+  assert.deepEqual(passos.map(x => JSON.parse(x)), [{ dx: 0.1, dy: 0, x: 0.1, y: 0.2 }, { dx: 0.05, dy: 0.2, x: 0.1, y: 0.2 }]);
   const m = b.p.cmds.filter(c => c[2] === 'Input.dispatchMouseEvent').map(c => JSON.parse(c[3]));
-  assert.deepEqual(m.slice(0, 2).map(x => [x.type, x.x, x.y, x.deltaY]), [['mouseMoved', 10, 20, undefined], ['mouseWheel', 10, 20, 30]]);
+  assert.deepEqual(m.map(x => [x.type, x.x, x.y]), [['mouseMoved', 10, 20], ['mouseMoved', 10, 20], ['mouseWheel', 10, 20]]);
   b.p.cmds.length = 0;
   assert.equal((await b.web.key({ key: 'ok' })).edit.label, 'Buscar');
-  assert.deepEqual(b.nomes(), ['Input.dispatchMouseEvent', 'Input.dispatchMouseEvent', 'pageTapped', 'pageField']);
+  assert.deepEqual(b.nomes(), ['pageCursorSeen', 'Input.dispatchMouseEvent', 'Input.dispatchMouseEvent', 'pageTapped', 'pageField']);
   b.p.cmds.length = 0; await b.web.key({ key: 'left' });
   assert.deepEqual(b.nomes(), ['pageCursor', 'pageMove']);
 });

@@ -12,6 +12,8 @@ O Aniki é só referência de comportamento: nenhum arquivo, código, arte ou so
 - **Arquivos**: menu lateral (acesso rápido, discos com espaço livre, Lixeira), caminho no alto, grade ou lista, ordem e
   filtro por tipo, prévia do item em foco e um menu de ações. Copiar e recortar ficam numa etiqueta até colar.
 - **Navegador e streaming**: usam o motor do Edge (WebView2), que traz a proteção de vídeo (Widevine e PlayReady).
+- **YouTube Music** (25/12/2026): também no motor do Edge, no Windows. O Google recusa a senha no motor do Orbitals ("Não foi
+  possível fazer o login") e aceita no do Edge, conferido nos dois. Fora do Windows continua no motor do Orbitals.
 - **YouTube**: abre a versão de TV (`youtube.com/tv`) dizendo ser uma TV. O direcional vira seta; o login é por código.
 
 ## O que foi provado neste PC (24/12/2026)

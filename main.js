@@ -2140,7 +2140,7 @@ handle('launch:app', async ({ appId, link }) => { coversForGame(); /* (beta.14) 
   // Media apps don't speak controller: drive the pointer from the pad and press the fullscreen key once the window is up.
   const meta = APPS.find(x => x.id === appId); if (meta && meta.name) launcher.setRunningName(meta.name);
   if (cfg.ui.homeMenu !== false) homemenu.begin({ systemId: 'media', exe: a.path, systemName: 'Media', title: meta ? meta.name : appId, hotkeys: {} });
-  watchPad({ mouse: a.padMouse === true, appPid: r.pid, fullscreenKey: a.fullscreen === false ? null : (a.fullscreenKey || 'F11'), home: true });
+  watchPad({ mouse: a.padMouse !== false, onMouse: fork.onPadMouse, /* [FORK] ligado de fábrica; L3+R3 liga e desliga */ appPid: r.pid, fullscreenKey: a.fullscreen === false ? null : (a.fullscreenKey || 'F11'), home: true });
   // Same loading screen as the games: it stays in front while the app's window opens (windowed at first) and goes
   // fullscreen, and lifts as soon as the app is fullscreen (padwatch GAMEFS); the seconds are only the latest it waits
   const cover = coverWhileStarting(a.fullscreen === false ? 4 : (+a.coverSeconds || 15));

@@ -30,7 +30,7 @@ function bancada(t) {
     constructor() {
       const wc = this.webContents = Object.assign(new EventEmitter(), {
         session: Object.assign(new EventEmitter(), { setPermissionRequestHandler() {}, setPermissionCheckHandler() {}, webRequest: { onHeadersReceived() {} } }),
-        isDestroyed: () => !!wc.morto, close: () => { wc.morto = true; }, isLoadingMainFrame: () => false, setUserAgent() {}, getUserAgent: () => 'x', setWindowOpenHandler() {}, getURL: () => b.url,
+        isDestroyed: () => !!wc.morto, close: () => { wc.morto = true; }, setUserAgent() {}, getUserAgent: () => 'x', setWindowOpenHandler() {}, getURL: () => b.url,
         loadURL: async u => { b.urls.push(u); }, insertCSS: async () => '', navigationHistory: { canGoBack: () => false }, debugger: { isAttached: () => true, sendCommand: async () => {} },
         executeJavaScriptInIsolatedWorld: async (_w, [{ code }]) => {
           const [, nome, arg] = /^\(function (\w+)[^]*\)\(([^]*?)\)$/.exec(code) || [];
@@ -46,7 +46,7 @@ function bancada(t) {
   }
   b.canto = createCorner({ dataDir: dir, electron });
   b.web = createWebApps({ getWin: () => b.main, WebContentsView: View, corner: b.canto, onChanged: e => b.eventos.push(e.state), onUse: (id, on) => b.uso.push([id, on]) });
-  b.abre = async (id = 'youtube') => { await b.web.open({ id }); b.view.webContents.emit('did-finish-load'); };
+  b.abre = async (id = 'youtube') => { await b.web.open({ id }); b.view.webContents.emit('dom-ready'); };
   return b;
 }
 
@@ -61,7 +61,7 @@ test('o vídeo muda de janela sem recarregar, sem foco, sem clique e fora das ca
   for (const c of ['setIgnoreMouseEvents:true', 'setContentProtection:true', 'setAlwaysOnTop:true']) assert.ok(b.mini.chamadas.includes(c), c);
   assert.ok(!b.mini.chamadas.includes('focus') && !b.mini.chamadas.includes('show'));
   assert.deepEqual([b.urls.length, b.volume, b.eventos.at(-1)], [1, 0.5, 'corner']);
-  b.view.webContents.emit('focus'); b.view.webContents.emit('did-finish-load');
+  b.view.webContents.emit('focus'); b.view.webContents.emit('dom-ready'); await new Promise(setImmediate);
   assert.ok(!b.main.chamadas.includes('foco'), 'nada puxa o foco para o Orbitals durante o jogo');
   assert.deepEqual(await b.web.key({ key: 'ok' }), { ok: false }, 'os botões do controle não chegam mais na página');
   b.web.visible({ on: false });

@@ -580,6 +580,11 @@ function onGameStart(id) {
   } catch (e) { logf('replay start failed:', e.message); }
 }
 /** Programa de vídeo (Stremio, Nuvio) aberto por Apps: só conta o tempo de uso. */
+/** Controle como mouse num programa dos Apps: o aviso fica por cima da janela dele. */
+function onPadMouse(on) {
+  if (!achievementToast) return;
+  achievementToast.push({ type: 'notification', title: t('Controle'), name: on ? t('Mouse ligado') : t('Mouse desligado'), description: on ? t('Esquerdo move, A clica, direito rola. L3 + R3 desliga.') : t('L3 + R3 liga de novo.') });
+}
 function onAppStart(id) { onAppEnd(); if (appUsage) { appOpen = String(id); appUsage.start(appOpen, 'programa'); } }
 function onAppEnd() { if (appOpen) appUsage.stop(appOpen, 'programa'); appOpen = ''; }
 /** O Orbitals foi para a bandeja: sem jogo aberto, ninguém mais alcança o vídeo do canto, então ele fecha. */
@@ -2388,7 +2393,7 @@ function registerIpc() {
   handle('fork:web:visible', o => webApps.visible({ on: obj(o).on === true }));
   handle('fork:web:key', o => webApps.key({ key: str(obj(o).key, 12) }));
   handle('fork:web:text', o => webApps.text({ text: str(obj(o).text, 200), submit: obj(o).submit === true }));
-  handle('fork:web:point', o => webApps.point({ dx: Number(obj(o).dx), dy: Number(obj(o).dy) }));
+  handle('fork:web:point', o => webApps.point({ dx: Number(obj(o).dx), dy: Number(obj(o).dy), sy: Number(obj(o).sy), on: obj(o).on }));
   handle('fork:web:answer', o => webApps.answer({ n: str(obj(o).n, 12), yes: obj(o).yes === true }));
   handle('fork:web:go', o => webApps.go({ to: str(obj(o).to, 12) }));
   handle('fork:web:browser', () => webApps.browserState());
@@ -3642,7 +3647,7 @@ module.exports = {
   onGameStart,
   onGuideClosed: () => { if (ally) ally.guideClosed(); },
   onGameTrack,
-  onAppStart,
+  onAppStart, onPadMouse,
   onAppEnd,
   onTray,
   onGamePid,

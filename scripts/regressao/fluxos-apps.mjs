@@ -201,7 +201,7 @@ export const FLUXOS_APPS = [
   },
   {
     id: 'fluxo-apps-navegador', tema: 'console', soEstavel: true, toca: ['renderer/fork/theme/console-browser', 'renderer/fork/theme/console-apps', 'renderer/fork/theme/apps-rules', 'main/fork/web-apps', 'main/fork/web-edge', 'main/fork/web-page', 'main/fork/web-browser'],
-    descricao: 'Console: o Navegador abre a página escolhida, X guarda nos favoritos, o analógico direito move o cursor, download só com um sim, View fecha e Limpar dados pergunta antes',
+    descricao: 'Console: o Navegador abre a página escolhida, X guarda nos favoritos, o analógico esquerdo move o ponteiro, o direito rola, L3 + R3 liga e desliga, download só com um sim, View fecha e Limpar dados pergunta antes',
     rodar: async (page, h) => {
       const { manda, pedidos, volta } = await semInternet(h);
       const tem = async (c, f = () => true) => { for (let i = 0; i < 12; i++) { const l = await pedidos(); if (l.some(p => p[0] === c && f(p[1] || {}))) return true; await page.waitForTimeout(120); } return false; };
@@ -226,11 +226,16 @@ export const FLUXOS_APPS = [
         if (!(await tem('open', o => o.id === 'browser' && o.url === 'https://exemplo.com/a'))) return 'A não abriu a página escolhida';
         await h.app.evaluate(() => { global.__e2eNav.page = { url: 'https://exemplo.com/a', title: 'Exemplo', favorite: false, forward: false }; });
         await manda({ id: 'browser', state: 'ready' }); await page.waitForTimeout(200); await pedidos();
-        // analógico direito
-        await page.evaluate(`(() => { window.__e2ePad = window.BS_activePad; window.BS_activePad = () => ({ mapping: 'standard', axes: [0, 0, 1, 0], buttons: [] }); })()`);
-        const andou = await tem('point', o => o.dx > 0 && o.dy === 0);
-        await page.evaluate(`window.BS_activePad = window.__e2ePad`);
-        if (!andou) return 'o analógico direito não moveu o cursor';
+        // controle como mouse: esquerdo move, direito rola, L3 + R3 desliga e liga, e o esquerdo não anda pelos itens
+        const pad = (axes, on = []) => page.evaluate(`(() => { window.__e2ePad = window.__e2ePad || window.BS_activePad; window.BS_activePad = () => ({ mapping: 'standard', axes: ${JSON.stringify(axes)}, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: ${JSON.stringify(on)}.includes(i) })) }); })()`);
+        const toque = async () => { await pad([0, 0, 0, 0], [10, 11]); await page.waitForTimeout(150); await pad([0, 0, 0, 0]); };
+        if (!(await page.evaluate('FORK_CONSOLE_APPS.mouseOn()'))) return 'o site não abriu com o mouse ligado';
+        await pad([1, 0, 0, 0]); if (!(await tem('point', o => o.dx > 0 && o.dy === 0 && !o.sy))) return 'o analógico esquerdo não moveu o ponteiro';
+        await pad([0, 0, 0, 1]); if (!(await tem('point', o => !o.dx && o.sy > 0))) return 'o analógico direito não rolou';
+        await toque(); if (!(await tem('point', o => o.on === false))) return 'L3 + R3 não desligou o mouse';
+        await pad([1, 0, 0, 0]); await page.waitForTimeout(150); if ((await pedidos()).some(p => p[0] === 'point')) return 'desligado, o analógico ainda moveu o ponteiro';
+        await toque(); if (!(await tem('point', o => o.on === true))) return 'L3 + R3 não ligou de novo';
+        await page.evaluate('window.BS_activePad = window.__e2ePad');
         await page.waitForTimeout(150); await pedidos();
         await aperta(page, 'c'); if (!(await tem('key', o => o.key === 'pgdn'))) return 'RT não rolou a página';
         await aperta(page, 'x'); let r = await escolher(page, 'Pôr nos favoritos'); if (r) return r;

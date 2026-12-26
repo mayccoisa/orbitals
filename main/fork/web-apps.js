@@ -10,14 +10,16 @@ const { createShellPage } = require('./web-page');
 const { toUrl } = require('./web-browser');
 
 const TV_UA = 'Mozilla/5.0 (SMART-TV; Linux; Tizen 6.0) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/4.0 Chrome/108.0.0.0 TV Safari/537.36';
-// site: página comum. B volta uma página, o analógico direito move o cursor e o texto entra pelo teclado na tela.
+// site: página comum. B volta uma página e o texto entra pelo teclado na tela.
+// Em todos, o controle vale como mouse (docs/MOUSE-CONTROLE-PLAN.md): ver point().
 // spatial: o site não entende bem as setas, então o Orbitals anda pelos itens (web-nav.js).
 // corner: endereço de quem está com um vídeo aberto, que pode ir para o canto (web-corner.js).
 // edge: motor do Edge. hosts com ponto na frente valem para o domínio inteiro; sem hosts, qualquer endereço (Navegador).
 const edge = { edge: true, site: true, spatial: true };
 const APPS = {
   youtube: { url: 'https://www.youtube.com/tv', ua: TV_UA, corner: /#\/(watch|shorts)/, hosts: ['www.youtube.com', 'youtube.com', 'consent.youtube.com', 'accounts.google.com', 'accounts.youtube.com'] },
-  ytmusic: { url: 'https://music.youtube.com/', site: true, spatial: true, hosts: ['music.youtube.com', 'www.youtube.com', 'consent.youtube.com', 'accounts.google.com', 'accounts.youtube.com', 'myaccount.google.com'] },
+  // googleLogin: o Google recusa a senha no motor do Orbitals ("navegador não seguro") e aceita no do Edge. Fora do Windows, fica no nosso.
+  ytmusic: { url: 'https://music.youtube.com/', site: true, spatial: true, googleLogin: true, hosts: ['music.youtube.com', 'www.youtube.com', 'youtube.com', 'consent.youtube.com', 'accounts.youtube.com', 'accounts.google.com', 'accounts.google.com.br', 'myaccount.google.com', 'gds.google.com'] },
   stremio: { url: 'https://web.stremio.com/', site: true, spatial: true, server: true, corner: /#\/player\//, hosts: ['web.stremio.com'] },
   netflix: { ...edge, url: 'https://www.netflix.com/browse', hosts: ['.netflix.com'] },
   prime: { ...edge, url: 'https://www.primevideo.com/', hosts: ['.primevideo.com', '.amazon.com', '.amazon.com.br'] },
@@ -70,6 +72,7 @@ function createWebApps({ getWin, onChanged = () => {}, log = () => {}, WebConten
     return {
       load: mine(() => {
         if (me.corner) soft(me);
+        if (me.mouse && me.pointer) place(me).catch(e => log('[fork:web] ponteiro', e.message)); // página nova: o ponteiro continua onde estava
         if (me.state === 'ready') { if (me.shown) me.page.focusShell(); return; } // outra página do mesmo site (login)
         me.state = 'ready';
         show(me);
@@ -88,7 +91,8 @@ function createWebApps({ getWin, onChanged = () => {}, log = () => {}, WebConten
   }
 
   async function open({ id, force, url } = {}) {
-    const app = own(APPS, id);
+    let app = own(APPS, id);
+    if (app && app.googleLogin && engine) app = { ...app, edge: true };
     if (!app || (app.edge && !engine)) return { ok: false, error: t('App desconhecido.') };
     const target = app.browser ? toUrl(url) : app.url;
     if (!target) return { ok: false, error: t('Escreva um endereço ou uma busca.') };
@@ -97,7 +101,7 @@ function createWebApps({ getWin, onChanged = () => {}, log = () => {}, WebConten
     close();
     const win = getWin();
     if (!win || win.isDestroyed()) return { ok: false, error: t('Janela indisponível.') };
-    const me = cur = { id, app, win, state: 'loading', shown: false, wanted: true, pointer: false, asks: new Set(), dx: 0, dy: 0 };
+    const me = cur = { id, app, win, state: 'loading', shown: false, wanted: true, mouse: false, pointer: false, moved: false, turn: 0, asks: new Set(), dx: 0, dy: 0, sy: 0 };
     me.page = app.edge ? engine.page({ id, app, win, on: listeners(me) }) : createShellPage({ id, app, win, allowed, log, WebContentsView, on: listeners(me) });
     me.onReload = () => { if (cur === me) close(); }; // a tela recarregou ou caiu: ninguém mais fecharia a página
     win.webContents.on('did-navigate', me.onReload);
@@ -161,7 +165,7 @@ function createWebApps({ getWin, onChanged = () => {}, log = () => {}, WebConten
       corner.show(true);
       used(me, true);
       emit(me.id, 'corner');
-      if (me.app.site) me.page.run(nav.pageCursor).catch(e => log('[fork:canto] cursor', e.message));
+      me.page.run(nav.pageCursor).catch(e => log('[fork:canto] cursor', e.message));
       await soft(me);
       return { ok: true };
     })().catch(e => { log('[fork:canto] não abriu:', e.message); return { ok: false }; }).finally(() => { me.going = null; }));
@@ -227,7 +231,7 @@ function createWebApps({ getWin, onChanged = () => {}, log = () => {}, WebConten
     await mouse(me.page, 'mousePressed', me.at, { ...b, buttons: 1 });
     await mouse(me.page, 'mouseReleased', me.at, b);
     await new Promise(r => setTimeout(r, 120)); // a página põe o campo em foco depois do clique
-    if (cur !== me || me.page.loading()) return null;
+    if (cur !== me || !me.app.site || me.page.loading()) return null; // o YouTube de TV tem o teclado dele
     const edit = await me.page.run(nav.pageTapped) && await me.page.run(nav.pageField);
     return edit || null;
   }
@@ -238,21 +242,26 @@ function createWebApps({ getWin, onChanged = () => {}, log = () => {}, WebConten
     if ((!scroll && !own(KEYS, k)) || !live()) return { ok: false };
     const me = cur, { app, page } = me;
     try {
-      if (!app.site) { if (!scroll) await press(page, k); return { ok: true }; }
+      if (!app.site) {
+        if (scroll) return { ok: true };
+        if (k === 'ok' && await aiming(me)) { await clickAt(me); return { ok: true }; }
+        if (me.pointer && /^(up|down|left|right)$/.test(k)) await hidePointer(me);
+        await press(page, k);
+        return { ok: true };
+      }
       if (k === 'back') {
-        me.pointer = false;
         if (page.canBack()) page.back(); else close();
         return { ok: true };
       }
       if (page.loading()) return { ok: true }; // a página está trocando: o comando cairia na próxima
       if (scroll) { await page.run(nav.pageScroll, k); return { ok: true }; }
       if (k === 'ok') {
-        const edit = me.pointer ? await clickAt(me) : await page.run(nav.pageField);
+        const aim = await aiming(me), edit = aim ? await clickAt(me) : await page.run(nav.pageField);
         if (edit) return { ok: true, edit };
-        if (!me.pointer && !await page.run(nav.pageClick)) await page.run(nav.pageMedia, 'playpause'); // vídeo cheio, nada em foco
+        if (!aim && !await page.run(nav.pageClick)) await page.run(nav.pageMedia, 'playpause'); // vídeo cheio, nada em foco
         return { ok: true };
       }
-      if (k !== 'playpause' && me.pointer) { me.pointer = false; await page.run(nav.pageCursor); }
+      if (k !== 'playpause' && me.pointer) await hidePointer(me);
       if (k === 'playpause' || await page.run(nav.pageMove, k) === 'video') await page.run(nav.pageMedia, k);
       return { ok: true };
     } catch (e) {
@@ -261,29 +270,51 @@ function createWebApps({ getWin, onChanged = () => {}, log = () => {}, WebConten
     }
   }
 
-  /** Analógico direito: dx e dy em frações da tela. Um movimento por vez na página; o que chega no meio se soma. */
-  async function point({ dx, dy } = {}) {
+  // ---- controle como mouse ----
+  async function place(me, step = { dx: 0, dy: 0 }) {
+    const turn = me.turn;
+    const at = await me.page.run(nav.pageCursor, { ...step, x: me.at ? me.at.fx : 0.5, y: me.at ? me.at.fy : 0.5 });
+    if (!at || cur !== me) return false;
+    if (turn !== me.turn) { await me.page.run(nav.pageCursor); return false; } // esconderam enquanto ele andava
+    me.pointer = true; me.at = at;
+    if (step.dx || step.dy) me.moved = true;
+    await mouse(me.page, 'mouseMoved', at);
+    return true;
+  }
+  async function hidePointer(me) { me.turn++; me.pointer = me.moved = false; me.dx = me.dy = 0; await me.page.run(nav.pageCursor); }
+  // O A só clica no ponto depois que a pessoa levou o ponteiro até lá, e com ele à vista. Senão, é o A de sempre.
+  const aiming = async me => me.pointer && me.moved && (await me.page.run(nav.pageCursorSeen)) !== false;
+  const wheelAt = me => { if (me.pointer) return me.at; const b = me.win.getContentBounds(); return { x: Math.round(b.width / 2), y: Math.round(b.height / 2) }; };
+
+  /**
+   * dx, dy e sy (rolagem) em frações da tela. Um movimento por vez na página; o que chega no meio se soma.
+   * on: liga ou desliga o modo, com o aviso na página.
+   */
+  async function point({ dx, dy, sy, on } = {}) {
     const step = v => (Number.isFinite(v) ? Math.max(-0.2, Math.min(0.2, v)) : 0);
-    if (!live() || !cur.app.site) return { ok: false };
-    const me = cur;
-    me.dx += step(dx); me.dy += step(dy);
+    if (typeof on === 'boolean' && cur) cur.mouse = on; // vale também com a página escondida por um aviso
+    if (!live()) return { ok: false };
+    const me = cur, fail = e => { log('[fork:web] ponteiro', e.message); return { ok: false }; };
+    if (typeof on === 'boolean') {
+      try {
+        if (on) await place(me); else await hidePointer(me);
+        await me.page.run(nav.pageNote, on ? t('Mouse ligado: o analógico esquerdo move, A clica e o direito rola. L3 + R3 desliga.') : t('Mouse desligado. L3 + R3 liga de novo.'));
+        return { ok: true };
+      } catch (e) { return fail(e); }
+    }
+    if (!me.mouse) return { ok: false };
+    me.dx += step(dx); me.dy += step(dy); me.sy += step(sy);
     if (me.moving) return { ok: true };
     me.moving = true;
     try {
-      while ((me.dx || me.dy) && cur === me && me.shown && !me.page.loading()) {
-        const move = { dx: me.dx, dy: me.dy };
-        me.dx = me.dy = 0;
-        const at = await me.page.run(nav.pageCursor, move);
-        if (!at) break;
-        me.pointer = true; me.at = at;
-        await mouse(me.page, 'mouseMoved', at);
-        if (at.wheel) await mouse(me.page, 'mouseWheel', at, { deltaX: 0, deltaY: at.wheel });
+      while ((me.dx || me.dy || me.sy) && cur === me && me.shown && !me.page.loading()) {
+        const move = { dx: me.dx, dy: me.dy }, roll = me.sy;
+        me.dx = me.dy = me.sy = 0;
+        if ((move.dx || move.dy) && !await place(me, move)) break;
+        if (roll) await mouse(me.page, 'mouseWheel', wheelAt(me), { deltaX: 0, deltaY: Math.round(roll * me.win.getContentBounds().height) });
       }
       return { ok: true };
-    } catch (e) {
-      log('[fork:web] cursor', e.message);
-      return { ok: false };
-    } finally { me.moving = false; me.dx = me.dy = 0; }
+    } catch (e) { return fail(e); } finally { me.moving = false; me.dx = me.dy = me.sy = 0; }
   }
 
   /** Texto do teclado na tela. Nunca vai para o log: pode ser senha. */

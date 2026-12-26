@@ -163,24 +163,59 @@ function pageSelect() {
   return true;
 }
 
-/** Cursor do analógico direito: anda uma fração da tela e devolve onde parou. Sem argumento, some. */
+/** Ponteiro do controle: anda uma fração da tela e devolve onde parou. Sem argumento, some. */
 function pageCursor(step) {
   let el = document.querySelector('orbitals-cursor');
   if (!step) { if (el) el.remove(); return null; }
   if (!el) {
     el = document.createElement('orbitals-cursor');
     el.setAttribute('popover', 'manual'); // na camada do topo: aparece também por cima de vídeo cheio e de aviso
-    el.style.cssText = 'all:initial;position:fixed;inset:auto;margin:0;padding:0;border:0;width:26px;height:26px;box-sizing:border-box;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 0 0 3px rgba(0,0,0,.65),0 2px 10px rgba(0,0,0,.5);pointer-events:none;z-index:2147483647;display:block';
-    el.dataset.x = innerWidth / 2; el.dataset.y = innerHeight / 2;
+    el.style.cssText = 'all:initial;position:fixed;inset:auto;margin:0;padding:0;border:0;width:52px;height:44px;overflow:visible;background:none;pointer-events:none;z-index:2147483647;display:block;transition:opacity .2s';
+    // seta com a marca de controle ao lado (sem innerHTML: o YouTube barra)
+    const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 52 44'); svg.setAttribute('width', '52'); svg.setAttribute('height', '44');
+    for (const [d, fill, line] of [
+      ['M2 2v25l6.6-5.6 4.3 9.7 4.6-2-4.3-9.5 8.6-.7z', '#fff', '#111'],
+      ['M28 25h14a7 7 0 0 1 7 8.200l-.7 4.300a4 4 0 0 1-7.200 1.600L39.500 37h-9l-1.600 2.100a4 4 0 0 1-7.200-1.600l-.7-4.300A7 7 0 0 1 28 25z', '#111', '#fff'],
+      ['M27.500 29v4M25.500 31h4M41 30.500h.1M43.500 33h.1', 'none', '#fff']]) {
+      const p = document.createElementNS(NS, 'path');
+      for (const [k, v] of Object.entries({ d, fill, stroke: line, 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) p.setAttribute(k, v);
+      svg.appendChild(p);
+    }
+    el.appendChild(svg);
+    el.dataset.x = (step.x >= 0 ? step.x : 0.5) * innerWidth; el.dataset.y = (step.y >= 0 ? step.y : 0.5) * innerHeight;
     document.documentElement.appendChild(el);
     if (el.showPopover) el.showPopover();
-    for (const old of document.querySelectorAll('[data-orbitals-focus]')) old.removeAttribute('data-orbitals-focus');
   }
-  const wantY = Number(el.dataset.y) + step.dy * innerHeight;
-  const x = Math.max(2, Math.min(innerWidth - 3, Number(el.dataset.x) + step.dx * innerWidth)), y = Math.max(2, Math.min(innerHeight - 3, wantY));
+  if (step.dx || step.dy) for (const old of document.querySelectorAll('[data-orbitals-focus]')) old.removeAttribute('data-orbitals-focus');
+  const x = Math.max(2, Math.min(innerWidth - 3, Number(el.dataset.x) + step.dx * innerWidth)), y = Math.max(2, Math.min(innerHeight - 3, Number(el.dataset.y) + step.dy * innerHeight));
   el.dataset.x = x; el.dataset.y = y;
-  el.style.left = (x - 13) + 'px'; el.style.top = (y - 13) + 'px';
-  return { x: Math.round(x), y: Math.round(y), wheel: Math.round((wantY - y) * 1.6) }; // na borda, o resto do movimento rola a página
+  el.style.left = (x - 2) + 'px'; el.style.top = (y - 2) + 'px';
+  el.style.opacity = '1';
+  clearTimeout(el.idle);
+  el.idle = setTimeout(() => { // parado por cima de um vídeo grande tocando: some até o próximo movimento
+    if ([...document.querySelectorAll('video')].some(v => !v.paused && v.getBoundingClientRect().width > innerWidth * 0.6)) el.style.opacity = '0';
+  }, 3000);
+  return { x: Math.round(x), y: Math.round(y), fx: x / innerWidth, fy: y / innerHeight };
+}
+/** false: o ponteiro sumiu por ficar parado sobre um vídeo. */
+function pageCursorSeen() {
+  const el = document.querySelector('orbitals-cursor');
+  return !!el && el.style.opacity !== '0';
+}
+/** Aviso curto embaixo da página: a tela do Orbitals está por trás e não aparece. */
+function pageNote(text) {
+  const old = document.querySelector('orbitals-aviso');
+  if (old) old.remove();
+  const el = document.createElement('orbitals-aviso');
+  el.setAttribute('popover', 'manual');
+  el.setAttribute('role', 'status');
+  el.style.cssText = 'all:initial;position:fixed;inset:auto;left:50%;bottom:7vh;transform:translateX(-50%);max-width:80vw;margin:0;padding:.7em 1.3em;border:0;border-radius:999px;background:rgba(17,18,22,.94);color:#fff;font:500 max(16px,1.05vw)/1.4 system-ui,sans-serif;text-align:center;pointer-events:none;z-index:2147483647;display:block';
+  el.textContent = text;
+  document.documentElement.appendChild(el);
+  if (el.showPopover) el.showPopover();
+  setTimeout(() => el.remove(), 4500);
+  return true;
 }
 
 /** LT e RT: rola quase uma tela da área que está no meio. */
@@ -226,4 +261,4 @@ function pageKeep() {
 const FOCUS_CSS = '[data-orbitals-focus]{outline:3px solid #fff!important;outline-offset:-1px!important;box-shadow:0 0 0 5px rgba(0,0,0,.55)!important;border-radius:6px}';
 const call = (fn, arg) => `(${fn.toString()})(${arg === undefined ? '' : JSON.stringify(arg)})`;
 
-module.exports = { pageMove, pageMedia, pageVideo, pageVolume, pageField, pageTapped, pageClick, pageSelect, pageCursor, pageScroll, pageCss, pageKeep, FOCUS_CSS, call };
+module.exports = { pageMove, pageMedia, pageVideo, pageVolume, pageField, pageTapped, pageClick, pageSelect, pageCursor, pageCursorSeen, pageNote, pageScroll, pageCss, pageKeep, FOCUS_CSS, call };

@@ -303,7 +303,7 @@
   "fork:web:visible": {"pede":[{"on":true}],"chama":[["webApps.visible",{"on":true}]],"volta":{"ok":true,"de":"webApps.visible"}},
   "fork:web:key": {"pede":[{"key":"up"}],"chama":[["webApps.key",{"key":"up"}]],"volta":{"ok":true,"de":"webApps.key"}},
   "fork:web:text": {"pede":[{"text":"oi","submit":true}],"chama":[["webApps.text",{"text":"oi","submit":true}]],"volta":{"ok":true,"de":"webApps.text"}},
-  "fork:web:point": {"pede":[{"dx":0.1,"dy":-0.1}],"chama":[["webApps.point",{"dx":0.1,"dy":-0.1}]],"volta":{"ok":true,"de":"webApps.point"}},
+  "fork:web:point": {"pede":[{"dx":0.1,"dy":-0.1,"sy":0.05,"on":true}],"chama":[["webApps.point",{"dx":0.1,"dy":-0.1,"sy":0.05,"on":true}]],"volta":{"ok":true,"de":"webApps.point"}},
   "fork:web:answer": {"pede":[{"n":"3","yes":true}],"chama":[["webApps.answer",{"n":"3","yes":true}]],"volta":{"ok":true,"de":"webApps.answer"}},
   "fork:webgames:add": {"pede":[{"url":"https://x.com/a","title":"Jogo"}],"chama":[["webGames.add",{"url":"https://x.com/a","title":"Jogo"}]],"volta":{"ok":true,"de":"webGames.add"}},
   "fork:webgames:get": {"pede":[{"id":"web-0123456789abcdef"}],"chama":[["webGames.find","web-0123456789abcdef"]],"volta":{"ok":true,"id":null,"title":null,"url":null}},

@@ -1952,7 +1952,8 @@ window.FORK_HUB = (() => {
   const CONSOLE_BTNS = [[0, 'ok'], [1, 'back'], [2, 'x'], [3, 'y'], [4, 'lb'], [5, 'rb'], [6, 'lt'], [7, 'rt'], [8, 'view'], [9, 'menu'], [16, 'home']];
   function consolePad(gp, wasDown, cooling, t) {
     const B = i => !!(gp.buttons[i] && gp.buttons[i].pressed);
-    const ax = gp.axes || [];
+    // site aberto com o controle como mouse: os analógicos são do ponteiro (console-apps.js)
+    const ax = window.FORK_CONSOLE_APPS && window.FORK_CONSOLE_APPS.mouseOn && window.FORK_CONSOLE_APPS.mouseOn() ? [] : gp.axes || [];
     if (cooling) { consoleHeld.dir = ''; return; }
     // Capas 3D: analógico direito gira só a caixa da frente
     if (Math.abs(ax[2] || 0) > 0.3 && window.FORK_LIB3D && window.FORK_LIB3D.spin) window.FORK_LIB3D.spin(ax[2] * 6);
@@ -2347,7 +2348,7 @@ window.FORK_HUB = (() => {
     onLibraryUpdated,
     onReturnFromGameOrPanel,
     ensureInitialFocus,
-    syncPadState,
+    syncPadState, isGuideBlocked,
     setGuideActive,
     key,
     pad

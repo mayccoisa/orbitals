@@ -103,7 +103,7 @@
     const btn = (id, label, def) => `<button type="button" class="fkc-btn" data-web="${id}" data-fx${def ? ' data-fx-default' : ''} data-fx-group="web" data-fx-id="web-${id}" data-fx-hints="ok:${t('Escolher')}">${label}</button>`;
     return `<div class="fkap-web-box a-${a.id}"><span class="fkap-web-ico">${ART[a.id]}</span><h2>${esc(a.name)}</h2>
       <p role="status">${esc(message || t('Abrindo…'))}</p>${state === 'error' ? `<div class="fkap-web-acts">${btn('retry', t('Tentar de novo'), true)}${btn('back', t('Voltar'))}</div>`
-        : state === 'note' ? `<div class="fkap-web-acts">${btn('force', t('Abrir assim mesmo'), true)}${btn('back', t('Voltar'))}</div>` : `<span class="fkap-web-load"></span><p class="fkap-web-tip">${a.tv ? t('Y deixa o vídeo no canto e View fecha.') : a.kind === 'browser' ? t('O analógico direito move o cursor, X abre as opções e View fecha.') : a.corner ? t('O analógico direito move o cursor, X pausa, Y deixa o vídeo no canto e View fecha.') : t('O analógico direito move o cursor, X pausa e View fecha.')}</p>`}</div>`;
+        : state === 'note' ? `<div class="fkap-web-acts">${btn('force', t('Abrir assim mesmo'), true)}${btn('back', t('Voltar'))}</div>` : `<span class="fkap-web-load"></span><p class="fkap-web-tip">${a.tv ? t('O analógico esquerdo move o mouse, Y deixa o vídeo no canto e View fecha.') : a.kind === 'browser' ? t('O analógico esquerdo move o mouse, X abre as opções e View fecha.') : a.corner ? t('O analógico esquerdo move o mouse, X pausa, Y deixa o vídeo no canto e View fecha.') : t('O analógico esquerdo move o mouse, X pausa e View fecha.')}</p>`}</div>`;
   }
   function openWeb(a, url) {
     closeWeb();
@@ -119,7 +119,7 @@
     bodyWatch = new root.MutationObserver(syncWeb);
     bodyWatch.observe(document.body, { childList: true });
     load();
-    if (!a.tv) point(web);
+    point(web);
   }
   function load(force) {
     const me = web;
@@ -142,7 +142,11 @@
     else if (p.state === 'note') ask('note', p.message);
     else if (p.state === 'ask') answer(p.ask || {});
     else if (p.edit) type(p.edit); // tocaram num campo de texto da página
-    else { web.state = p.state; if (p.state === 'ready') { web.on = true; syncWeb(); } }
+    else {
+      const fresh = web.state !== 'ready';
+      web.state = p.state;
+      if (p.state === 'ready') { web.on = true; syncWeb(); if (fresh) setMouse(web, web.mouse !== false); } // de novo depois de "Tentar de novo": do lado de lá é outra página
+    }
   }
   function onWebAction(act) {
     const me = web;
@@ -160,25 +164,33 @@
     Promise.resolve(api().webKey(w.key)).then(r => { if (web === me && r && r.edit) type(r.edit); }, e => console.warn('[fork:web]', e.message)).finally(() => { me.busy--; });
     return true;
   }
-  // Exceção à regra da casca: só com um site aberto, o analógico direito é lido aqui, porque o cursor precisa do valor
-  // contínuo e as ações do console.js são passos.
+  // Controle como mouse (docs/MOUSE-CONTROLE-PLAN.md). Exceção à regra da casca: só com um site aberto, os analógicos são
+  // lidos aqui, porque o ponteiro precisa do valor contínuo e as ações do console.js são passos.
+  const warn = e => console.warn('[fork:web]', e.message);
+  function setMouse(me, on) { me.mouse = on; Promise.resolve(api().webMouse(on)).catch(warn); }
   function point(me) {
-    let last = 0, sent = 0, x = 0, y = 0;
+    const tap = {};
+    let last = 0, sent = 0, x = 0, y = 0, s = 0;
     const tick = ts => {
       if (web !== me) return;
       root.requestAnimationFrame(tick);
       const dt = Math.min(50, ts - (last || ts)) / 1000;
       last = ts;
-      if (me.state !== 'ready' || !me.on) { x = y = 0; return; }
-      const v = R().stick(root.BS_activePad && root.BS_activePad());
-      x += v.x * dt; y += v.y * dt;
-      if ((!x && !y) || ts - sent < 30) return;
+      if (me.state !== 'ready' || !me.on || !document.hasFocus() || root.FORK_HUB.isGuideBlocked()) { x = y = s = tap.at = 0; return; } // o Guia abre sem tirar o foco daqui
+      const pad = root.BS_activePad && root.BS_activePad();
+      if (R().mouseTap(pad, tap, ts)) { setMouse(me, !me.mouse); x = y = s = 0; return; }
+      if (!me.mouse) return;
+      const v = R().mouseSticks(pad);
+      x += v.x * dt; y += v.y * dt; s += v.scroll * dt;
+      if ((!x && !y && !s) || ts - sent < 30) return;
       sent = ts;
-      Promise.resolve(api().webPoint(x, y)).catch(e => console.warn('[fork:web]', e.message));
-      x = y = 0;
+      Promise.resolve(api().webPoint(x, y, s)).catch(warn);
+      x = y = s = 0;
     };
     root.requestAnimationFrame(tick);
   }
+  /** Com o mouse ligado, o analógico esquerdo não anda pelos itens (layouts/manager.js). */
+  const mouseOn = () => !!(web && web.state === 'ready' && web.on && web.mouse);
   /** Pergunta da página: baixar um arquivo ou confirmar algo. */
   async function answer(q) {
     const me = web, size = q.bytes ? root.FORK_FILES_RULES.fmtSize(q.bytes) : '';
@@ -295,6 +307,6 @@
     inside: () => !!(st && st.view !== 'home'),
     hasTabs: () => !!(st && (st.view === 'music' || (st.view === 'files' && root.FORK_CONSOLE_FILES.inDir()))),
     backLabel: () => (st && st.view === 'files' && root.FORK_CONSOLE_FILES.inDir() ? t('Voltar') : t('Apps')),
-    webOpen: () => !!web
+    webOpen: () => !!web, mouseOn
   };
 })(window);

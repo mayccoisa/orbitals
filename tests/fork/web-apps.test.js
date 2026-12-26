@@ -7,26 +7,26 @@ const { siteUa } = require('../../main/fork/web-page');
 const { createStremioServer } = require('../../main/fork/stremio-server');
 
 function bancada({ server = null } = {}) {
-  const b = { eventos: [], teclas: [], isolado: [], acordado: [], views: [] };
-  const janela = Object.assign(new EventEmitter(), { isDestroyed: () => false, getContentBounds: () => ({ width: 1280, height: 720 }), webContents: Object.assign(new EventEmitter(), { focus: () => { b.focos = (b.focos || 0) + 1; } }) });
+  const b = { eventos: [], teclas: [], ratos: [], isolado: [], acordado: [], views: [] };
+  const janela = Object.assign(new EventEmitter(), { isDestroyed: () => false, isFocused: () => !b.atras, getContentBounds: () => ({ width: 1280, height: 720 }), webContents: Object.assign(new EventEmitter(), { focus: () => { b.focos = (b.focos || 0) + 1; } }) });
   janela.contentView = { filhos: [], addChildView(v) { this.filhos.push(v); }, removeChildView(v) { this.filhos = this.filhos.filter(x => x !== v); } };
   b.sessao = Object.assign(new EventEmitter(), { setPermissionRequestHandler: f => { b.pede = f; }, setPermissionCheckHandler: f => { b.checa = f; }, webRequest: { onHeadersReceived: (_f, fn) => { b.cabecalho = fn; } } });
   class View {
     constructor(o) {
       this.prefs = o.webPreferences; this.visivel = true; b.views.push(this);
       const wc = this.webContents = Object.assign(new EventEmitter(), {
-        session: b.sessao, urls: [], morto: false, isDestroyed: () => wc.morto, isLoadingMainFrame: () => !!b.carregando, setUserAgent: u => { wc.ua = u; }, getUserAgent: () => 'x Chrome/142.0.7444.265 Electron/39 y', getURL: () => wc.urls.at(-1) || '',
+        session: b.sessao, urls: [], morto: false, isDestroyed: () => wc.morto, setUserAgent: u => { wc.ua = u; }, getUserAgent: () => 'x Chrome/142.0.7444.265 Electron/39 y', getURL: () => wc.urls.at(-1) || '',
         setWindowOpenHandler: f => { wc.abrir = f; }, loadURL: async u => { wc.urls.push(u); }, insertCSS: async () => '', insertText: async v => { b.texto = v; }, delete: () => { b.texto = ''; },
         close: () => { wc.morto = true; }, navigationHistory: { canGoBack: () => !!b.voltar, goBack: () => { b.voltou = (b.voltou || 0) + 1; } },
         executeJavaScriptInIsolatedWorld: async (_w, [{ code }], gesto) => { const nome = /^\(function (\w+)/.exec(code)[1]; if (nome === 'pageKeep') { b.guardas = (b.guardas || 0) + 1; return true; } b.isolado.push(nome); assert.equal(gesto, true); return (b.resposta || {})[nome]; },
-        debugger: { isAttached: () => !!wc.ligado, attach: () => { wc.ligado = true; }, sendCommand: async (_c, e) => { if (e.type !== 'keyUp') b.teclas.push(e.key); } }
+        debugger: { isAttached: () => !!wc.ligado, attach: () => { wc.ligado = true; }, sendCommand: async (_c, e) => { if (/^mouse/.test(e.type)) b.ratos.push(e); else if (e.type !== 'keyUp') b.teclas.push(e.key); } }
       });
     }
     setBackgroundColor() {} setBounds(x) { this.bounds = x; } setVisible(v) { this.visivel = v; }
   }
   b.janela = janela;
   b.web = createWebApps({ getWin: () => janela, WebContentsView: View, onChanged: e => b.eventos.push(e), keepAwake: v => b.acordado.push(v), server });
-  b.abre = async id => { const r = await b.web.open({ id }); b.wc = b.views.at(-1).webContents; b.wc.emit('did-finish-load'); return r; };
+  b.abre = async id => { const r = await b.web.open({ id }); b.wc = b.views.at(-1).webContents; b.wc.emit('dom-ready'); b.wc.emit('did-finish-load'); return r; };
   return b;
 }
 const evento = () => ({ parou: false, preventDefault() { this.parou = true; } });
@@ -114,17 +114,96 @@ test('toque na página devolve o controle ao Orbitals; num campo de texto, pede 
   b.resposta.pageField = { label: 'Buscar', value: '', password: false, submit: true };
   b.wc.emit('input-event', {}, { type: 'touchEnd' }); b.wc.emit('input-event', {}, { type: 'gestureTap' }); await espera();
   assert.equal(b.focos, 2, 'um toque só, contado uma vez'); assert.equal(b.eventos.at(-1).edit.label, 'Buscar');
-  b.wc.emit('did-finish-load'); assert.equal(b.focos, 3, 'outra página do mesmo site também devolve o foco');
+  b.wc.emit('dom-ready'); assert.equal(b.focos, 3, 'outra página do mesmo site também devolve o foco');
   b.wc.emit('input-event', {}, { type: 'mouseUp' }); b.web.close(); await espera(); assert.equal(b.focos, 3);
 });
 
 test('página carregando: setas e A não ficam na fila, e o B responde na hora', async () => {
   const b = bancada();
   await b.abre('ytmusic');
-  b.carregando = true; b.isolado.length = 0;
+  b.wc.emit('did-start-navigation', { isMainFrame: true, isSameDocument: false }); b.isolado.length = 0;
   for (const key of ['down', 'ok', 'playpause']) assert.equal((await b.web.key({ key })).ok, true);
   assert.deepEqual(b.isolado, []);
   await b.web.key({ key: 'back' }); assert.equal(b.eventos.at(-1).state, 'closed');
+});
+
+test('página que nunca termina de carregar: o controle vale assim que ela existe', async () => {
+  const b = bancada();
+  await b.web.open({ id: 'youtube' });
+  b.wc = b.views[0].webContents;
+  b.wc.emit('did-start-navigation', { isMainFrame: true, isSameDocument: false });
+  assert.equal((await b.web.key({ key: 'down' })).ok, false);
+  b.wc.emit('dom-ready');
+  assert.equal(b.eventos.at(-1).state, 'ready');
+  await b.web.key({ key: 'down' });
+  assert.deepEqual(b.teclas, ['ArrowDown']);
+});
+
+test('a página toma o foco ao carregar: ele volta ao Orbitals depois do evento, menos com o app fechado', async () => {
+  for (const id of ['youtube', 'ytmusic']) {
+    const b = bancada();
+    await b.web.open({ id });
+    b.wc = b.views[0].webContents; b.focos = 0;
+    b.wc.emit('focus');
+    assert.equal(b.focos, 0, 'dentro do evento o Windows ignoraria o pedido');
+    await new Promise(setImmediate);
+    assert.equal(b.focos, 1, id);
+    b.atras = true; b.wc.emit('focus'); await new Promise(setImmediate);
+    assert.equal(b.focos, 1, 'com outro programa na frente, nada puxa o foco');
+    b.atras = false; b.wc.emit('focus'); b.web.close(); await new Promise(setImmediate);
+    assert.equal(b.focos, 1);
+  }
+});
+
+test('controle como mouse: liga, anda, rola, A clica no ponto, a seta esconde e desligar tira', async () => {
+  for (const id of ['youtube', 'ytmusic']) {
+    const b = bancada();
+    await b.abre(id);
+    b.resposta = { pageCursor: { x: 640, y: 360, fx: 0.5, fy: 0.5 } };
+    assert.equal((await b.web.point({ dx: 0.1, dy: 0 })).ok, false, 'desligado, o analógico não anda');
+    assert.equal((await b.web.point({ on: true })).ok, true);
+    assert.deepEqual([b.isolado.filter(n => n === 'pageCursor').length, b.isolado.at(-1)], [1, 'pageNote']);
+    await b.web.point({ dx: 0.1, dy: 0, sy: 0.05 });
+    assert.deepEqual(b.ratos.map(r => r.type), ['mouseMoved', 'mouseMoved', 'mouseWheel']);
+    assert.equal(b.ratos.at(-1).deltaY, 36, '5% de uma tela de 720');
+    b.ratos.length = 0; await b.web.key({ key: 'ok' });
+    assert.deepEqual(b.ratos.map(r => [r.type, r.x, r.y]), [['mousePressed', 640, 360], ['mouseReleased', 640, 360]]);
+    assert.deepEqual(b.teclas, []);
+    b.wc.emit('dom-ready'); await new Promise(setImmediate);
+    assert.equal(b.ratos.at(-1).type, 'mouseMoved', 'página nova: o ponteiro volta');
+    b.ratos.length = 0; await b.web.key({ key: 'down' }); await b.web.key({ key: 'ok' });
+    assert.deepEqual(b.ratos, [], 'depois da seta, A é do item');
+    await b.web.point({ dx: 0, dy: 0, sy: 0.1 });
+    assert.deepEqual([b.ratos.at(-1).x, b.ratos.at(-1).y], [640, 360], 'sem ponteiro, rola pelo meio');
+    await b.web.point({ on: false }); b.ratos.length = 0;
+    await b.web.point({ dx: 0.1, dy: 0.1, sy: 0.1 });
+    assert.deepEqual(b.ratos, []);
+  }
+});
+
+test('ponteiro ligado e ainda parado, ou sumido sobre o vídeo: o A é do item, não do ponto', async () => {
+  const b = bancada();
+  await b.abre('youtube');
+  b.resposta = { pageCursor: { x: 640, y: 360, fx: 0.5, fy: 0.5 } };
+  await b.web.point({ on: true }); await b.web.key({ key: 'ok' });
+  assert.deepEqual(b.teclas, ['Enter'], 'acabou de abrir');
+  await b.web.point({ dx: 0.1, dy: 0 }); b.resposta.pageCursorSeen = false; await b.web.key({ key: 'ok' });
+  assert.deepEqual(b.teclas, ['Enter', 'Enter'], 'o ponteiro sumiu por ficar parado');
+  b.resposta.pageCursorSeen = true; b.ratos.length = 0; await b.web.key({ key: 'ok' });
+  assert.deepEqual([b.teclas.length, b.ratos.length], [2, 2], 'à vista, clica no ponto');
+});
+
+test('desligar no meio de um movimento não deixa o ponteiro voltar, e ligar atrás de um aviso vale', async () => {
+  const b = bancada();
+  await b.abre('ytmusic');
+  b.resposta = { pageCursor: { x: 1, y: 1, fx: 0, fy: 0 }, pageMove: true };
+  await b.web.point({ on: true }); await b.web.point({ dx: 0.1, dy: 0 });
+  const anda = b.web.point({ dx: 0.1, dy: 0 }), fecha = b.web.point({ on: false });
+  await Promise.all([anda, fecha]);
+  b.isolado.length = b.ratos.length = 0; await b.web.key({ key: 'ok' });
+  assert.deepEqual(b.ratos, []); assert.equal(b.isolado[0], 'pageField');
+  b.web.visible({ on: false }); assert.equal((await b.web.point({ on: true })).ok, false);
+  b.web.visible({ on: true }); assert.equal((await b.web.point({ dx: 0.1, dy: 0 })).ok, true);
 });
 
 test('fechar solta tudo, e a tela que recarrega não deixa a página para trás', async () => {

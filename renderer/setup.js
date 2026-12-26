@@ -740,7 +740,7 @@ function mediaSection(b){
     b.append(card(a.name,"",toggle(`Show ${a.name}`,c.enabled,v=>{c.enabled=v},"app-"+a.id),
       pathField(`${a.name} program`,c.path,{want:"file",set:v=>{c.path=v},pickTitle:`Find ${a.exeNames[0]}`,filters:[{name:a.name,extensions:["exe"]}],placeholder:`…\\${a.exeNames[0]}`}),siteLinks(a.id),
       toggle("Go fullscreen after start",c.fullscreen!==false,v=>{c.fullscreen=v},"fs-"+a.id),el("div",{class:"hint-text",text:"Presses F11 once the app is open."}),
-      toggle("Controller as mouse",c.padMouse===true,v=>{c.padMouse=v},"pm-"+a.id),
+      toggle("Controller as mouse",c.padMouse!==false/* [FORK] */,v=>{c.padMouse=v},"pm-"+a.id),
       el("div",{class:"hint-text",text:"The left stick moves a pointer and A clicks, for apps with no controller support. Leave it off when the app has its own (Stremio: Settings → Enable gamepad)."})));
   }
 }

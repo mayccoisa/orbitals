@@ -62,6 +62,30 @@ public class XI {
   public static bool HomeKeyDown() { return (GetAsyncKeyState(0x24) & 0x8000) != 0 || ((GetAsyncKeyState(0x11) & 0x8000) != 0 && (GetAsyncKeyState(0x47) & 0x8000) != 0); }
   public static bool HomeKeyTapped = false;
   public static void Move(int dx, int dy) { mouse_event(0x0001, dx, dy, 0, UIntPtr.Zero); }
+  // [FORK] controle como mouse (docs/MOUSE-CONTROLE-PLAN.md): zona morta de 18%, fino no centro e a largura da tela em ~0,9 s,
+  // em qualquer resolução. SetCursorPos no lugar do movimento relativo, que o Windows acelera por conta própria.
+  [StructLayout(LayoutKind.Sequential)] public struct CURPT { public int X, Y; }
+  [DllImport("user32.dll")] public static extern bool GetCursorPos(out CURPT p);
+  [DllImport("user32.dll")] public static extern int GetSystemMetrics(int i);
+  static double restX, restY, restW;
+  public static double[] StickStep(int lx, int ly, int width, double ms) {
+    double x = lx / 32767.0, y = -ly / 32767.0, m = Math.Sqrt(x * x + y * y);
+    if (m < 0.18) return new double[] { 0, 0 };
+    double v = Math.Pow((Math.Min(1, m) - 0.18) / 0.82, 1.7) / m * width / 900.0 * Math.Max(1, Math.Min(60, ms));
+    return new double[] { x * v, y * v };
+  }
+  public static void Glide(int lx, int ly, double ms) {
+    double[] s = StickStep(lx, ly, GetSystemMetrics(0), ms);
+    if (s[0] == 0 && s[1] == 0) { restX = restY = 0; return; }
+    restX += s[0]; restY += s[1]; int dx = (int)restX, dy = (int)restY; CURPT p;
+    if ((dx == 0 && dy == 0) || !GetCursorPos(out p)) return;
+    restX -= dx; restY -= dy; SetCursorPos(p.X + dx, p.Y + dy); Move(0, 0);
+  }
+  public static void Roll(int ry, double ms) {
+    double m = Math.Abs(ry / 32767.0); if (m < 0.18) { restW = 0; return; }
+    restW += Math.Sign(ry) * Math.Pow((Math.Min(1, m) - 0.18) / 0.82, 1.7) * 2.4 * Math.Max(1, Math.Min(60, ms));
+    int w = (int)restW; if (w != 0) { restW -= w; Wheel(w); }
+  }
   public static void Click(bool down) { mouse_event(down ? 0x0002u : 0x0004u, 0, 0, 0, UIntPtr.Zero); }
   public static void Wheel(int d) { mouse_event(0x0800, 0, 0, d, UIntPtr.Zero); }
   public static void Key(byte vk, bool down) { keybd_event(vk, 0, down ? 0u : 2u, UIntPtr.Zero); }
@@ -362,7 +386,7 @@ if (-not $xiOk -and $dll) {
   try { Add-Type -TypeDefinition $xiSrc -OutputAssembly $own -OutputType Library; if (-not ('XI' -as [type])) { Add-Type -Path $own }; $xiOk = [bool]('XI' -as [type])
     if ($xiOk) { Copy-Item -LiteralPath $own -Destination $dll -Force -ErrorAction SilentlyContinue } } catch {} }
 if (-not $xiOk) { Add-Type -TypeDefinition $xiSrc }
-$mask = __MASK__; [XI]::NinOn = __NIN__; $need = __NEED__; $mouse = __MOUSE__; $fsPid = __FSPID__; $fsKey = __FSKEY__; $appPid = __APPPID__; $homeOn = __HOME__; $backHome = __BACKHOME__; $r3Home = __R3HOME__; $r3Mask = __R3MASK__; $cmd = '__CMD__'; $waitFs = __WAITFS__; $wfAt = Get-Date; $parentPid = __PARENT__; $self = [IntPtr][long]__SELF__; $inGame = __INGAME__; $gameDir = '__GAMEDIR__'
+$mask = __MASK__; [XI]::NinOn = __NIN__; $need = __NEED__; $mouse = __MOUSE__; $mouseTap = __MOUSETAP__; $tapAt = 0; $told = $false; $glideAt = 0; $fsPid = __FSPID__; $fsKey = __FSKEY__; $appPid = __APPPID__; $homeOn = __HOME__; $backHome = __BACKHOME__; $r3Home = __R3HOME__; $r3Mask = __R3MASK__; $cmd = '__CMD__'; $waitFs = __WAITFS__; $wfAt = Get-Date; $parentPid = __PARENT__; $self = [IntPtr][long]__SELF__; $inGame = __INGAME__; $gameDir = '__GAMEDIR__'
 # (beta.6) $tbHid: this helper has the taskbar hidden (it's shown again if Orbitals Game goes away); $coverOn: Orbitals Game's black
 # cover is up (kept over the game's windows); $everFs / $goneAt / $goneSent: the game's window was up fullscreen, and
 # since when it has had none (the game closed from its own menu: Orbitals Game covers the screen until the emulator exits)
@@ -508,7 +532,7 @@ while ($true) {
   if ($everFs -and -not $coverOn -and $appPid -gt 0) {
     if ([XI]::HasWindow([int[]]$fam)) { $goneAt = 0; if ($goneSent) { $goneSent = $false; Write-Output "GAMEBACK" } }
     elseif ($goneAt -eq 0) { $goneAt = $ms } elseif (-not $goneSent -and $ms - $goneAt -ge 30) { $goneSent = $true; Write-Output "GAMEGONE" } } # (two passes in a row without a window, ~40-80 ms)
-  $needFam = ($mouse -or -not $fsDone -or $waitFs)
+  $needFam = ($mouse -or $mouseTap -or -not $fsDone -or $waitFs)
   # the game's window came to the front fullscreen on its own (or went fullscreen later): keep the taskbar behind it, and
   # Orbitals Game's see-through window below it (every 250 ms for a few seconds after the hand-over, then every second)
   if ($appPid -gt 0 -and -not $menu -and ($now - $tbAt).TotalMilliseconds -gt $(if ($now -lt $frontUntil) { 250 } else { 1000 })) { $tbAt = $now; [XI]::KeepFront($self, [int[]]$fam) | Out-Null }
@@ -585,7 +609,7 @@ while ($true) {
         if (-not (FrontGame)) { Write-Output "KEYS-FAIL $tag" }
         else { foreach ($sp in $w[2..($w.Length - 1)]) { if ($sp -match '^wait([0-9]+)$') { Start-Sleep -Milliseconds ([int]$matches[1]) } else { SendSpec $sp; Start-Sleep -Milliseconds 90 } }; Write-Output "KEYS-DONE $tag" } } } }
   $front = $true
-  if ($mouse) {
+  if ($mouse -or $mouseTap) {
     if ($appPid -gt 0) { $front = ($fam -contains [int][XI]::FgPid()) }
     elseif ($parentPid -gt 0) { $front = ([int][XI]::FgPid() -ne $parentPid) }
   }
@@ -667,6 +691,18 @@ while ($true) {
   $hkPrev = $hkNow
   if ($padMask -ne $lastPadMask) { $lastPadMask = $padMask; Write-Output ("PADS " + $padMask) }
   if ($clickDown -and ($menu -or -not $front)) { ReleaseClick }
+  # [FORK] programa aberto pelos Apps: toque curto em L3+R3 liga e desliga o mouse; segurar continua sendo o atalho de fechar
+  if ($mouseTap) {
+    if (-not $front -or $menu) { $tapAt = 0 }
+    else {
+      if ($mouse -and -not $told -and -not $coverOn) { $told = $true; Write-Output "MOUSE 1" }
+      if (($mb -band 0x00C0) -eq 0x00C0) { if ($tapAt -eq 0) { $tapAt = $ms } }
+      elseif ($tapAt -gt 0 -and ($mb -band 0x00C0) -eq 0) {
+        if ($ms - $tapAt -lt 600) { $mouse = -not $mouse; $told = $true; if (-not $mouse) { ReleaseClick }; Write-Output ("MOUSE " + $(if ($mouse) { 1 } else { 0 })) }
+        $tapAt = 0
+      }
+    }
+  }
   if ($menu) {
     # stick as d-pad for the menu (both vertical and horizontal, with clean release events)
     $st = if ($mly -gt 16000) { 1 } elseif ($mly -lt -16000) { -1 } else { 0 }
@@ -689,10 +725,8 @@ while ($true) {
   }
   elseif ($mouse -and $front) {
     # left stick = pointer, right stick / triggers = scroll, A = click (a pad that drops mid-press lets the button go too)
-    $lx = $mlx; $ly = $mly
-    if ([Math]::Abs($lx) -lt 7000) { $lx = 0 }; if ([Math]::Abs($ly) -lt 7000) { $ly = 0 }
-    if ($lx -ne 0 -or $ly -ne 0) { $fx = $lx / 32767.0; $fy = $ly / 32767.0; [XI]::Move([int]($fx * [Math]::Abs($fx) * 22), [int](-$fy * [Math]::Abs($fy) * 22)) }
-    if ([Math]::Abs($mry) -gt 9000) { [XI]::Wheel([int]($mry / 32767.0 * 40)) }
+    $gms = $ms - $glideAt; $glideAt = $ms
+    [XI]::Glide($mlx, $mly, $gms); [XI]::Roll($mry, $gms) # [FORK] velocidade pela tela e pelo tempo
     if ($mrt -gt 60) { [XI]::Wheel(-30) }; if ($mlt -gt 60) { [XI]::Wheel(30) }
     $b = $mb; $pb = $mprev
     # (pressed only on A going down here: A still held from the menu or another window doesn't press it again)
@@ -768,7 +802,7 @@ function start(comboName, holdMs, onQuit, opts = {}) {
   const fsKey = opts.fullscreenKey ? (VK[String(opts.fullscreenKey).toUpperCase()] || 0) : 0;
   sweepTemp();
   // (replacement functions: a plain string would treat $& $' $$ in a path as patterns)
-  const script = SCRIPT.replace('__MASK__', () => num(mask)).replace('__NEED__', () => num(hold)).replace('__MOUSE__', () => psb(opts.mouse))
+  const script = SCRIPT.replace('__MASK__', () => num(mask)).replace('__NEED__', () => num(hold)).replace('__MOUSE__', () => psb(opts.mouse)).replace('__MOUSETAP__', () => psb(opts.onMouse))
     .replace('__FSPID__', () => num(fsKey && opts.appPid)).replace('__FSKEY__', () => num(fsKey)).replace('__APPPID__', () => num(opts.appPid)).replace('__WAITFS__', () => psb(opts.onFullscreen && opts.appPid))
     .replace('__HOME__', () => psb(opts.home)).replace('__NIN__', () => psb(opts.nin)).replace('__BACKHOME__', () => psb(opts.home && opts.backHome !== false)).replace('__R3HOME__', () => num(opts.home ? Math.max(0, Math.min(3000, Math.round(Number(opts.r3Home) || 0))) : 0)).replace('__R3MASK__', () => num(opts.r3Mask == null ? 0x0080 : Number(opts.r3Mask) || 0)).replace('__PARENT__', () => num(process.pid)).replace('__SELF__', () => /^\d+$/.test(selfHwnd) ? selfHwnd : '0')
     .replace('__INGAME__', () => psb(!opts.shelf)).replace('__GAMEDIR__', () => psq(opts.gameDir || '')).replace('__CHORDS__', () => psq(serializePadChords(opts.padChords)))
@@ -820,6 +854,7 @@ function start(comboName, holdMs, onQuit, opts = {}) {
         continue;
       }
       if (line === 'READY') log('padwatch ready:', comboName, 'in', Date.now() - t0, 'ms');
+      if ((line === 'MOUSE 1' || line === 'MOUSE 0') && opts.onMouse) { opts.mouse = line === 'MOUSE 1'; try { opts.onMouse(opts.mouse); } catch (e) { log('padwatch onMouse', e.message); } continue; } // [FORK] (opts: o que recomeça no meio do uso volta como estava)
       if (line === 'QUIT') { me.quit = true; log('padwatch: quit combo'); try { onQuit(); } catch (e) { log('padwatch onQuit', e.message); } }
       if (line.startsWith('CHORD ')) { log('padwatch: emulator pad chord', line.slice(6)); } // [FORK]
       if (line === 'PANIC' || line.startsWith('PANIC ')) { const slot = parseInt(line.slice(6).trim(), 10); me.quit = true; log('padwatch: panic escape combo (LB+RB+View+Menu 3s)'); if (opts.onPanic) { try { opts.onPanic(Number.isFinite(slot) ? slot : -1); } catch (e) { log('padwatch onPanic', e.message); } } else { try { onQuit(); } catch (e) { log('padwatch onQuit', e.message); } } } // [FORK]
