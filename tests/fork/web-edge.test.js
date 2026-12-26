@@ -118,7 +118,7 @@ test('cursor: soma o que chega no meio, clica onde está e volta a andar por ite
   assert.equal((await b.web.key({ key: 'ok' })).edit.label, 'Buscar');
   assert.deepEqual(b.nomes(), ['pageCursorSeen', 'Input.dispatchMouseEvent', 'Input.dispatchMouseEvent', 'pageTapped', 'pageField']);
   b.p.cmds.length = 0; await b.web.key({ key: 'left' });
-  assert.deepEqual(b.nomes(), ['pageCursor', 'pageMove']);
+  assert.deepEqual(b.nomes(), ['pageCursor', 'Input.dispatchMouseEvent', 'pageMove']);
 });
 
 test('página travada não segura o controle: depois da espera ela é encerrada', async t => {

@@ -173,7 +173,7 @@ test('controle como mouse: liga, anda, rola, A clica no ponto, a seta esconde e 
     b.wc.emit('dom-ready'); await new Promise(setImmediate);
     assert.equal(b.ratos.at(-1).type, 'mouseMoved', 'página nova: o ponteiro volta');
     b.ratos.length = 0; await b.web.key({ key: 'down' }); await b.web.key({ key: 'ok' });
-    assert.deepEqual(b.ratos, [], 'depois da seta, A é do item');
+    assert.deepEqual(b.ratos.map(r => [r.type, r.x, r.y]), [['mouseMoved', -1, -1]], 'a seta tira o mouse da página, uma vez, e o A seguinte é do item');
     await b.web.point({ dx: 0, dy: 0, sy: 0.1 });
     assert.deepEqual([b.ratos.at(-1).x, b.ratos.at(-1).y], [640, 360], 'sem ponteiro, rola pelo meio');
     await b.web.point({ on: false }); b.ratos.length = 0;
@@ -263,6 +263,19 @@ test('o que roda dentro da página é enviado inteiro, sem depender de nada de f
   }
   assert.equal(new Function('document', 'return ' + nav.call(nav.pageCursor))({ querySelector: () => null }), null, 'sem cursor na tela, tirar o cursor não faz nada');
   assert.equal(nav.call(nav.pageClick, '"); alert(1); ("').includes('\\"); alert(1); (\\"'), true);
+});
+
+test('servidor do Stremio (stremio-server-worker): sobe fora do processo principal, desliga a pedido e conta quando não sobe', async () => {
+  const { once } = require('node:events');
+  const { spawnAside } = require('../../main/fork/stremio-server');
+  const o = { windowsHide: true, stdio: 'ignore' };
+  const p = spawnAside(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], o);
+  setTimeout(() => p.kill(), 300);
+  await once(p, 'exit');
+  const ruim = spawnAside('nao-existe-orbitals.exe', [], o);
+  const [e] = await once(ruim, 'error');
+  assert.match(e.message, /ENOENT/);
+  ruim.kill(); // depois de acabar, desligar não quebra
 });
 
 test('servidor do Stremio: usa o que já está no ar, acha o instalado e só desliga o que ligou', async () => {

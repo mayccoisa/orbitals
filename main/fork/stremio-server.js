@@ -4,6 +4,8 @@
 
 const path = require('path');
 const net = require('net');
+const { EventEmitter } = require('events');
+const { Worker } = require('worker_threads');
 const fsx = require('./util/fsx');
 
 const PORT = 11470;
@@ -18,7 +20,17 @@ function listening(port = PORT) {
   });
 }
 
-function createStremioServer({ getExe = () => '', env = process.env, log = () => {}, spawn = null, isUp = listening, waitMs = 10000, stepMs = 250 }) {
+/** Como o spawn, só que quem espera o Windows criar o processo é outra linha de execução. */
+function spawnAside(exe, args, options) {
+  const proc = new EventEmitter();
+  const w = new Worker(path.join(__dirname, 'stremio-server-worker.js'), { workerData: { exe, args, options } });
+  w.on('message', m => (m.error ? proc.emit('error', new Error(m.error)) : proc.emit('exit')));
+  w.on('error', e => proc.emit('error', e));
+  proc.kill = () => w.postMessage('kill');
+  return proc;
+}
+
+function createStremioServer({ getExe = () => '', env = process.env, log = () => {}, spawn = spawnAside, isUp = listening, waitMs = 10000, stepMs = 100 }) {
   let child = null;
   let turn = 0;
   let starting = null; // abrir, fechar e abrir de novo depressa não liga dois servidores
@@ -42,7 +54,7 @@ function createStremioServer({ getExe = () => '', env = process.env, log = () =>
     const dir = await findDir();
     if (!dir) return { ok: false, missing: true };
     if (mine !== turn) return { ok: false }; // desligado enquanto procurava
-    const me = child = (spawn || require('child_process').spawn)(path.join(dir, 'stremio-runtime.exe'), ['server.js'], { cwd: dir, windowsHide: true, stdio: 'ignore' });
+    const me = child = spawn(path.join(dir, 'stremio-runtime.exe'), ['server.js'], { cwd: dir, windowsHide: true, stdio: 'ignore' });
     me.on('error', e => { log('[fork:stremio] servidor', e.message); if (child === me) child = null; });
     me.on('exit', () => { if (child === me) child = null; });
     for (let t = 0; t < waitMs && child === me; t += stepMs) {
@@ -62,4 +74,4 @@ function createStremioServer({ getExe = () => '', env = process.env, log = () =>
   return { ensure, stop, findDir };
 }
 
-module.exports = { createStremioServer, listening, PORT };
+module.exports = { createStremioServer, spawnAside, listening, PORT };

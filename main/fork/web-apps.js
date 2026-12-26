@@ -281,7 +281,12 @@ function createWebApps({ getWin, onChanged = () => {}, log = () => {}, WebConten
     await mouse(me.page, 'mouseMoved', at);
     return true;
   }
-  async function hidePointer(me) { me.turn++; me.pointer = me.moved = false; me.dx = me.dy = 0; await me.page.run(nav.pageCursor); }
+  async function hidePointer(me) {
+    const there = me.pointer;
+    me.turn++; me.pointer = me.moved = false; me.dx = me.dy = 0;
+    await me.page.run(nav.pageCursor);
+    if (there) await mouse(me.page, 'mouseMoved', { x: -1, y: -1 }); // sai da página: senão o item debaixo dele fica aceso junto com o do foco
+  }
   // O A só clica no ponto depois que a pessoa levou o ponteiro até lá, e com ele à vista. Senão, é o A de sempre.
   const aiming = async me => me.pointer && me.moved && (await me.page.run(nav.pageCursorSeen)) !== false;
   const wheelAt = me => { if (me.pointer) return me.at; const b = me.win.getContentBounds(); return { x: Math.round(b.width / 2), y: Math.round(b.height / 2) }; };
