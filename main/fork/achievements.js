@@ -139,7 +139,7 @@ function worker(task) {
   });
 }
 
-function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPath = () => '', getSteamCredentials = null, getEmulatorProgress = null, getRaShelfProgress = null, getCoverOptions = null, fileUrl = p => p, diagnostics = null, log = () => {}, onEvent = () => {}, fetchImpl = globalThis.fetch, watchMs = undefined, enrichDelayMs = 0 }) {
+function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPath = () => '', getSteamCredentials = null, getEmulatorProgress = null, getRaShelfProgress = null, getCoverOptions = null, fileUrl = p => p, syncSaveMs = 5000, diagnostics = null, log = () => {}, onEvent = () => {}, fetchImpl = globalThis.fetch, watchMs = undefined, enrichDelayMs = 0 }) {
   const stateFile = path.join(dataDir, 'achievements.json');
   const settingsFile = path.join(dataDir, 'achievements-settings.json');
   const artDir = path.join(dataDir, 'achievement-art');
@@ -181,6 +181,16 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
   function persist() {
     serial = serial.catch(error => log('[fork:achievements] Previous write:', error.message)).then(() => fsx.writeJsonAtomic(stateFile, { version: 1, games: [...games.values()] }));
     return serial;
+  }
+  // Na sincronização, o arquivo inteiro (9 MB com 560 jogos) não é regravado a cada jogo, nem a tela refeita: de tempos em
+  // tempos e no fim. Se o app fechar no meio, a próxima sincronização lê tudo de novo das mesmas fontes.
+  let unsaved = false, savedAt = 0;
+  async function commit(batch) {
+    if (batch && Date.now() - savedAt < syncSaveMs) { unsaved = true; return; }
+    unsaved = false;
+    savedAt = Date.now();
+    await persist();
+    onEvent({ type: 'changed' });
   }
   // A Biblioteca indexada numa passada só: casar cada registro percorrendo tudo travava o app por até 0,9 s. Vale até o fim
   // do mesmo giro do Node, então nunca fica velha.
@@ -366,7 +376,7 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
     return settings;
   }
   const steamAppIdOf = id => ((String(id || '').match(/^(?:Steam:|(?:pc:)?steam[-_:]?)(\d+)$/i) || [])[1]) || '';
-  async function refreshGame(id) {
+  async function refreshGame(id, { batch = false } = {}) {
     await load();
     const rawId = text(id, 300);
     let g = findGame(rawId) || games.get(`Steam:${steamAppIdOf(rawId)}`); // jogo da Steam fora da biblioteca
@@ -398,7 +408,7 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
       const resolvedTitle = (match && match.item.title) || (g && g.title) || native.gameName || `Steam ${appId}`;
       games.set(key, { ...(g || {}), key, provider: 'Steam', providerGameId: String(appId), libraryId: match ? match.item.id : (g && g.libraryId) || null, title: resolvedTitle, accountId: native.accountId, achievements, total: achievements.length, updatedAt: Date.now() });
       if (held.length) await enqueueUnlocks(active, held, 'catalog', { held: true });
-      await persist(); onEvent({ type: 'changed' }); return game(key);
+      await commit(batch); return game(key);
     }
     if (!match || match.item.kind !== 'rom' || !getEmulatorProgress) return game(rawId);
     const raw = await getEmulatorProgress({ systemId: match.shelf.id, title: match.item.title, titleId: match.item.titleId, file: match.item.file, force: true });
@@ -413,7 +423,7 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
     });
     for (const a of achievements) { const old = previous.get(a.id); if (old && old.unlocked) { a.unlocked = true; a.unlockedAt = old.unlockedAt || a.unlockedAt; } }
     g = { ...(g || {}), key, libraryId: rawId, provider, providerGameId: String(raw.gameId || rawId), title: match.item.title, total: Number(raw.total) || achievements.length, updatedAt: Date.now(), achievements };
-    games.set(key, g); await persist(); onEvent({ type: 'changed' }); return game(key);
+    games.set(key, g); await commit(batch); return game(key);
   }
   async function syncLibrary() {
     await load();
@@ -465,11 +475,12 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
       let foundNew = 0;
       const totalTargets = targets.size;
       onEvent({ type: 'sync-progress', done: 0, total: totalTargets, foundNew: 0, active: true });
+      savedAt = Date.now();
       await fsx.mapLimit([...targets], 2, async targetId => {
         try {
           const beforeGame = findGame(targetId);
           const beforeEarned = beforeGame ? stats(beforeGame).earned : 0;
-          const res = await refreshGame(targetId);
+          const res = await refreshGame(targetId, { batch: true });
           if (res) {
             updated++;
             const afterGame = findGame(targetId);
@@ -480,6 +491,7 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
         done++;
         onEvent({ type: 'sync-progress', done, total: totalTargets, foundNew, active: done < totalTargets });
       });
+      if (unsaved) await commit().catch(error => log('[fork:achievements] Library save:', error.message));
       onEvent({ type: 'sync-progress', done: totalTargets, total: totalTargets, foundNew, active: false });
       if (enrichDelayMs > 0) scheduleEnrich(2000);
       return { updated, requested: totalTargets, foundNew };

@@ -94,6 +94,36 @@ test('Appearance values are bounded and the sounds are bundled with Orbitals', a
   }
 });
 
+test('sincronizar muitos jogos grava o arquivo uma vez no fim, com todos, e não uma vez por jogo', async t => {
+  const fsx = require('../../main/fork/util/fsx');
+  const original = fsx.writeJsonAtomic;
+  t.after(() => { fsx.writeJsonAtomic = original; });
+  const N = 12, shelf = { id: 'ps3', games: Array.from({ length: N }, (_, i) => ({ id: 'ps3:' + i, kind: 'rom', title: 'Jogo ' + i, file: 'x' + i })) };
+  const run = async (options, fail = false) => {
+    const dir = await temp(t), file = path.join(dir, 'achievements.json'), logs = [], events = [];
+    let writes = 0;
+    fsx.writeJsonAtomic = async (...a) => { if (a[0] === file) { writes++; if (fail) throw new Error('disco cheio'); } return original(...a); };
+    const manager = createAchievementsManager({ dataDir: dir, getShelves: () => [shelf], log: (...a) => logs.push(a.join(' ')), onEvent: e => events.push(e), ...options,
+      getEmulatorProgress: async o => ({ gameId: o.title, total: 1, achievements: [{ id: 'a', title: 'A', earned: true, date: 1795200000000 }] }) });
+    const result = await manager.syncLibrary();
+    return { manager, file, writes, logs, events, result };
+  };
+  const once = await run({});
+  assert.deepEqual([once.writes, once.result.updated, once.result.foundNew], [1, N, N]);
+  assert.equal(JSON.parse(await fs.readFile(once.file, 'utf8')).games.length, N, 'nenhum jogo fica fora do arquivo');
+  assert.equal(once.events.filter(e => e.type === 'changed').length, 1);
+  assert.deepEqual(once.events.at(-1), { type: 'sync-progress', done: N, total: N, foundNew: N, active: false });
+  assert.ok(once.events.findLastIndex(e => e.type === 'changed') < once.events.length - 1, 'quando a barra some, já está gravado');
+  // fora da sincronização, um jogo aberto grava na hora
+  await once.manager.refreshGame('ps3:0');
+  assert.equal(once.events.filter(e => e.type === 'changed').length, 2);
+  // sincronização longa: vai guardando pelo caminho
+  assert.equal((await run({ syncSaveMs: -1 })).writes, N);
+  const cheio = await run({}, true);
+  assert.equal(cheio.events.at(-1).active, false, 'a barra some mesmo sem conseguir gravar');
+  assert.match(cheio.logs.join('\n'), /disco cheio/);
+});
+
 test('syncLibrary descobre jogos do appcache Steam, emuladores locais (PS3/X360) e RA com progresso', async t => {
   const dir = await temp(t), steam = path.join(dir, 'steam');
   await fs.mkdir(path.join(steam, 'config'), { recursive: true });
