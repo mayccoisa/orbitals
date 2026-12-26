@@ -17,6 +17,7 @@ function loadNative(cfg, fork = {}) {
     boxshelf: { saveConfig: c => { saved.push(JSON.parse(JSON.stringify(c))); return Promise.resolve(c); }, pick: () => Promise.resolve('D:\\ROMs\\PS2'), scan: () => Promise.resolve(), fork }
   };
   vm.runInNewContext(read('renderer/fork/recomp/recomp-setrows.js'), { window, console });
+  vm.runInNewContext(read('renderer/fork/local/fan-games-ui.js'), { window, console });
   vm.runInNewContext(read('renderer/fork/util/emuladores.js'), { window, console });
   vm.runInNewContext(read('renderer/fork/desktop/desktop-settings-native.js'), { window, console });
   return { N: window.FORK_DESKTOP_SETTINGS_NATIVE, saved };

@@ -397,6 +397,12 @@ contextBridge.exposeInMainWorld('boxshelf', {
     localSetPlatform: (id, platform) => call('fork:local:setPlatform', { id: String(id || ''), platform: String(platform || 'local') }),
     localPickUpdater: id => call('fork:local:pickUpdater', { id: String(id || '') }),
     localClearUpdater: id => call('fork:local:clearUpdater', { id: String(id || '') }),
+    fanSuggestions: deep => call('fork:fan:suggestions', { deep: deep === true }), // [FORK] Fan Games
+    fanAccept: ids => call('fork:fan:accept', { ids: Array.isArray(ids) ? ids : [] }),
+    fanDismiss: ids => call('fork:fan:dismiss', { ids: Array.isArray(ids) ? ids : [] }),
+    fanDownloads: check => call('fork:fan:downloads', { check: check === true }),
+    fanCancel: id => call('fork:fan:cancel', { id: String(id || '') }),
+    onFanProgress: fn => { const h = (_e, d) => fn(d); ipcRenderer.on('fork:fan:progress', h); return () => ipcRenderer.removeListener('fork:fan:progress', h); },
     localRunUpdater: id => call('fork:local:runUpdater', { id: String(id || '') }),
     modeWindow: mode => call('fork:mode:window', { mode: String(mode || '') }), // [FORK] Modo Desktop
     recompOpenLauncher: () => call('fork:recomp:openLauncher'), // [FORK] Recompilações

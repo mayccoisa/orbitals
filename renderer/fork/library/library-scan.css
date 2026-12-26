@@ -62,3 +62,10 @@
 .fk-bg-pill.is-click { pointer-events: auto; cursor: pointer; }
 .fk-bg-pill.is-click:hover { border-color: rgba(243, 239, 232, 0.4); }
 .fk-bg-pill.is-click:focus-visible { outline: var(--fk-anel-linha); outline-offset: var(--fk-anel-vao); box-shadow: var(--fk-anel-faixa); }
+
+/* Fan Games: a mesma janela, com caixa de marcar em cada jogo (fan-games-ui.js) */
+.fk-modal.fkfg { height: auto; min-height: calc(260 * var(--vb-u)); }
+.fkfg-row { grid-template-columns: auto 1fr; }
+.fkfg-box { width: 20px; height: 20px; border-radius: 6px; border: 2px solid currentColor; opacity: .6; display: grid; place-items: center; }
+.fkfg-row[aria-checked="true"] .fkfg-box { opacity: 1; }
+.fkfg-row[aria-checked="true"] .fkfg-box::after { content: ''; width: 5px; height: 10px; margin-top: -2px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }

@@ -37,7 +37,10 @@
         { id: 'localAdd', cfg: 'local.addFolder', type: 'action', title: t('Adicionar pasta'), sub: t('Jogo novo copiado nela aparece sozinho'), btn: t('Adicionar') },
         { id: 'localScan', cfg: 'local.scan', type: 'action', title: t('Procurar jogos nas pastas'), sub: t('Confere as pastas monitoradas'), btn: busy.localScan ? t('Procurando…') : t('Procurar agora') },
         { id: 'localExe', cfg: 'local.addExe', type: 'action', title: t('Adicionar .exe'), sub: t('Escolha o programa de um jogo fora das pastas'), btn: t('Escolher') },
-        { id: 'sw:local.tagDriveAsFeature', cfg: 'local.tagDriveAsFeature', type: 'toggle', title: t('Marcar a letra do HD nos jogos'), sub: t('Selo da unidade (HD D:, HD F:) para filtrar por disco'), on: !!loc.tagDriveAsFeature }
+        { id: 'sw:local.tagDriveAsFeature', cfg: 'local.tagDriveAsFeature', type: 'toggle', title: t('Marcar a letra do HD nos jogos'), sub: t('Selo da unidade (HD D:, HD F:) para filtrar por disco'), on: !!loc.tagDriveAsFeature },
+        ...(Array.isArray(loc.pastasFanGames) ? loc.pastasFanGames : []).map((p, i) => ({ section: i ? '' : t('Fan Games'), id: `fanRm:${p}`, cfg: 'local.fanFolders', type: 'action', title: base(p) || p, sub: p, btn: t('Remover') })),
+        { section: (loc.pastasFanGames || []).length ? '' : t('Fan Games'), id: 'fanAdd', cfg: 'local.addFanFolder', type: 'action', title: t('Pasta de Fan Games'), sub: t('O que aparecer nela já entra na plataforma Fan Games'), btn: t('Adicionar') },
+        { id: 'fanFind', cfg: 'local.findFan', type: 'action', title: t('Procurar fan games nos Jogos locais'), sub: t('Mostra os que parecem ser e você escolhe quais mover'), btn: t('Procurar') }
       ];
     }
     if (page === 'emu') {

@@ -166,6 +166,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
         + PC_STORES.map(([k, n]) => row(esc(n), '', sw('pc.' + k, pc[k] !== false, n))).join('')))
       + contasSection()
       + niSection(env)
+      + window.FORK_FAN_GAMES.section(loc, { sec, card, row, btn })
       + sec(t('Jogos locais'), t('Pastas de jogos de PC fora das lojas. Jogo novo copiado nelas aparece sozinho.'), card(
         (pastas.length ? pastas.map(p => row(esc(p), t('Monitorada'), `<button type="button" class="fkds-btn danger" data-dn-rmlocal="${esc(p)}">${t('Remover')}</button>`)).join('')
           : row(t('Nenhuma pasta monitorada ainda'), t('Adicione a pasta onde ficam seus jogos de PC.'), ''))
@@ -393,6 +394,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     const cfg = getCfg();
     const step = async (k, fn) => { busy[k] = true; rerender(); try { return await fn(); } finally { busy[k] = false; } };
     if (act.startsWith('recompFile:')) return window.FORK_RECOMP_SETROWS.pickFile(f, snap, act, t);
+    if (act.startsWith('fan')) return window.FORK_FAN_GAMES.act(act, s => env.set('local', s));
     if (act.startsWith('lc:')) {
       const [, what, id] = act.split(':');
       busy['lc:' + id] = what; rerender();

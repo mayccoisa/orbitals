@@ -767,6 +767,16 @@ window.FORK_HUB = (() => {
       if (window.FORK_LOCAL_LIB && window.FORK_LOCAL_LIB.openModal) window.FORK_LOCAL_LIB.openModal('history');
       return;
     }
+    if (toolId === 'steam-downloads') { // [FORK] aviso de atualização (Steam, recomp ou fan game) leva à aba Downloads
+      if (window.FORK_CONSOLE_GAME && window.FORK_CONSOLE_GAME.close) window.FORK_CONSOLE_GAME.close(true);
+      if (window.FORK_STEAM_DOWNLOADS) window.FORK_STEAM_DOWNLOADS.openPage({ tab: 'queue' });
+      return;
+    }
+    if (toolId === 'fan-games') { // [FORK] docs/FAN-GAMES-PLAN.md D1: quais jogos mover; o visual é o da janela do escaneamento
+      injectCssOnce('fork/library/library-scan.css');
+      window.FORK_FAN_GAMES.open(opts || {});
+      return;
+    }
     if (toolId === 'local-fix') {
       // [FORK] JOGOS-LOCAIS-SAUDE D7: o aviso "jogos precisam de atenção" abre direto na lista de correções
       if (window.FORK_LOCAL_LIB && window.FORK_LOCAL_LIB.openModal) window.FORK_LOCAL_LIB.openModal('repair');

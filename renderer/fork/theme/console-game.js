@@ -752,7 +752,8 @@
         const span = btn.querySelector('span');
         btn.setAttribute('aria-busy', 'true');
         if (span) span.textContent = t('Abrindo atualizador…');
-        api.localRunUpdater(btn.getAttribute('data-local-updater') || '').then(res => {
+        root.FORK_FAN_GAMES.run(btn.getAttribute('data-local-updater') || '', btn).then(res => {
+          if (res && res.guided) return;
           if (res && res.ok) {
             if (res.lastUpdatedAt && st && st.game) st.game.lastUpdatedAt = res.lastUpdatedAt;
             const d = res.lastUpdatedAt ? new Date(res.lastUpdatedAt).toLocaleDateString(LOC(), { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';

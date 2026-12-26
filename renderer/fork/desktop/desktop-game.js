@@ -348,7 +348,7 @@
       ? (updDate ? t('{arq} · última atualização em {data}', { arq: game.updaterName, data: updDate }) : game.updaterName)
       : (updDate ? t('Última atualização em {data}', { data: updDate }) : t('Executar arquivo de atualização'));
     const localUpdBtn = !ni && game.hasUpdater
-      ? `<button type="button" class="fkd-btn fkd-upd" data-dg="local-updater" title="${esc(updTitle)}">${ICONS.dl}<span>${updDate ? t('Atualizar · {data}', { data: updDate }) : t('Atualizar')}</span></button>`
+      ? `<button type="button" class="fkd-btn fkd-upd" data-dg="local-updater" title="${esc(updTitle)}">${ICONS.dl}<span>${esc(root.FORK_FAN_GAMES.label(game, updDate))}</span></button>`
       : '';
 
     st.host.innerHTML = `
@@ -424,7 +424,8 @@
       btn.setAttribute('aria-busy', 'true');
       if (span) span.textContent = t('Abrindo atualizador…');
       try {
-        const res = await api.localRunUpdater(st.game.id);
+        const res = await root.FORK_FAN_GAMES.run(st.game.id, btn);
+        if (res && res.guided) return;
         if (res && res.ok) {
           if (res.lastUpdatedAt) st.game.lastUpdatedAt = res.lastUpdatedAt;
           if (span) span.textContent = t('Atualizador aberto');

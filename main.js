@@ -882,7 +882,7 @@ async function buildLibrary() {
         platform: g.platform === 'fangames' ? 'fangames' : 'local',
         hasUpdater: !!g.updaterPath,
         updaterName: g.updaterPath ? path.basename(g.updaterPath) : '',
-        lastUpdatedAt: Number(g.lastUpdatedAt) || 0,
+        lastUpdatedAt: Number(g.lastUpdatedAt) || 0, fan: fork.fanInfo(g.id, g.updaterPath), // [FORK] versão do atualizador guiado
         added: g.added || 0, driveTag: g.driveTag || '', monitoredParent: g.monitoredParent || '', uninstalled: !!g.uninstalled, // [FORK] D5
         ...(sid ? { info: steamart.gameInfo(sid) } : {}),
         art: {

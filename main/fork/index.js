@@ -12,6 +12,7 @@ const { t } = require('./i18n'); // textos do main em pt e en (M4)
 
 const fs = require('fs');
 const fsp = require('fs/promises');
+const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 
@@ -65,6 +66,8 @@ let startupFocus = null;  // D2: foco da janela na abertura, após apps de fundo
 let bootCoord = null;     // D1 & D4: fila de boot em 3 estágios + circuit-breaker do moreShotsBg
 let captures = null;
 let localLib = null;
+let fanTimer = null;
+let fanGames = null; // Fan Games: sugestão e atualização por dentro (docs/FAN-GAMES-PLAN.md)
 let pcScan = null;
 let emuStatus = null;
 const EMULADORES = require('../../renderer/fork/util/emuladores.js');
@@ -1771,10 +1774,17 @@ function registerIpc() {
     if (localWatch) localWatch.refresh();
     return r;
   });
-  handle('fork:local:setPlatform', o => {
-    const p = obj(o);
-    return localLib.setGamePlatform(str(p.id, 64), str(p.platform, 24));
+  handle('fork:local:setPlatform', async o => {
+    const p = obj(o), r = await localLib.setGamePlatform(str(p.id, 64), str(p.platform, 24));
+    if (r.ok && r.platform === 'fangames') await fanGames.link(r.id);
+    return r;
   });
+  const idsOf = o => (Array.isArray(obj(o).ids) ? o.ids.slice(0, 500).map(x => str(x, 64)) : []);
+  handle('fork:fan:suggestions', o => fanGames.suggestions({ deep: obj(o).deep === true, all: obj(o).deep === true }));
+  handle('fork:fan:accept', o => fanGames.accept(idsOf(o)));
+  handle('fork:fan:dismiss', o => fanGames.dismiss(idsOf(o)));
+  handle('fork:fan:downloads', async o => { if (obj(o).check) await fanGames.check({ force: true }); return { pending: fanGames.pending(), status: fanGames.getStatus() }; });
+  handle('fork:fan:cancel', o => fanGames.cancel(str(obj(o).id, 64)));
   handle('fork:local:pickUpdater', async o => {
     const id = str(obj(o).id, 64);
     if (!id) return { ok: false };
@@ -1799,6 +1809,7 @@ function registerIpc() {
     if (!/\.(exe|bat|cmd|lnk)$/i.test(target) || !(await fsx.isFile(target))) {
       return { ok: false, error: t('Arquivo de atualização não encontrado.') };
     }
+    if (fanGames && await fanGames.isGuided(target)) { fanGames.update(id).catch(e => logf('fan-games:', e.message)); return { ok: true, guided: true }; }
     // como um duplo clique: o Windows pede administrador quando o atualizador precisa e o .bat ganha a própria janela.
     // O caminho veio do seletor de arquivos e está gravado aqui; a tela só manda o id do jogo.
     const err = await deps.shell.openPath(target);
@@ -2805,7 +2816,7 @@ function init(d) {
     checks: libChecks,
     isGameRunning: () => sessionActive || !!(d.isGameRunning && d.isGameRunning()),
     onProgress: v => send('fork:libraryScan', v),
-    onChanged: () => send('library:changed', { localLib: 1 }), // relê as estantes sem fechar a tela aberta
+    onChanged: () => { send('library:changed', { localLib: 1 }); fanGames.suggest(true).catch(e => logf('fan-games:', e.message)); }, // relê as estantes sem fechar a tela aberta
     log: d.log
   });
   const lastScan = () => Math.max(localLib.lastCheckAt() || 0, libScan.lastAt());
@@ -2959,6 +2970,7 @@ function init(d) {
     onChanged: () => { d.onLocalLibraryChanged(); send('library:changed', { localLib: 1 }); } // localLib: a tela atualiza na hora
   });
   webGames.load().then(n => { if (n) { d.onLocalLibraryChanged(); send('library:changed', { localLib: 1 }); } }).catch(e => logf('jogos Web: lista ilegível:', e.message));
+  fanGames = createFanGamesModule(d, dataDir);
   recompUpdater = require('./recomp-updater').createRecompUpdater({
     recomp,
     recompManual,
@@ -3434,6 +3446,15 @@ function startup(globalShortcut) {
       }
     });
   }
+  runStage3('fan-games', () => {
+    fsp.rm(path.join(os.tmpdir(), 'orbitals-fan'), { recursive: true, force: true }).catch(e => logf('fan-games, sobras:', e.message)); // app fechado no meio de uma atualização
+    fanGames.suggest(false).catch(e => logf('fan-games:', e.message)); // só pelo nome: não acorda os HDs
+    const look = () => fanGames.check().catch(e => logf('fan-games:', e.message)); // ela mesma espera as 12 h e o jogo aberto
+    startupTimers.push(setTimeout(look, 3 * 60000));
+    clearInterval(fanTimer);
+    fanTimer = setInterval(look, 30 * 60000);
+    if (fanTimer.unref) fanTimer.unref();
+  });
   if (lojasContas) runStage3('lojas-contas', () => lojasContas.conferir().catch(e => logf('lojasContas', 'lista do dia falhou:', e.message)));
   if (steamDownloads) {
     if (steamFriends) runStage3('steam-friends', () => steamFriends.start());
@@ -3545,6 +3566,36 @@ function quitStep(name, fn) {
   if (lifecycle) return lifecycle.timeStep(name, fn);
   try { fn(); return true; } catch (e) { logf(name, 'failed:', e.message); return false; }
 }
+// Fan Games: a central avisa de jogo reconhecido, versão nova e fim da atualização; com jogo aberto, sem toast
+function createFanGamesModule(d, dataDir) {
+  const busy = () => sessionActive || !!(d.isGameRunning && d.isGameRunning());
+  const say = n => { if (notifications) notifications.push({ category: 'system', icon: 'system', showToast: !busy(), ...n }); };
+  const mod = require('./fan-games').createFanGames({
+    dataDir, localLib, isGameRunning: busy, log: d.log,
+    onProgress: st => send('fork:fan:progress', st),
+    onChanged: () => { d.onLocalLibraryChanged(); send('library:changed', { localLib: 1, fan: 1 }); },
+    onUpdates: list => say({
+      title: t({ one: 'Atualização de fan game disponível', other: '{n} fan games com atualização' }, { n: list.length }),
+      body: list.map(g => `${g.title} · ${g.latest}`).join(', ').slice(0, 200),
+      dedupeKey: `fan-upd:${list.map(g => g.id + g.latest).sort().join('|').slice(0, 180)}`, dedupeWindowMs: 7 * 86400000,
+      action: { type: 'open-tool', tool: 'steam-downloads' }
+    }),
+    onDone: r => say({
+      title: r.ok ? t('Fan game atualizado') : t('O fan game não atualizou'), body: r.ok ? t('{jogo} está na versão {v}.', { jogo: r.title, v: r.version }) : `${r.title}: ${r.error}`,
+      dedupeKey: `fan-done:${Date.now()}`, action: { type: 'open-tool', tool: 'steam-downloads' }
+    })
+  });
+  mod.suggest = async deep => {
+    const list = await mod.suggestions({ deep });
+    if (list.length) say({
+      title: t({ one: '1 jogo parece ser Fan Game', other: '{n} jogos parecem ser Fan Games' }, { n: list.length }),
+      body: list.slice(0, 3).map(g => g.title).join(', ') + '. ' + t('Abra para mover.'),
+      dedupeKey: `fan-sug:${list.map(g => g.id).sort().join('|').slice(0, 180)}`, dedupeWindowMs: 7 * 86400000,
+      action: { type: 'open-tool', tool: 'fan-games' }
+    });
+  };
+  return mod;
+}
 function stop() {
   if (newsReader) newsReader.clear().catch(e => logf('news-reader ao sair:', e.message));
   quitStep('stop.bootCoord', () => { if (bootCoord) bootCoord.dispose(); });
@@ -3563,6 +3614,7 @@ function stop() {
   quitStep('stop.volumeOsd', () => { if (volumeOsd) volumeOsd.dispose(); });
   quitStep('stop.discordHub', () => { if (vivo(discordHub)) discordHub.dispose(); });
   quitStep('stop.guide', () => { if (guide) guide.stop(); });
+  quitStep('stop.fanGames', () => { clearInterval(fanTimer); if (fanGames) fanGames.cancel(); });
   quitStep('stop.recomp', () => { if (recompUpdater) recompUpdater.cancel(); if (recomp) recomp.stop(); if (recompManualTimer) { clearInterval(recompManualTimer); recompManualTimer = null; } });
   quitStep('stop.saveVault', () => {
     if (saveVaultTimer) { clearInterval(saveVaultTimer); saveVaultTimer = null; }
@@ -3671,7 +3723,8 @@ module.exports = {
   webShelfEntries,
   webArgs: id => (webGames ? webGames.argsFor(id) : ''),
   recompCover,
-  recompBusyCheck: id => { if (recompUpdater && recompUpdater.isWorkingOn(id)) throw new Error(t('Este jogo está sendo atualizado ou recompilado. Espere terminar para jogar.')); },
+  fanInfo: (id, exe) => (fanGames ? fanGames.info(id, exe) : null),
+  recompBusyCheck: id => { if ((recompUpdater && recompUpdater.isWorkingOn(id)) || (fanGames && fanGames.isWorkingOn(id))) throw new Error(t('Este jogo está sendo atualizado ou recompilado. Espere terminar para jogar.')); },
   localFolderCover,
   autoCover,
   autoHero,

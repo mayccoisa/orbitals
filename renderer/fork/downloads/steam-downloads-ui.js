@@ -137,7 +137,7 @@
     rcLoading = true;
     const sc = document.createElement('script');
     sc.src = 'fork/downloads/recomp-downloads.js';
-    sc.onload = () => RC().init(() => applyState({}));
+    sc.onload = () => RC().init(() => applyState({})).then(() => { if (hostEl) RC().opened(); });
     sc.onerror = () => { rcLoading = false; console.warn('[fork:steam-dl] recomp-downloads.js não carregou'); };
     document.head.appendChild(sc);
   }
@@ -777,7 +777,7 @@
     hostEl.addEventListener('error', onCoverError, true);
     renderPage();
     refresh(true);
-    if (RC()) RC().refresh(); else loadRecomps();
+    if (RC()) RC().opened(); else loadRecomps();
 
     pollTimer = setInterval(() => {
       if (hostEl && !(state.active || []).some(g => g.liveTotal > 0)) refresh(true); // ao vivo, a novidade chega sozinha

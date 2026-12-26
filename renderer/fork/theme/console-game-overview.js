@@ -62,7 +62,7 @@
       ? new Date(Number(g.lastUpdatedAt)).toLocaleDateString(LOC(), { day: '2-digit', month: '2-digit', year: 'numeric' })
       : '';
     const localUpd = g && g.installed !== false && g.hasUpdater
-      ? actBtn('local-updater', ' fkg-recomp-update', `data-local-updater="${h.esc(g.id)}"`, t('Executar atualizador'), `${ICON('download')}<span>${updDate ? t('Atualizar · {data}', { data: updDate }) : t('Atualizar')}</span>`)
+      ? actBtn('local-updater', ' fkg-recomp-update', `data-local-updater="${h.esc(g.id)}"`, t('Executar atualizador'), `${ICON('download')}<span>${h.esc(root.FORK_FAN_GAMES.label(g, updDate))}</span>`)
       : '';
     const EM = root.FORK_EMULADORES, com = t('Jogar com outro emulador');
     const emuBtn = EM && h.config && EM.escolhas(h.config(), g, owner.shelf).length ? actBtn('play-with', ' fkg-icon-btn fkg-play-more', `data-play-with aria-haspopup="dialog" aria-label="${com}" title="${com}"`, com, '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>') : '';

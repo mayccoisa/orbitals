@@ -426,5 +426,21 @@ module.exports = {
   "Download concluído": "Download finished",
   "O download não terminou": "The download didn't finish",
   "Este emulador não está mais na lista desta plataforma. Confira em Configurações, Biblioteca.": "This emulator is no longer on this platform's list. Check Settings, Library.",
-  "O disco do emulador não respondeu. Abra o Orbitals de novo para conferir.": "The emulator's drive didn't answer. Open Orbitals again to check."
+  "O disco do emulador não respondeu. Abra o Orbitals de novo para conferir.": "The emulator's drive didn't answer. Open Orbitals again to check.",
+  "O jogo está aberto. Feche e tente de novo.": "The game is open. Close it and try again.",
+  "Pouco espaço livre no disco do jogo.": "Not enough free space on the game's drive.",
+  "A atualização não passou na conferência de segurança do jogo; nada foi trocado.": "The update failed the game's security check; nothing was replaced.",
+  "Não deu para baixar. Confira a internet e tente de novo; continua de onde parou.": "The download failed. Check your internet and try again; it picks up where it stopped.",
+  "O atualizador do jogo parou: {motivo}": "The game's updater stopped: {motivo}",
+  "O atualizador do jogo parou sem dizer o motivo.": "The game's updater stopped without saying why.",
+  "Este jogo não tem um atualizador que o Orbitals saiba usar.": "This game has no updater that Orbitals knows how to use.",
+  "Atualização de fan game disponível": "Fan game update available",
+  "{n} fan games com atualização": "{n} fan games have updates",
+  "Fan game atualizado": "Fan game updated",
+  "O fan game não atualizou": "The fan game didn't update",
+  "{jogo} está na versão {v}.": "{jogo} is on version {v}.",
+  "1 jogo parece ser Fan Game": "1 game looks like a Fan Game",
+  "{n} jogos parecem ser Fan Games": "{n} games look like Fan Games",
+  "Abra para mover.": "Open to move.",
+  "Jogo não encontrado.": "Game not found."
 };

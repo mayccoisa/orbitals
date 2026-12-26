@@ -15,7 +15,7 @@ export const LOCAIS = [
 ];
 export const JOGAVEL = LOCAIS[0];
 
-const CSC = path.join(process.env.WINDIR || 'C:\\Windows', 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe');
+export const CSC = path.join(process.env.WINDIR || 'C:\\Windows', 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe');
 let exeCache = null;
 // compila uma vez por rodada, numa pasta temporária própria; cada pasta de dados recebe a sua cópia
 function compilar() {

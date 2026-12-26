@@ -13,7 +13,7 @@ const PRINTS = process.env.ATUALIZAR_PRINTS || '';
 const jogo = `(BS_FORK_BRIDGE.getShelves() || []).flatMap(s => (s.games || []).map(g => ({ s: s.id, g }))).filter(x => x.g.id === '${JOGO.id}')`;
 const print = async (page, nome) => { if (PRINTS) { fs.mkdirSync(PRINTS, { recursive: true }); await page.screenshot({ path: path.join(PRINTS, nome + '.png') }); } };
 
-async function abrir(page, con, plat = 'local') {
+export async function abrirJogo(page, con, plat = 'local') {
   if (con) {
     for (let i = 0; i < 3 && (await page.evaluate(`!!document.querySelector('.fkg')`)); i++) { await page.keyboard.press('Escape'); await ate(page, `!document.querySelector('.fkg')`, 1500); }
     const m = await bibConsole(page, /^(Todos os jogos|All games)/); if (m) return m;
@@ -64,14 +64,14 @@ async function rodar(page, app, con) {
   fs.mkdirSync(dir); fs.writeFileSync(bat, '@>"%~dp0rodou.txt" echo ok\r\n@exit\r\n');
   await app.evaluate(({ dialog }, f) => { globalThis.__dlg = dialog.showOpenDialog; dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [f] }); }, bat);
   try {
-    let m = (await abrir(page, con)) || (await menu(page, con, 'Selecionar arquivo de atualização')); if (m) return m;
+    let m = (await abrirJogo(page, con)) || (await menu(page, con, 'Selecionar arquivo de atualização')); if (m) return m;
     if (!(await ate(page, `${jogo}.some(x => x.g.hasUpdater)`, 6000))) return 'o atualizador não ficou vinculado';
     await fechar(page);
     if (con) { m = await menuCabe(page); if (m) return m; }
     m = await menu(page, con, 'Mover para Fan Games'); if (m) return m;
     if (!(await ate(page, `(l => l.length === 1 && l[0].s === 'fangames')(${jogo})`, 6000))) return `o jogo não foi (só) para Fan Games: ${await page.evaluate(`JSON.stringify(${jogo}.map(x => x.s))`)}`;
     await fechar(page);
-    m = await abrir(page, con, 'fangames'); if (m) return m;
+    m = await abrirJogo(page, con, 'fangames'); if (m) return m;
     const btn = con ? '.fkg [data-local-updater]' : '.fkd-game [data-dg="local-updater"]';
     m = await page.evaluate(cabe(btn)); if (m) return m;
     m = await clicar(page, btn); if (m) return m;
@@ -83,7 +83,7 @@ async function rodar(page, app, con) {
     // recompilação com versão nova: mesmo lugar
     await page.waitForTimeout(2500); // a biblioteca se refaz depois do atualizador: espera antes de mexer no jogo
     await page.evaluate(`${jogo}.forEach(x => { x.g.hasUpdater = false; x.g.recomp = { update: true, latest: 'v1.2.0', version: 'v1.1.0', manual: false }; })`);
-    m = await abrir(page, con, 'fangames'); if (m) return m;
+    m = await abrirJogo(page, con, 'fangames'); if (m) return m;
     const rc = con ? '.fkg [data-recomp-update]' : '.fkd-game [data-recomp-update]';
     m = await page.evaluate(cabe(rc)); if (m) return m;
     if (con) {

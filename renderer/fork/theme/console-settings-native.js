@@ -243,6 +243,7 @@
     if (id.startsWith('sys:')) {
       return { openSub: id };
     }
+    if (id.startsWith('fan')) return root.FORK_FAN_GAMES.act(id, s => { snap.local = s; });
     if (id.startsWith('rmlocal:')) {
       if (!f.localRemoveFolder) return '';
       const r = await f.localRemoveFolder(id.slice(8));
@@ -308,8 +309,7 @@
         return { openSub: `sys:${cur.id}`, msg: t('{console} adicionado. Configure o emulador e a pasta de jogos.', { console: cur.name }) };
       }
       case 'steamPath': { const p = await pickPath('folder', t('Escolha a pasta da Steam')); if (!p) return ''; cfg.steam = cfg.steam || {}; cfg.steam.path = p; await saveCfg(); rescan(); return t('Pasta da Steam salva.'); }
-      case 'localAdd': { if (!f.localAddFolder) return ''; const r = await f.localAddFolder(); if (r && r.state) snap.local = r.state; return !r || r.canceled ? '' : r.error || t('Pasta adicionada.'); }
-      case 'localExe': { if (!f.localPickAndAddExe) return ''; const r = await f.localPickAndAddExe(); if (r && r.state) snap.local = r.state; return !r || r.canceled ? '' : r.error || t('Jogo adicionado.'); }
+      case 'localAdd': case 'localExe': { const dir = id === 'localAdd', r = await (dir ? f.localAddFolder() : f.localPickAndAddExe()); if (r && r.state) snap.local = r.state; return !r || r.canceled ? '' : r.error || (dir ? t('Pasta adicionada.') : t('Jogo adicionado.')); }
       case 'localScan': { if (!f.localScan) return ''; await step('localScan', () => f.localScan()); if (f.localState) snap.local = await f.localState(); return t('Procura concluída.'); }
       case 'recompOpen': if (f.recompOpenLauncher) await f.recompOpenLauncher(); return '';
       case 'recompPick': if (f.recompPickLauncher) await f.recompPickLauncher(); if (f.recompState) snap.recomp = await f.recompState(); return '';
