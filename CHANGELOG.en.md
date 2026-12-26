@@ -2,6 +2,11 @@
 
 What's new in each official **Orbitals Game** release (`mayccoisa/orbitals`), shown inside the app when a new version is available. Versions before 1.28.0 are only in Portuguese.
 
+## [1.42.2] · 2026-12-26
+
+### Fixes
+- **The controller responds right away in Stremio and YouTube:** with either one open, buttons could take up to a second and the stick didn't move the pointer. Both now work like the rest of Orbitals.
+
 ## [1.42.1] · 2026-12-26
 
 ### Improvements

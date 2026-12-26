@@ -2,6 +2,11 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.42.2] - 2026-12-26
+
+### Correções
+- **Controle responde na hora no Stremio e no YouTube:** com um deles aberto, os botões podiam demorar até um segundo e o ponteiro do analógico não andava. Agora os dois funcionam como no resto do Orbitals.
+
 ## [1.42.1] - 2026-12-26
 
 ### Melhorias
