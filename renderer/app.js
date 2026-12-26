@@ -345,7 +345,7 @@ const MM_TRACKS=["drift","night","glow"],MM_OLD={calm:"drift",lounge:"night",chi
 function mmPick(){const u=(cfgInfo&&cfgInfo.config.ui)||{},v0=mmTrack!=null?mmTrack:u.music,v=MM_OLD[v0]||v0;return v==="off"||MM_TRACKS.includes(v)||(v==="mine"&&!!api.musicList)?v:"drift"} /* (beta.14: "mine", Your music) */
 function mmVol(){const u=(cfgInfo&&cfgInfo.config.ui)||{},v=mmLevel!=null?mmLevel:u.musicLevel;return typeof v==="number"&&isFinite(v)?Math.max(0,Math.min(1,v)):.4}
 document.addEventListener("visibilitychange",()=>ambient(mmWant));
-const webOver=()=>!!(window.FORK_CONSOLE_APPS&&FORK_CONSOLE_APPS.webOpen());addEventListener("fk:web",()=>ambient(mmWant)); // [FORK] um App (YouTube, Stremio) cobre a tela: sem música ambiente nem escurecer por trás dele
+const webOver=()=>!!(window.FORK_CONSOLE_APPS&&FORK_CONSOLE_APPS.webOpen());addEventListener("fk:web",()=>{ambient(mmWant);customVideoRun()}); // [FORK] um App (YouTube, Stremio) cobre a tela: sem música ambiente, vídeo de fundo nem escurecer por trás dele
 // small clock in the top-right corner ("Fri 17 Oct  3:42 PM"), ticks on the minute
 // Settings → Display → Clock: "full" (weekday, date and time), "time" only, or "off"; ui.clock24 picks 24-hour time
 let clockT=0;
@@ -748,7 +748,7 @@ function customVideo(c){let v=$("bgVideo");
 // the video plays only while it's seen and wanted: not at Handheld / Low or with Reduce motion, not while the shelf slides,
 // nor with Orbitals Game in the background (a game running)
 function customVideoRun(){const v=$("bgVideo"),vd=v&&v.querySelector("video");if(!vd)return;const B=document.body.classList;
-  if(B.contains("fx")&&!B.contains("reduce-motion")&&!document.hidden&&!B.contains("idle-bg")&&!fxHold.on){const p=vd.play();if(p&&p.catch)p.catch(()=>{})}else vd.pause()}
+  if(B.contains("fx")&&!B.contains("reduce-motion")&&!document.hidden&&!webOver()/* [FORK] */&&!B.contains("idle-bg")&&!fxHold.on){const p=vd.play();if(p&&p.catch)p.catch(()=>{})}else vd.pause()}
 addEventListener("focus",()=>setTimeout(customVideoRun,0));addEventListener("blur",()=>setTimeout(customVideoRun,0));document.addEventListener("visibilitychange",customVideoRun);
 function applyTheme(){themeCls();fxTheme();updateBg();landSel()}
 // (1.76, Windows) custom themes: pictures the user puts in "Custom themes\<name>\" (main/customthemes.js). Each becomes a

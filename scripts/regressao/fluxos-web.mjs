@@ -60,6 +60,9 @@ async function jogar(page, { dados }, con) {
       if (!(await ate(page, `window.FORK_NOW_PLAYING === null && !document.getElementById('app').classList.contains('launching')`, 20000))) return 'o Orbitals não voltou quando o jogo fechou';
       await page.waitForTimeout(1200);
     }
+    // o resumo da sessão sobe um pouco depois e cobriria o caso seguinte
+    const resumo = `!!document.querySelector('.fkc-session-layer:not([hidden])')`;
+    if (con && (await ate(page, resumo, 12000))) { await page.waitForTimeout(400); await page.keyboard.press('Escape'); if (!(await ate(page, `!(${resumo})`, 3000))) return 'B não fechou o resumo da sessão'; }
     const [a, b] = s.visitas;
     if (s.janelas.length !== 6) return `janelas novas abertas nas duas partidas: ${s.janelas.length}, o certo é 6 (três em cada)`;
     const falsa = s.janelas.find(j => +j.barra < 25 || +j.largura < 900 || +j.altura < 600 || j.node !== 'undefined');

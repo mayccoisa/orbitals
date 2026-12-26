@@ -259,6 +259,16 @@ export const FLUXOS_BIBLIOTECA = [
       if (!(await ate(page, `document.querySelector('${VB} .fk-pad-focus')?.dataset.vb === 'close'`, 2000))) return 'o foco do resultado não ficou no Fechar';
       await print('resultado');
       await page.keyboard.press('Escape');
+      // com um App aberto (vídeo) a janela do resultado espera ele fechar
+      await page.evaluate(`document.body.insertAdjacentHTML('beforeend', '<div class="fkap-web" id="e2eApp" style="pointer-events:none;opacity:0"></div>')`);
+      await manda({ running: true, tipo: 'manual', done: 1, total: 2, fontes: F, result: null, error: '' });
+      await manda(fim('manual'));
+      await page.waitForTimeout(1800);
+      const porCima = await page.evaluate(`!!document.querySelector('#fkLibraryScan')`);
+      await page.evaluate(`document.getElementById('e2eApp').remove()`);
+      if (porCima) return 'o resultado do escaneamento abriu por cima do vídeo';
+      if (!(await ate(page, naFrente, 4000))) return 'fechado o App, o resultado do escaneamento não abriu';
+      await page.keyboard.press('Escape');
       // o automático não abre janela
       await manda({ running: true, tipo: 'auto', done: 1, total: 2, fontes: F, result: null, error: '' });
       await manda(fim('auto'));

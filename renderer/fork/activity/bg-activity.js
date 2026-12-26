@@ -176,12 +176,12 @@
   }
 
   // Fim do escaneamento pedido (dono, 23/12/2026): a janela abre com o resultado. O automático nunca abre janela, e com um
-  // jogo rodando ou outra janela na frente ela espera a vez (até 1 min), para não tomar o controle da mão da pessoa.
+  // jogo rodando, um App aberto (vídeo) ou outra janela na frente ela espera a vez (até 1 min), para não tomar o controle da mão da pessoa.
   function showScanResult(left) {
     if (document.getElementById('fkLibraryScan')) return; // já está aberta e virou resultado
     const top = root.FORK_MODAL && root.FORK_MODAL.top();
     const busy = document.hidden || document.body.classList.contains('fk-game-running') || (top && !top.classList.contains('fkcs-backdrop'))
-      || !!document.querySelector('.fkf-layer, .fkg-lightbox, .fkcs-picker-backdrop, .fkcs-osk');
+      || !!document.querySelector('.fkf-layer, .fkg-lightbox, .fkcs-picker-backdrop, .fkcs-osk, .fkap-web');
     if (!busy) root.FORK_HUB.openTool('library-scan', { auto: true });
     else if (left > 0) setTimeout(() => showScanResult(left - 1), 1500);
   }
