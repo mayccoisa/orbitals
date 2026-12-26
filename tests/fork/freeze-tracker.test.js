@@ -53,3 +53,12 @@ test('freeze-tracker: a short lag is not a freeze', () => {
   tr.tick();
   assert.equal(events.length, 0);
 });
+
+test('freeze-tracker: a freeze says how much of it the process spent working, so waiting is not blamed on it', () => {
+  let cpu = 5000;
+  const { tr, events, advance } = setup({ cpuUs: () => cpu });
+  tr.tick();
+  advance(700); cpu += 20000; tr.tick(); // 20 ms de trabalho em 600 ms parados: estava esperando
+  advance(700); cpu += 590000; tr.tick();
+  assert.deepEqual(events.map(e => [e.meta.ms, e.meta.cpu]), [[600, 20], [600, 590]]);
+});

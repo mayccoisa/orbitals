@@ -2,6 +2,13 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.43.1] - 2026-12-26
+
+### Correções
+- **Fim das travadinhas da Biblioteca:** o Orbitals confere a sua biblioteca de tempos em tempos, e a tela, o controle e o som engasgavam por um instante a cada conferência. Agora ela roda sem segurar nada, mesmo com centenas de jogos.
+- **Avisos do tamanho certo:** os avisos de amigo jogando, sessão encerrada e jogos novos ficaram menores e da largura do que mostram. O de conquista continua como estava.
+- **Aviso de sessão encerrada com os números:** ele mostrava códigos no lugar do tempo, das conquistas e das capturas.
+
 ## [1.43.0] - 2026-12-26
 
 ### Destaques

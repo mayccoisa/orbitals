@@ -140,6 +140,16 @@ test('achievement-toast: payload leva o troféu pela regra do app e a platina us
   assert.equal(plat.total, 48);
   assert.equal(plat.icon, 'bsfile:///c.jpg');
   assert.ok(toastWindowSize('compact').width < toastWindowSize('card').width);
+  // aviso do dia a dia é menor que o da conquista em qualquer estilo; a conquista não muda
+  for (const s of ['card', 'xbox', 'glass']) for (const tipo of ['friend', 'notification', 'session-summary']) assert.ok(toastWindowSize(s, tipo).width < 430 && toastWindowSize(s, tipo).height < toastWindowSize(s).height, s + ' ' + tipo);
+  assert.deepEqual(toastWindowSize('glass', 'unlock'), toastWindowSize('glass'));
+  // empilhados: o de cima começa depois do fim do cartão de baixo, seja qual for a mistura (alturas medidas nos prints)
+  const { stepOf, stackShift } = require('../../main/fork/achievement-toast.js');
+  const cartao = { unlock: 124, friend: 80, notification: 100 }, margem = 12;
+  for (const a of Object.keys(cartao)) for (const b of Object.keys(cartao)) {
+    const slots = [a, b].map(tipo => ({ step: stepOf(toastWindowSize('glass', tipo).height) }));
+    assert.ok(stackShift(slots, 1, 0) + margem >= margem + cartao[a] + 2, a + ' com ' + b + ' em cima');
+  }
 });
 
 test('toast AlwaysOnTop & Xbox navigation voice wiring', () => {

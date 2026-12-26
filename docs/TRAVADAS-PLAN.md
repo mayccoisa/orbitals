@@ -73,3 +73,22 @@ copiar `achievements.json`, `library-cache.json` e `platform-meta.json` para uma
 
 **Próximo passo:** o dono usa o app 1–2 dias com a fatia 1; depois `travadas.mjs --desde <data da fatia 1>` e a
 fatia 2 começa pelo topo do ranking "Rastreador do fork".
+
+## 26/12/2026: a varredura da Biblioteca
+
+O registro dava 59 travadas do dia para `autoManuals`. Era engano: a travada leva o nome da última etapa anotada, e essa
+busca só anota a entrada e sai. Medido com perfil da thread principal, numa cópia do tamanho da biblioteca do dono (926
+itens, 22 mil arquivos), sem internet:
+
+| Leitura síncrona | Onde | Conserto |
+|---|---|---|
+| capa por capa, cinco perguntas por jogo | `pccovers.cover` e `steamart.local` no `buildLibrary` | `main/fork/capas-em-pasta.js`: duas pastas lidas de uma vez |
+| manifestos e capas da Steam | `steam.scanSteam` | thread do `pc-scan.js` |
+| umas 600 perguntas por nome de imagem | `fork:platformMeta:get` | uma leitura da pasta |
+
+Três varreduras com o PC livre: antes, cinco paradas de 86 a 199 ms; depois, nenhuma acima de 80 ms. A Biblioteca montada
+é idêntica à da 1.43.0. Com o disco ocupado essas mesmas leituras demoram mais, o que combina com os 300 a 500 ms do registro.
+
+O `perf.freeze` ganhou `cpu`: perto de `ms`, foi trabalho do app; perto de zero, ele estava esperando disco ou o PC.
+**Ainda sem causa provada:** as travadas fora da varredura (10:18 e 10:21 de 26/12, e as de até 2,2 s da madrugada, com
+outros testes rodando no PC). O teste não teve internet nem conta, então sincronização e downloads ficaram de fora.

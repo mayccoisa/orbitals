@@ -55,7 +55,9 @@ function buildToastPayload(event) {
 
 // [FORK] Janela do aviso: um pouco maior que o cartão, para a sombra neutra caber. O cartão encosta na borda do lado
 // da posição escolhida (toast.css). Medidas antes do toastScale.
-function toastWindowSize(style) {
+// Aviso do dia a dia (amigo, sessão, jogo novo) é menor que o da conquista, em todos os estilos.
+function toastWindowSize(style, type) {
+  if (type && type !== 'unlock' && type !== 'complete') return { width: 424, height: type === 'friend' ? 112 : 142 };
   return style === 'compact' ? { width: 500, height: 124 } : { width: 680, height: 172 };
 }
 
@@ -94,6 +96,9 @@ function pickSound(events, sinceLastMs) {
   return best >= 0 && bestKey[0] < 3 && sinceLastMs < SOUND_GAP_MS ? -1 : best;
 }
 function slotOffset(slot, height) { return slot * (height + 8); }
+// Avisos de alturas diferentes se empilham: cada vaga abaixo conta o degrau do aviso que está nela (o cartão ocupa até ~0,83 da janela).
+const stepOf = height => slotOffset(1, Math.round(height * 0.83));
+const stackShift = (slots, slot, step) => slots.slice(0, slot).reduce((sum, e) => sum + ((e && e.step) || step), 0);
 
 // onShown(event): chamado quando o aviso aparece de fato, para o print e a vibração saírem com ele e não com a fila.
 function createAchievementToast({ getWindow, log = () => {}, onShown = () => {} }) {
@@ -117,10 +122,11 @@ function createAchievementToast({ getWindow, log = () => {}, onShown = () => {} 
       const area = display.workArea;
       const position = (event.settings && event.settings.toastPosition) || 'bottom-right';
       const scale = ((event.settings && event.settings.toastScale) || 100) / 100;
-      const size = toastWindowSize(event.settings && event.settings.toastStyle);
+      const size = toastWindowSize(event.settings && event.settings.toastStyle, event.type);
       const width = Math.min(Math.round(size.width * scale), area.width - 48);
       const height = Math.round(size.height * scale);
-      const shift = slotOffset(slot, Math.round(height * 0.78));
+      entry.step = stepOf(height);
+      const shift = stackShift(slots, slot, entry.step);
       const win = new BrowserWindow({
         width,
         height,
@@ -201,4 +207,4 @@ function createAchievementToast({ getWindow, log = () => {}, onShown = () => {} 
   }
   return { push, dispose };
 }
-module.exports = { createAchievementToast, buildToastPayload, toastWindowSize, slotOffset, toastSeconds, enqueueToast, pickSound };
+module.exports = { createAchievementToast, buildToastPayload, toastWindowSize, slotOffset, stepOf, stackShift, toastSeconds, enqueueToast, pickSound };

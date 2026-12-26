@@ -34,6 +34,7 @@ async function primeiraConquista(page, h) {
 // cartão sai com animação antes de a janela fechar.
 async function levaDeConquistas(page, h) {
   const { app, sleep } = h;
+  for (let i = 0; i < 120 && app.windows().some(w => /toast\.html/.test(w.url())); i++) await sleep(100); // o aviso do caso anterior ocuparia uma das três vagas
   const r = await app.evaluate(async () => {
     const ach = global.__e2eAch;
     if (!ach) return { erro: 'gancho-main.cjs não carregou' };
@@ -263,7 +264,55 @@ async function printNaConquista(page, h) {
   });
 }
 
+// O aviso do dia a dia (amigo, sessão, jogo novo) é pequeno e da largura do que tem dentro, em todos os estilos: nada
+// cortado, nada fora da janela. O da conquista continua grande.
+async function avisosPequenos(page, h) {
+  const { app, sleep } = h;
+  const longo = 'Nome de amigo comprido demais para caber numa linha só do aviso';
+  const casos = {
+    amigo: { type: 'friend', kind: 'jogando', friend: { steamid: '1', nome: 'Amigo Teste', jogo: { nome: 'Wallpaper Engine' } } },
+    online: { type: 'friend', kind: 'online', friend: { steamid: '2', nome: longo } },
+    sessao: { type: 'session-summary', game: { title: 'Jardim das Órbitas' }, durationText: '1h 20m', achievementsText: '19/20', capturesText: '3' },
+    novos: { type: 'notification', title: 'Biblioteca', name: '12 jogos novos ou alterados', description: 'Toque no sino para ver quais jogos entraram na sua biblioteca desde a última vez.' },
+    conquista: { type: 'unlock', game: { title: 'E2E Alfa' }, achievement: { name: 'Primeiro passo', description: 'Descrição da conquista de teste.', rarity: 72 } }
+  };
+  const abrir = (id, style) => app.evaluate((e, d) => {
+    const req = process.getBuiltinModule('module').createRequire(Object.values(global.__e2eCache).find(m => /main[\\/]fork[\\/]index\.js$/.test(m.id)).id);
+    if (global.__e2eAviso) global.__e2eAviso.dispose();
+    global.__e2eAviso = req('./achievement-toast').createAchievementToast({ getWindow: () => null });
+    global.__e2eAviso.push({ ...d.ev, settings: { toastEnabled: true, toastStyle: d.style, toastSeconds: 9, toastMaxVisible: 1, toastSound: false } });
+  }, { ev: casos[id], style });
+  const janelas = () => app.windows().filter(w => /toast\.html/.test(w.url()));
+  const esperar = async n => { for (let i = 0; i < 80 && janelas().length !== n; i++) await sleep(60); await sleep(650); return janelas(); };
+  const ler = w => w.evaluate(() => {
+    const c = document.getElementById('toast'), r = c.getBoundingClientRect(), q = s => c.querySelector(s).getBoundingClientRect(), d = document.getElementById('description');
+    const dentro = [...c.querySelectorAll('.pic, small, strong, #description, .tro > *')].filter(e => e.getClientRects().length).every(e => { const b = e.getBoundingClientRect(); return b.left >= r.left && b.right <= r.right + 0.5 && b.top >= r.top && b.bottom <= r.bottom + 0.5; });
+    return { w: Math.round(r.width), h: Math.round(r.height), foto: Math.round(q('.pic').width), nome: parseFloat(getComputedStyle(c.querySelector('strong')).fontSize), texto: c.innerText, dentro, naJanela: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, cortou: d.scrollHeight > d.clientHeight + 1 };
+  });
+  try {
+    for (const style of ['glass', 'card', 'xbox', 'compact']) for (const id of Object.keys(casos)) {
+      if (style !== 'glass' && !['amigo', 'novos'].includes(id)) continue;
+      await abrir(id, style);
+      const [w] = await esperar(1); if (!w) return `o aviso ${id} não abriu`;
+      if (process.env.ORBITALS_PRINT_AVISOS) await w.screenshot({ path: `${process.env.ORBITALS_PRINT_AVISOS}/${style}-${id}.png`, omitBackground: true });
+      const m = await ler(w), diz = `${style}/${id}: ${JSON.stringify(m)}`;
+      if (id === 'conquista') { if (m.w < 600) return 'o aviso de conquista encolheu junto, ' + diz; }
+      else if (m.w > 400 || m.h > 112 || m.foto !== 54 || m.nome !== 16) return 'aviso grande demais, ' + diz;
+      if (id === 'amigo' && m.w > 300) return 'sobrou espaço vazio no aviso, ' + diz;
+      if (/[{}]/.test(m.texto) || (id === 'sessao' && !m.texto.includes('1h 20m'))) return 'o aviso não mostra os valores, ' + diz;
+      if (!m.dentro || !m.naJanela || (style !== 'compact' && m.cortou)) return 'conteúdo cortado ou fora do aviso, ' + diz;
+      await app.evaluate(() => global.__e2eAviso.dispose()); await esperar(0);
+    }
+    return null;
+  } finally { await app.evaluate(() => { if (global.__e2eAviso) global.__e2eAviso.dispose(); }); await esperar(0); }
+}
+
 export const FLUXOS_NOTIFICACOES = [
+  {
+    id: 'fluxo-console-avisos-pequenos', tema: 'console', toca: ['main/fork/achievement-toast', 'renderer/fork/achievements/toast', 'main/fork/steam-friends'],
+    descricao: 'Console: amigo, sessão e jogo novo abrem no aviso pequeno, da largura do conteúdo e sem corte, nos quatro estilos',
+    rodar: avisosPequenos
+  },
   {
     id: 'fluxo-console-print-por-tempo', tema: 'console', toca: ['main/fork/captures', 'main/fork/index'],
     descricao: 'Console: o print de tempos em tempos sai sozinho com o jogo aberto, aparece em Capturas e para ao desligar ou fechar o jogo',

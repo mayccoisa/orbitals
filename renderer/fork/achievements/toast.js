@@ -7,7 +7,7 @@ try {
   const settings = data.settings || {};
   const body = document.body;
   const $ = id => document.getElementById(id);
-  const t = (k, p) => window.FORK_I18N ? window.FORK_I18N.t(k, p) : k;
+  const t = (k, p) => window.FORK_I18N ? window.FORK_I18N.t(k, p) : String(k).replace(/\{(\w+)\}/g, (m, n) => (p && p[n] != null ? p[n] : m)); // esta janela não carrega o dicionário: os valores entram aqui
   const STYLES = ['card', 'xbox', 'glass', 'compact'];
   const TROPHIES = ['bronze', 'silver', 'gold', 'platinum'];
   const TROPHY_LABEL = { bronze: t('Bronze'), silver: t('Prata'), gold: t('Ouro'), platinum: t('Platina') };
@@ -99,6 +99,7 @@ try {
   }
 
   layout();
+  document.body.classList.toggle('small-notif', !!(data.friend || data.sessionSummary || data.generic)); // só a conquista usa o cartão grande
   // [FORK] Amigos da Steam (fatia B): avatar no lugar do ícone; ao lado, a capa do jogo (começou a jogar) ou o ícone da Steam (ficou online).
   const STEAM_SVG = '<svg class="friend-steam" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 2a10 10 0 0 0-9.96 9.04l5.35 2.21a2.83 2.83 0 0 1 1.6-.49l2.39-3.46v-.05a3.78 3.78 0 1 1 3.78 3.78h-.09l-3.4 2.43a2.84 2.84 0 0 1-5.62.56L2.3 14.4A10 10 0 1 0 12 2Zm-4.24 15.17-1.22-.5a2.13 2.13 0 1 0 1.17-2.9l1.26.52a1.57 1.57 0 1 1-1.2 2.9Zm9.5-7.4a2.52 2.52 0 1 0-2.52 2.52 2.52 2.52 0 0 0 2.52-2.52Zm-4.4 0a1.89 1.89 0 1 1 1.89 1.89 1.89 1.89 0 0 1-1.9-1.89Z"/></svg>';
   if (data.friend) {

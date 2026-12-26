@@ -26,7 +26,7 @@ Processador com jogo aberto: 22,4 %, na faixa das versões anteriores (17 a 26 %
 
 ## Uso real (1.42.2 no PC do dono, só leitura)
 
-- 76 travadas em 26/12, nenhuma acima de 2,2 s. 59 são da busca automática de manuais (`autoManuals`), que já existia: próximo trabalho.
+- 76 travadas em 26/12, nenhuma acima de 2,2 s. 59 saíram com o nome da busca de manuais (`autoManuals`), mas o nome é só a última etapa anotada, não a culpada: ver "26/12/2026" em `docs/TRAVADAS-PLAN.md`.
 - Dados: 0 sessões perdidas por nome, 142 de 150 cópias do Memory Card ligadas ao jogo.
 
 ## Não verificado

@@ -355,16 +355,27 @@ function getArtDir() {
   return artDir;
 }
 
-function findArt(systemId, suffix) {
-  if (!artDir) return null;
-  for (const ext of ['png', 'jpg', 'jpeg', 'webp', 'svg']) {
-    const f = path.join(artDir, `${systemId}-${suffix}.${ext}`);
+// Uma leitura da pasta e só depois o detalhe das imagens que existem: perguntar ao disco por cada nome possível
+// (umas 600 vezes, na thread principal) segurava a tela por 100 a 300 ms a cada abertura (26/12/2026).
+async function readArt() {
+  const out = new Map(); // nome do arquivo em minúsculas → endereço para a tela
+  if (!artDir) return out;
+  let names = [];
+  try { names = await fs.promises.readdir(artDir); } catch (e) { if (e.code !== 'ENOENT') console.warn('[fork:platform-meta] arte', e.message); }
+  await Promise.all(names.filter(n => /\.(png|jpe?g|webp|svg)$/i.test(n)).map(async n => {
+    const f = path.join(artDir, n);
     try {
-      const st = fs.statSync(f);
-      if (st.isFile()) {
-        return 'bsfile://local/' + encodeURIComponent(f) + '?v=' + Math.round(st.mtimeMs);
-      }
-    } catch { /* no image with this extension */ }
+      const st = await fs.promises.stat(f);
+      if (st.isFile()) out.set(n.toLowerCase(), 'bsfile://local/' + encodeURIComponent(f) + '?v=' + Math.round(st.mtimeMs));
+    } catch { /* a imagem saiu da pasta no meio da leitura */ }
+  }));
+  return out;
+}
+
+function findArt(art, systemId, suffix) {
+  for (const ext of ['png', 'jpg', 'jpeg', 'webp', 'svg']) {
+    const url = art.get(`${systemId}-${suffix}.${ext}`.toLowerCase());
+    if (url) return url;
   }
   return null;
 }
@@ -408,7 +419,8 @@ function loadOverrides() {
   }
 }
 
-function getAll() {
+async function getAll() {
+  const art = await readArt();
   const overrides = loadOverrides();
   const keys = new Set([...Object.keys(DEFAULTS), ...Object.keys(overrides)]);
   const out = {};
@@ -427,9 +439,9 @@ function getAll() {
     // [FORK] idioma: o nome padrão da prateleira local é texto do app; o nome que o usuário editou fica como está.
     if (id === 'local' && !(overrides[id] && overrides[id].name)) merged.name = t('Jogos Locais');
     if (id === 'recomp' && !(overrides[id] && overrides[id].name)) merged.name = t('Recompilações');
-    merged.cardArt = findArt(id, 'card');
-    merged.hardwareArt = findArt(id, 'hardware');
-    merged.bgArt = findArt(id, 'bg');
+    merged.cardArt = findArt(art, id, 'card');
+    merged.hardwareArt = findArt(art, id, 'hardware');
+    merged.bgArt = findArt(art, id, 'bg');
     out[id] = merged;
   }
   return { meta: out, artDir };

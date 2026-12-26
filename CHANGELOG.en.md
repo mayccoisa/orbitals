@@ -2,6 +2,13 @@
 
 What's new in each official **Orbitals Game** release (`mayccoisa/orbitals`), shown inside the app when a new version is available. Versions before 1.28.0 are only in Portuguese.
 
+## [1.43.1] · 2026-12-26
+
+### Fixes
+- **No more small stutters from the Library:** Orbitals checks your library every so often, and the screen, controller and sound hitched for a moment each time. The check now runs without holding anything up, even with hundreds of games.
+- **Notices at the right size:** the ones for a friend playing, a finished session and new games are smaller and only as wide as what they show. The achievement one stays as it was.
+- **Finished session notice with the numbers:** it showed codes instead of the time, achievements and captures.
+
 ## [1.43.0] · 2026-12-26
 
 ### Highlights

@@ -178,7 +178,8 @@ async function scanSteamSafe(givenPath, opts = {}) {
   const given = steamRoot(g); if (!given) return scanSteam(givenPath, opts);
   let mainPath = opts.mainPath || ''; if (mainPath && (isDead(mainPath) || (await answers(mainPath, ms)) !== 'dir')) mainPath = '';
   const main = steamRoot(mainPath), steamPath = isMainSteam(given) || !main ? given : main;
-  return scanSteam(givenPath, { ...opts, mainPath, libs: await probeLibraries(steamPath, opts) });
+  const ready = { ...opts, mainPath, libs: await probeLibraries(steamPath, opts) };
+  return (opts.scan && await opts.scan(givenPath, ready)) || scanSteam(givenPath, ready); // [FORK] scan: a mesma leitura fora da thread principal
 }
 
 // false when the Steam folder set in Settings is on a drive that didn't answer (now, or within the last 5 minutes)

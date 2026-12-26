@@ -1332,9 +1332,9 @@ function registerIpc() {
       filters: [{ name: 'Imagens', extensions: ['png', 'jpg', 'jpeg', 'webp', 'svg'] }]
     });
     if (!r || r.canceled || !r.filePaths || !r.filePaths[0]) return { ok: false, canceled: true };
-    return { ok: true, ...platformMeta.setArtImage(systemId, slot, r.filePaths[0]) };
+    return { ok: true, ...await platformMeta.setArtImage(systemId, slot, r.filePaths[0]) };
   });
-  handle('fork:platformMeta:clearImage', o => ({ ok: true, ...platformMeta.clearArtImage(str(obj(o).systemId, 32), str(obj(o).slot, 16)) }));
+  handle('fork:platformMeta:clearImage', async o => ({ ok: true, ...await platformMeta.clearArtImage(str(obj(o).systemId, 32), str(obj(o).slot, 16)) }));
   handle('fork:platformMeta:openArtDir', () => {
     const d = platformMeta.getArtDir();
     if (d) shell.openPath(d);
@@ -3761,6 +3761,8 @@ module.exports = {
   emulatorLabel: exe => EMULADORES.conhecido(exe), playWith, // vários emuladores por plataforma
   emulatorIcons: async (sc, icon) => Object.fromEntries(await Promise.all(EMULADORES.lista(sc).filter(x => !x.padrao).map(async x => [EMULADORES.chave(x.exe), await icon(x.exe)]))),
   emuStatus: job => emuStatus(job), isFile: p => fsx.isFile(p), // emuladores: numa thread e sem travar
+  coverIndex: (pccovers, steamart) => require('./capas-em-pasta').coverIndex({ dataDir: artDataDir, pccovers, steamart, log: deps.log }),
+  steamScan: (p, o) => pcScan.steam(p, o), // jogos da Steam, na mesma thread das lojas
   pcScan: pc => pcScan.scan(pc), pcStores: pc => pcScan.status(pc), pcFindQuiver: () => pcScan.findQuiver(), // jogos das lojas, numa thread
   libraryScanStep,
   recompShelfEntries,

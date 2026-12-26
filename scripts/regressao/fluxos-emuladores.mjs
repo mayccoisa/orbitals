@@ -83,7 +83,7 @@ export async function abriuCom(page, exe, antes) {
   if ((await page.evaluate(`!!document.querySelector('.fkc')`)) && (await ate(page, resumo, 12000))) {
     const logo = await page.evaluate(`(document.querySelector('.fkc-session-layer img[src*="logos/"]') || {}).src || ''`);
     if (/logos\/pc\./.test(logo)) return 'o resumo da sessão mostra o logo do Windows num jogo de Switch';
-    await page.waitForTimeout(500); await page.keyboard.press('Escape');
+    await page.waitForTimeout(1000); await page.keyboard.press('Escape'); // na volta do jogo a tela ignora os botões por 0,34 s de propósito (onReturnFromGameOrPanel), e o resumo pode surgir antes disso
     if (!(await ate(page, `!(${resumo})`, 3000))) return 'o resumo da sessão não fechou com Esc';
   }
   await page.waitForTimeout(800);

@@ -830,7 +830,7 @@ async function buildLibrary() {
     if (games.length && arcadenames.SYSTEMS.has(def.id) && !arcadenames.ready()) arcadenames.fetchNames().then(ok => { if (ok && alive()) win.webContents.send('library:changed', { arcade: 1 }); });
     shelves.push({ id: def.id, kind: 'console', name: def.name, emulatorName: (sc.emulator && fork.emulatorLabel(sc.emulator)) || def.emulatorName /* [FORK] o padrão de verdade */, hasEmulator: !!sc.emulator && await fork.isFile(emuPath(sc.emulator)) /* [FORK] sem parar a janela */ /* (1.82) an uninstalled one gets no Open tile */, emulator: sc.emulator, emulatorIcon: fileUrl(await iconQuick(sc.emulator)), emuIcons: await fork.emulatorIcons(sc, async exe => fileUrl(await iconQuick(exe))), /* [FORK] ícone dos outros emuladores */ gameArgs: sc.gameArgs, bootOnLaunch: sc.bootOnLaunch !== false, useIpl: def.id === 'gc' && !!sc.useIpl, insertAnim: sc.insertAnim !== false, games }); fork.libraryScanStep(def, shelves[shelves.length - 1]); // [FORK]
   }
-  let pcShelf = [];
+  let pcShelf = []; const capas = await fork.coverIndex(pccovers, steamart); // [FORK] as pastas de capas lidas de uma vez, sem parar a tela
   // (beta.10) Steam was only looked for in the first-run setup: one installed later, moved, or not found then never showed.
   // While Steam is on and its folder is unset or wrong, look again (once per session) and keep what's found
   // (beta.14) the Steam folder set is on a drive that doesn't answer: Steam is left out of this refresh rather than freezing the app (#34)
@@ -843,7 +843,7 @@ async function buildLibrary() {
   if (steamGiven && !isMainSteam(steamGiven) && steamMain === undefined) { steamMain = null; try { const p = await findSteam(); if (p && steamRoot(p) && isMainSteam(steamRoot(p))) { steamMain = p; log('Steam: the folder set is a library; using Steam\'s own folder for the list of libraries'); } } catch {} }
   if (steamUp && cfg.steam.enabled && cfg.steam.path) {
     // Steam's own cached art first, then anything Orbitals Game fetched from the Steam store for games Steam has no cover for
-    pcShelf = (await scanSteamSafe(cfg.steam.path, { hideTools: cfg.steam.hideTools !== false, log, mainPath: steamMain || '' })).map(g => { const l = steamart.local(g.appid); return { ...g, ...(ownTitle(g.id) ? { title: ownTitle(g.id), fileTitle: g.title } : {}), info: steamart.gameInfo(g.appid), art: { front: fileUrl(pccovers.cover(g.id) || g.art.front || l.front || fork.autoCover(g.id) /* [FORK] auto-art */), hero: fileUrl(fork.gameArt(g.id, 'hero') || g.art.hero || l.hero || fork.autoHero(g.id)) /* [FORK] fundo escolhido */ } }; }); // (beta.5: a cover chosen in the picker wins)
+    pcShelf = (await scanSteamSafe(cfg.steam.path, { hideTools: cfg.steam.hideTools !== false, log, mainPath: steamMain || '', scan: fork.steamScan /* [FORK] */ })).map(g => { const l = capas.local(g.appid); return { ...g, ...(ownTitle(g.id) ? { title: ownTitle(g.id), fileTitle: g.title } : {}), info: steamart.gameInfo(g.appid), art: { front: fileUrl(capas.cover(g.id) || g.art.front || l.front || fork.autoCover(g.id) /* [FORK] auto-art */), hero: fileUrl(fork.gameArt(g.id, 'hero') || g.art.hero || l.hero || fork.autoHero(g.id)) /* [FORK] fundo escolhido */ } }; }); // (beta.5: a cover chosen in the picker wins)
   }
   // (beta.4) Epic's installs join the PC shelf; Quiver Launcher's apps and games added by hand get the Custom shelf. They
   // are PC games with a source (kind 'steam' keeps every shelf feature); covers come from the Steam app their title
@@ -861,8 +861,8 @@ async function buildLibrary() {
   pcgames.remember([...epic, ...mine, ...localRaw, ...recompRaw, ...webRaw]); // [FORK] recompRaw, webRaw
   // (Steam art by title only for Epic's store games: a recomp or a program added by hand often shares its name with an
   // unrelated Steam game, "Quarantine" got a puzzle game's cover; they keep the made-up case)
-  const pcGame = g => { const sid = STORE_SRC.has(g.source) ? pcgames.steamIdOf(g.title) : null, l = sid ? steamart.local(sid) : {};
-    return { kind: 'steam', source: g.source, id: g.id, title: g.title, ...(sid ? { info: steamart.gameInfo(sid) } : {}), art: { front: fileUrl(pccovers.cover(g.id) || l.front || fork.autoCover(g.id) /* [FORK] auto-art */), hero: fileUrl(fork.gameArt(g.id, 'hero') || l.hero || fork.autoHero(g.id)), icon: fileUrl(fork.gameArt(g.id, 'icon')) || g.icon || undefined } }; }; // [FORK] CONSOLE-AJUSTES 4: fundo e ícone escolhidos
+  const pcGame = g => { const sid = STORE_SRC.has(g.source) ? pcgames.steamIdOf(g.title) : null, l = sid ? capas.local(sid) : {};
+    return { kind: 'steam', source: g.source, id: g.id, title: g.title, ...(sid ? { info: steamart.gameInfo(sid) } : {}), art: { front: fileUrl(capas.cover(g.id) || l.front || fork.autoCover(g.id) /* [FORK] auto-art */), hero: fileUrl(fork.gameArt(g.id, 'hero') || l.hero || fork.autoHero(g.id)), icon: fileUrl(fork.gameArt(g.id, 'icon')) || g.icon || undefined } }; }; // [FORK] CONSOLE-AJUSTES 4: fundo e ícone escolhidos
   // (beta.10) a game added by hand can be moved to the PC shelf (Settings → Custom games → the game → Shelf); (beta.14) or
   // to any console's shelf (one is made for it if that console has none); an id that isn't a console stays on Custom
   const { toPc, onCustom } = pcgames.placeCustom(shelves, mine, CONSOLES, pcGame);
@@ -874,7 +874,7 @@ async function buildLibrary() {
     for (const g of localRaw) {
       const cleaned = cleanLocalArtTitle(g.title);
       const sid = pcgames.steamIdOf(g.title) || (cleaned !== g.title ? pcgames.steamIdOf(cleaned) : null);
-      const l = sid ? steamart.local(sid) : {};
+      const l = sid ? capas.local(sid) : {};
       const folderCover = findLocalFolderCover(g.dir);
       const ico = fork.localShelfIcon(g); // [FORK] do índice em memória: ler o .exe de cada jogo parou a janela por 94 s num HD ocupado
       const item = {
@@ -886,7 +886,7 @@ async function buildLibrary() {
         added: g.added || 0, driveTag: g.driveTag || '', monitoredParent: g.monitoredParent || '', uninstalled: !!g.uninstalled, // [FORK] D5
         ...(sid ? { info: steamart.gameInfo(sid) } : {}),
         art: {
-          front: fileUrl(pccovers.cover(g.id) || folderCover || l.front || fork.autoCover(g.id)), // [FORK] auto-art
+          front: fileUrl(capas.cover(g.id) || folderCover || l.front || fork.autoCover(g.id)), // [FORK] auto-art
           hero: fileUrl(fork.gameArt(g.id, 'hero') || l.hero || fork.autoHero(g.id)), // [FORK] CONSOLE-AJUSTES 4: fundo e ícone da busca de imagens
           icon: fileUrl(fork.gameArt(g.id, 'icon') || ico) || undefined
         }
@@ -904,7 +904,7 @@ async function buildLibrary() {
     }
   }
   // [FORK] the catalog cover beats the generated one (never the one the user chose); `recomp` carries version and update
-  const recompGame = g => { const x = pcGame(g), c = !pccovers.cover(g.id) && fork.recompCover(g.id); if (c) x.art.front = fileUrl(c);
+  const recompGame = g => { const x = pcGame(g), c = !capas.cover(g.id) && fork.recompCover(g.id); if (c) x.art.front = fileUrl(c);
     x.recomp = { version: g.version || g.tag || '', latest: g.latest || '', update: !!g.update, repo: g.repo || '', manual: !!g.manual, rebuild: g.rebuild || null, ...(g.catalog ? { platforms: g.catalog.platforms, genres: g.catalog.genres, released: g.catalog.released, blurb: g.catalog.blurb } : {}) }; return x; };
   if (recompRaw.length) shelves.push({ id: 'recomp', kind: 'steam', name: 'Recompilações', games: recompRaw.map(recompGame).sort((a, b) => String(a.title).localeCompare(String(b.title), undefined, { sensitivity: 'base' })) }); // [FORK]
   if (webRaw.length) shelves.push({ id: 'web', kind: 'steam', name: 'Web', games: webRaw.map(g => ({ ...pcGame(g), platform: 'web', added: g.added })).sort((a, b) => String(a.title).localeCompare(String(b.title), undefined, { sensitivity: 'base' })) }); // [FORK]

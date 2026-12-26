@@ -215,15 +215,15 @@ test('activity: updateSessionSummary e findSession localizam sessao exata, toler
   }
 });
 
-test('platform-meta: returns PT-BR defaults and persists custom overrides', () => {
+test('platform-meta: returns PT-BR defaults and persists custom overrides', async () => {
   const dir = mkTempDir();
   try {
     platformMeta.init(dir);
-    const all = platformMeta.getAll();
+    const all = await platformMeta.getAll();
     assert.equal(all.meta.pc.name, 'PC Gamer');
     assert.ok(all.meta.ps2.description.length > 20);
 
-    const updated = platformMeta.saveOverride('pc', {
+    const updated = await platformMeta.saveOverride('pc', {
       name: 'Meu PC Gamer',
       description: 'Descrição personalizada'
     });

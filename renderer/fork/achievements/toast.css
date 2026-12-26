@@ -57,6 +57,18 @@ body.pos-center{align-items:center}
 .session-summary .tro,.generic-notif .tro,.session-summary .under,.generic-notif .under{display:none}
 .session-summary #description{-webkit-line-clamp:3}
 
+/* aviso do dia a dia (amigo, sessão, jogo novo): menor que o da conquista e da largura do que tem dentro, em todos os estilos */
+body.small-notif .toast{width:max-content;min-width:260px;max-width:min(400px,100%);min-height:0;gap:12px;padding:10px 14px 13px 10px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+body.small-notif .pic{width:54px;height:54px;border-radius:8px}
+body.small-notif.xbox .pic{border-radius:50%}
+body.small-notif .pic svg{width:26px;height:26px}
+body.small-notif .copy{gap:1px}
+body.small-notif .copy small{font-size:13px}
+body.small-notif .copy strong{font-size:16px}
+body.small-notif #description{font-size:14px;line-height:1.3}
+body.small-notif .tro{width:auto;margin-left:4px}
+body.small-notif .tbar{height:3px}
+
 @keyframes arrive{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
 @keyframes leave{to{opacity:0;transform:translateY(18px)}}
 .pos-top .toast{animation-name:arrive-top,leave-top}
@@ -66,14 +78,12 @@ body.pos-center{align-items:center}
 @media(prefers-reduced-motion:reduce){.toast{animation:none;backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(16,18,24,.92)}.tbar i{animation:none}}
 
 /* [FORK] Amigos da Steam (fatia B): avatar no lugar do ícone (quadrado de 6px, como no rascunho); à direita, a capa do jogo ou o ícone da Steam. */
-body.friend-notif .pic.friend-ini { font-size: 30px; font-weight: 600; color: #fff; letter-spacing: 0.01em; }
-body.compact.friend-notif .pic.friend-ini { font-size: 20px; }
+body.friend-notif .pic.friend-ini { font-size: 20px; font-weight: 600; color: #fff; letter-spacing: 0.01em; }
 .pic.fkf-g1 { background: linear-gradient(135deg, #7b4bd1, #d0568f); } .pic.fkf-g2 { background: linear-gradient(135deg, #2f8f7a, #3a7bd5); }
 .pic.fkf-g3 { background: linear-gradient(135deg, #c97a2b, #b8433a); } .pic.fkf-g4 { background: linear-gradient(135deg, #40506b, #6c87b0); }
 .pic.fkf-g5 { background: linear-gradient(135deg, #2c6e8f, #55b1a0); } .pic.fkf-g6 { background: linear-gradient(135deg, #8f3f6e, #c88a4a); }
 .pic.fkf-g7 { background: linear-gradient(135deg, #4a5a2e, #8aa04a); } .pic.fkf-g8 { background: linear-gradient(135deg, #5a3f8f, #3a5fb8); }
 body.friend-notif .under { display: none; }
 body.friend-notif .tro { display: flex; align-items: center; justify-content: center; flex: none; }
-body.friend-notif .tro .friend-cover { width: 52px; height: 72px; border-radius: 6px; object-fit: cover; display: block; }
-body.friend-notif .tro .friend-steam { width: 40px; height: 40px; color: #c9c4bb; }
-body.compact.friend-notif .tro .friend-cover { width: 40px; height: 56px; }
+body.friend-notif .tro .friend-cover { width: 39px; height: 54px; border-radius: 5px; object-fit: cover; display: block; }
+body.friend-notif .tro .friend-steam { width: 26px; height: 26px; color: #c9c4bb; }

@@ -13,12 +13,12 @@ function createPcScan({ dataDir, log = () => {}, file = path.join(__dirname, 'pc
   const last = {}; // grupo → { key, out }: a última lista boa, para a estante não esvaziar quando um disco não responde
   const running = new Map();
 
-  function run(jobs) {
+  function run(jobs, say = log) {
     return new Promise((ok, no) => {
       const w = new Worker(file, { workerData: { dataDir, jobs } });
       const end = (f, v) => { clearTimeout(t); f(v); w.terminate().catch(e => log('[fork:pc-scan] encerrar', e.message)); };
-      const t = setTimeout(() => end(no, new Error('um disco não respondeu a tempo')), limitMs);
-      w.on('message', m => { if (m.log) log(...m.log); else end(ok, m.out); });
+      const t = setTimeout(() => end(no, Object.assign(new Error('um disco não respondeu a tempo'), { slow: true })), limitMs);
+      w.on('message', m => { if (m.log) say(...m.log); else end(ok, m.out); });
       w.once('error', e => end(no, e));
       w.once('exit', code => end(no, new Error(`a procura parou (${code})`)));
     });
@@ -51,6 +51,24 @@ function createPcScan({ dataDir, log = () => {}, file = path.join(__dirname, 'pc
     return structuredClone({ epic: [], stores: [], quiver: [], custom: [], ...a, ...b });
   }
 
+  let steamSaid = '';
+  /** Os jogos da Steam (steam.scanSteam): as pastas já foram conferidas por quem chama. Sem resposta, vale a última lista
+   *  boa; null só quando a thread quebrou sem nunca ter dado uma (quem chama lê do jeito antigo). Disco preso nunca volta
+   *  para a thread principal. */
+  async function steam(givenPath, { log: say = log, hideTools, mainPath, libs } = {}) {
+    // o upstream só escreve a contagem quando ela muda, e essa memória não sobrevive de uma thread para a outra
+    const once = (...a) => { const s = a.join(' '); if (s !== steamSaid) { steamSaid = s; say(...a); } };
+    const jobs = [['steam', 'steamGames', givenPath, { hideTools, mainPath, libs }]], key = 'steam' + JSON.stringify(jobs);
+    const before = last.steam && last.steam.key === key ? last.steam.out : null;
+    if (!running.has(key)) {
+      running.set(key, run(jobs, once).then(out => {
+        if (!Array.isArray(out.steam)) return before;
+        last.steam = { key, out: out.steam }; return out.steam;
+      }, e => { log('[fork:pc-scan] Steam', e.message); return before || (e.slow ? [] : null); }).finally(() => running.delete(key)));
+    }
+    return structuredClone(await running.get(key));
+  }
+
   /** Para Configurações: quantos jogos cada loja tem (null = não deu para ler) e onde está o Quiver. */
   async function status(pc = {}) {
     const jobs = [['epic', 'epicGames'], ['gog', 'gogGames'], ['ubisoft', 'ubisoftGames'], ['ea', 'eaGames'], ['xbox', 'xboxGames'], ['quiver', 'quiverRoots', pc.quiverPath]];
@@ -61,7 +79,7 @@ function createPcScan({ dataDir, log = () => {}, file = path.join(__dirname, 'pc
 
   const findQuiver = () => run([['found', 'quiverFind']]).then(o => o.found || '', e => { log('[fork:pc-scan]', e.message); return ''; });
 
-  return { scan, status, findQuiver };
+  return { scan, steam, status, findQuiver };
 }
 
 module.exports = { createPcScan };

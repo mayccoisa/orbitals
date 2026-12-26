@@ -8,11 +8,11 @@ const path = require('path');
 const { createLocalLibraryManager } = require('../../main/fork/local-library');
 const platMeta = require('../../main/fork/platform-meta');
 
-test('platform-meta registra a plataforma Fan Games', () => {
+test('platform-meta registra a plataforma Fan Games', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orb-pm-'));
   try {
     if (typeof platMeta.init === 'function') platMeta.init(dir);
-    const res = platMeta.getAll();
+    const res = await platMeta.getAll();
     const fg = res && res.meta && res.meta.fangames;
     assert.ok(fg, 'fangames existe em platform-meta');
     assert.equal(fg.name, 'Fan Games');
