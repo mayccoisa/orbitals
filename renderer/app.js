@@ -345,6 +345,7 @@ const MM_TRACKS=["drift","night","glow"],MM_OLD={calm:"drift",lounge:"night",chi
 function mmPick(){const u=(cfgInfo&&cfgInfo.config.ui)||{},v0=mmTrack!=null?mmTrack:u.music,v=MM_OLD[v0]||v0;return v==="off"||MM_TRACKS.includes(v)||(v==="mine"&&!!api.musicList)?v:"drift"} /* (beta.14: "mine", Your music) */
 function mmVol(){const u=(cfgInfo&&cfgInfo.config.ui)||{},v=mmLevel!=null?mmLevel:u.musicLevel;return typeof v==="number"&&isFinite(v)?Math.max(0,Math.min(1,v)):.4}
 document.addEventListener("visibilitychange",()=>ambient(mmWant));
+const webOver=()=>!!(window.FORK_CONSOLE_APPS&&FORK_CONSOLE_APPS.webOpen());addEventListener("fk:web",()=>ambient(mmWant)); // [FORK] um App (YouTube, Stremio) cobre a tela: sem música ambiente nem escurecer por trás dele
 // small clock in the top-right corner ("Fri 17 Oct  3:42 PM"), ticks on the minute
 // Settings → Display → Clock: "full" (weekday, date and time), "time" only, or "off"; ui.clock24 picks 24-hour time
 let clockT=0;
@@ -363,7 +364,7 @@ function sndPacksInit(){if(sndPacksOn||!window.Sound||!api.soundPacks)return;snd
   Sound.set({loaders:{packRead:(id,f)=>api.soundPackRead(id,f),instRead:api.instRead?(k,m)=>api.instRead(k,m):null,musicList:api.musicList?()=>api.musicList():null,musicRead:api.musicRead?f=>api.musicRead(f):null}});
   const load=()=>Promise.all([api.soundPacks().catch(()=>[]),api.instStatus?api.instStatus().catch(()=>null):null]).then(([p,st])=>{qsSoundsSync(p);Sound.set({packs:p||[],realInsts:st&&st.got?st.insts:{}});ambient(mmWant)});
   setTimeout(load,1500);if(api.onSoundPacks)api.onSoundPacks(()=>load())}
-function ambient(on){mmWant=!!on;if(!window.Sound)return;const m=mmPick(),lv=mmVol();if(!on||!soundOn||m==="off"||lv<=0||document.hidden){Sound.ambientStop();return}Sound.ambientStart({track:m,level:lv})}
+function ambient(on){mmWant=!!on;if(!window.Sound)return;const m=mmPick(),lv=mmVol();if(!on||!soundOn||m==="off"||lv<=0||document.hidden||webOver()/* [FORK] */){Sound.ambientStop();return}Sound.ambientStart({track:m,level:lv})}
 const sfx={tick:(dir)=>play_("tick",{dir}),flip:()=>play_("flip"),sys:(dir)=>play_("shelf",{dir}),go:()=>play_("go"),back:()=>play_("back")};
 
 /* ---------- cover images ---------- */
@@ -4880,7 +4881,7 @@ async function audioOutputs(){let list=[];try{list=(await navigator.mediaDevices
    input lifts it, and that input is used up by the waking (it doesn't also move or press anything). */
 let keySwallow=false,dimOn=false,dimAt=performance.now(),dimEl=null,dimSwallowPad=false,dimClickUntil=0,dimPausedMuseum=false;
 function dimTouch(){dimAt=performance.now()}
-function dimAllowed(){if(mode==="launch"||mode==="boot"||document.hidden||!document.hasFocus())return false;if(mode==="museum"){try{if(Museum.tvPowered&&Museum.tvPowered()&&Museum.tvMeta())return false}catch{}}return true}
+function dimAllowed(){if(mode==="launch"||mode==="boot"||document.hidden||webOver()/* [FORK] */||!document.hasFocus())return false;if(mode==="museum"){try{if(Museum.tvPowered&&Museum.tvPowered()&&Museum.tvMeta())return false}catch{}}return true}
 function dimCheck(){const mins=+uiNow().dimMinutes||0;if(dimOn)return;if(!mins||!dimAllowed()){dimAt=performance.now();return}if(performance.now()-Math.max(dimAt,lastInputAt)>mins*60000)dimStart()}
 function dimStart(){if(dimOn)return;if(qm.open)qmClose(true);if(!dimEl){dimEl=document.createElement("div");dimEl.id="bsDim";dimEl.setAttribute("aria-hidden","true");document.body.appendChild(dimEl);void dimEl.offsetWidth}
   dimOn=true;clearTimeout(attractT); /* attract mode rests under the veil (wake() ends it) */document.body.classList.add("dimmed");dimEl.classList.add("on");

@@ -34,6 +34,9 @@ function createShellPage({ id, app, win, allowed, on, log, WebContentsView }) {
   let added = false, painted = false, going = false, small = null; // small: a janela do canto, enquanto a página está nela
   const alive = () => !wc.isDestroyed();
   const load = url => wc.loadURL(url).catch(e => { if (e.code !== 'ERR_ABORTED') log('[fork:web]', id, e.code || e.message); });
+  // Coberta por esta página, a tela do Orbitals conta como escondida para o Chromium: prioridade mínima, relógio de 1 em 1
+  // segundo e requestAnimationFrame parado. É ela que lê o controle, então fica acordada enquanto a página está por cima.
+  const awake = on => { if (!win.isDestroyed()) win.webContents.setBackgroundThrottling(!on); };
   function fit() {
     const at = small || win;
     if (!alive() || at.isDestroyed()) return;
@@ -77,7 +80,7 @@ function createShellPage({ id, app, win, allowed, on, log, WebContentsView }) {
   wc.on('destroyed', () => on.closed()); // a própria página se fechou ("Sair do YouTube")
 
   return {
-    start: async () => { win.contentView.addChildView(view); added = true; win.on('resize', fit); fit(); },
+    start: async () => { awake(true); win.contentView.addChildView(view); added = true; win.on('resize', fit); fit(); },
     load, alive,
     show(on) { if (on) fit(); view.setVisible(on); },
     focusShell: () => { if (!win.isDestroyed()) win.webContents.focus(); },
@@ -88,6 +91,7 @@ function createShellPage({ id, app, win, allowed, on, log, WebContentsView }) {
       if (!alive() || from === next || next.isDestroyed()) return false;
       if (!from.isDestroyed()) { from.removeListener('resize', fit); from.contentView.removeChildView(view); }
       small = to || null;
+      awake(!small);
       next.contentView.addChildView(view);
       next.on('resize', fit);
       fit();
@@ -103,6 +107,7 @@ function createShellPage({ id, app, win, allowed, on, log, WebContentsView }) {
     insert: v => wc.insertText(v),
     erase: async () => wc.delete(),
     close() {
+      awake(false);
       const at = small || win;
       if (!at.isDestroyed()) { at.removeListener('resize', fit); if (added) at.contentView.removeChildView(view); }
       if (alive()) wc.close();

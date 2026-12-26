@@ -116,6 +116,7 @@
     st.shell.modalHost().appendChild(el);
     web = { app: a, url, el, state: 'loading', busy: 0, typing: false, mouse: cornerMouse && cornerMouse.id === a.id ? cornerMouse.mouse : undefined };
     cornerMouse = null;
+    root.dispatchEvent(new root.Event('fk:web'));
     st.engine.pushLayer(el, onWebAction, 'web');
     // janela do Orbitals por cima (aviso, configurações): a página sai da frente e volta sozinha
     bodyWatch = new root.MutationObserver(syncWeb);
@@ -250,6 +251,7 @@
     if (!web) return;
     const me = web;
     web = null;
+    root.dispatchEvent(new root.Event('fk:web'));
     bodyWatch.disconnect();
     bodyWatch = null;
     if (st) st.engine.popLayer(me.el);

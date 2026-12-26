@@ -14,7 +14,7 @@ const { webAction, BUILT_IN } = require('../../renderer/fork/theme/apps-rules');
 const TELA = { x: 1920, y: 0, width: 1920, height: 1080 };
 function janela(nome) {
   const w = Object.assign(new EventEmitter(), { nome, morta: false, visivel: false, chamadas: [], isDestroyed: () => w.morta, isVisible: () => w.visivel, getBounds: () => TELA,
-    getContentBounds: () => (w.area ? { width: w.area.width, height: w.area.height } : { width: 1920, height: 1080 }), webContents: Object.assign(new EventEmitter(), { focus: () => { w.chamadas.push('foco'); } }) });
+    getContentBounds: () => (w.area ? { width: w.area.width, height: w.area.height } : { width: 1920, height: 1080 }), webContents: Object.assign(new EventEmitter(), { setBackgroundThrottling: v => { w.dorme = v; }, focus: () => { w.chamadas.push('foco'); } }) });
   w.contentView = { filhos: [], addChildView(v) { this.filhos.push(v); }, removeChildView(v) { this.filhos = this.filhos.filter(x => x !== v); } };
   for (const m of ['setAlwaysOnTop', 'moveTop', 'setIgnoreMouseEvents', 'setContentProtection', 'focus', 'show']) w[m] = (...a) => w.chamadas.push(m + (a.length ? ':' + a[0] : ''));
   w.setBounds = b => { w.area = b; w.emit('resize'); }; w.showInactive = () => { w.visivel = true; }; w.hide = () => { w.visivel = false; }; w.destroy = () => { w.morta = true; };
@@ -83,8 +83,12 @@ test('ao ir para o canto, o ponteiro sai da página e nada fica aceso debaixo de
   await b.abre();
   await b.web.point({ on: true }); await b.web.point({ dx: 0.1 });
   assert.deepEqual(b.ratos.at(-1), ['mouseMoved', 50, 40]);
+  assert.equal(b.main.dorme, false);
   await b.web.toCorner(); await new Promise(setImmediate);
   assert.deepEqual(b.ratos.at(-1), ['mouseMoved', -1, -1]);
+  assert.equal(b.main.dorme, true, 'no canto ela não cobre mais a tela');
+  await b.web.open({ id: 'youtube' });
+  assert.equal(b.main.dorme, false, 'voltou do canto para a tela cheia');
 });
 
 test('jogo abriu: vídeo tocando vai para o canto; pausado, na lista ou em app fora da regra, a página fecha', async t => {

@@ -8,7 +8,7 @@ const { createStremioServer } = require('../../main/fork/stremio-server');
 
 function bancada({ server = null } = {}) {
   const b = { eventos: [], teclas: [], ratos: [], isolado: [], acordado: [], views: [] };
-  const janela = Object.assign(new EventEmitter(), { isDestroyed: () => false, isFocused: () => !b.atras, getContentBounds: () => ({ width: 1280, height: 720 }), webContents: Object.assign(new EventEmitter(), { focus: () => { b.focos = (b.focos || 0) + 1; } }) });
+  const janela = Object.assign(new EventEmitter(), { isDestroyed: () => false, isFocused: () => !b.atras, getContentBounds: () => ({ width: 1280, height: 720 }), webContents: Object.assign(new EventEmitter(), { setBackgroundThrottling: v => { b.dorme = v; }, focus: () => { b.focos = (b.focos || 0) + 1; } }) });
   janela.contentView = { filhos: [], addChildView(v) { this.filhos.push(v); }, removeChildView(v) { this.filhos = this.filhos.filter(x => x !== v); } };
   b.sessao = Object.assign(new EventEmitter(), { setPermissionRequestHandler: f => { b.pede = f; }, setPermissionCheckHandler: f => { b.checa = f; }, webRequest: { onHeadersReceived: (_f, fn) => { b.cabecalho = fn; } } });
   class View {
@@ -30,6 +30,17 @@ function bancada({ server = null } = {}) {
   b.abre = async id => { const r = await b.web.open({ id }); b.wc = b.views.at(-1).webContents; b.wc.emit('dom-ready'); b.wc.emit('did-finish-load'); return r; };
   return b;
 }
+
+test('com um App por cima, a tela do Orbitals fica acordada: é ela que lê o controle', async () => {
+  for (const id of ['stremio', 'youtube']) {
+    const b = bancada();
+    await b.abre(id);
+    assert.equal(b.dorme, false, id + ': coberta, o Chromium leria o controle 1 vez por segundo');
+    b.web.close();
+    assert.equal(b.dorme, true, id + ': fechou, volta ao normal');
+  }
+});
+
 const evento = () => ({ parou: false, preventDefault() { this.parou = true; } });
 
 test('só abre os endereços da lista, em https', () => {
