@@ -2,6 +2,20 @@
 
 What's new in each official **Orbitals Game** release (`mayccoisa/orbitals`), shown inside the app when a new version is available. Versions before 1.28.0 are only in Portuguese.
 
+## [1.42.0] · 2026-12-25
+
+### Highlights
+- **Controller as mouse in Apps:** on YouTube, YouTube Music, Stremio and the other sites, the left stick moves the pointer, A clicks and the right stick scrolls the page. It starts on, and L3 + R3 turns it off or back on. The D-pad still moves item by item. It also works in installed programs you open from Apps.
+- **Recompilation updates in the Downloads tab:** follow Steam downloads and your recompilation updates in the same list, each with its progress. You can update one, update all, or cancel just the one you want.
+
+### Improvements
+- **Update queue:** asking for another update while one is running now queues it instead of showing an error. If you open a game, the running update finishes and the next ones wait for the game to close.
+- **The Downloads tab works without Steam:** if Steam is not on the PC, you still see your recompilations.
+
+### Fixes
+- **Controller stuck inside Apps:** while a page was loading the controller stopped responding, sometimes even B. It now responds as soon as the page appears.
+- **Signing in to Google on YouTube Music:** Google refused the sign-in because it did not trust the browser. It now accepts it. If you already used YouTube Music from Apps, sign in once.
+
 ## [1.41.0] · 2026-12-25
 
 ### Highlights

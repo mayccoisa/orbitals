@@ -2,6 +2,20 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.42.0] - 2026-12-25
+
+### Destaques
+- **Controle como mouse nos Apps:** no YouTube, YouTube Music, Stremio e nos outros sites, o analógico esquerdo move o ponteiro, A clica e o direito rola a página. Já abre ligado, e L3 + R3 desliga ou liga de novo. O direcional continua andando de item em item. Vale também para os programas instalados que você abre pelos Apps.
+- **Atualizações de recompilações na aba Downloads:** acompanhe na mesma lista os downloads da Steam e os das suas recompilações, com o andamento de cada um. Dá para atualizar uma, atualizar todas e cancelar só a que você quiser.
+
+### Melhorias
+- **Fila de atualizações:** pedir outra atualização enquanto uma está em andamento agora a coloca na fila, em vez de dar erro. Se você abrir um jogo, a que está em andamento termina e as próximas esperam o jogo fechar.
+- **A aba Downloads funciona sem a Steam:** quem não tem a Steam no PC vê as recompilações do mesmo jeito.
+
+### Correções
+- **Controle parado dentro dos Apps:** enquanto uma página carregava, o controle deixava de responder, às vezes até o B. Agora ele responde assim que a página aparece.
+- **Entrar na conta do Google no YouTube Music:** o Google recusava o login por não confiar no navegador. Agora ele aceita. Se você já usava o YouTube Music pelos Apps, entre na conta uma vez.
+
 ## [1.41.0] - 2026-12-25
 
 ### Destaques
