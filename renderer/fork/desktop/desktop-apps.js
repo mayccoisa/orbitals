@@ -48,6 +48,7 @@
   }
 
   let st = null; // { host, ctx, opts, view: 'home'|'browser'|'files'|'music', filter, list, usageMap, totalSec, trackedId, browserFavs, filesPath, filesRoots, filesItems }
+  let saved = null; // preserva sub-tela se recomp-hub redesenhar #rcMain em segundo plano
   let web = null; // { app, url, el, state }
   let offWeb = null;
   let onKeyDown = null;
@@ -190,41 +191,48 @@
     if (!st) return;
     st.view = 'browser';
     trackLocal('');
+    draw();
     const f = api();
     try {
       const r = typeof f.webBrowser === 'function' ? await f.webBrowser() : null;
-      if (st) st.browserFavs = (r && Array.isArray(r.favorites)) ? r.favorites : [];
+      if (st && st.view === 'browser') {
+        st.browserFavs = (r && Array.isArray(r.favorites)) ? r.favorites : [];
+        draw();
+      }
     } catch (e) {
       console.warn('[fork:desktop-apps] webBrowser:', e.message);
-      if (st) st.browserFavs = [];
     }
-    draw();
   }
 
   async function openFilesView(dir = '') {
     if (!st) return;
     st.view = 'files';
     trackLocal('files');
+    draw();
     const f = api();
     try {
       if (!dir) {
-        const r = typeof f.filesRoots === 'function' ? await f.filesRoots() : [];
-        if (st) {
+        const r = typeof f.filesPlaces === 'function' ? await f.filesPlaces() : null;
+        if (st && st.view === 'files') {
+          const list = r && typeof r === 'object'
+            ? [...(Array.isArray(r.quick) ? r.quick : []), ...(Array.isArray(r.drives) ? r.drives : []), ...(Array.isArray(r.favorites) ? r.favorites : [])]
+            : [];
           st.filesPath = '';
-          st.filesRoots = Array.isArray(r) ? r : ((r && r.roots) || []);
+          st.filesRoots = list;
           st.filesItems = [];
+          draw();
         }
       } else {
         const r = typeof f.filesList === 'function' ? await f.filesList(dir) : null;
-        if (st) {
-          st.filesPath = (r && r.path) || dir;
-          st.filesItems = (r && Array.isArray(r.items)) ? r.items : [];
+        if (st && st.view === 'files') {
+          st.filesPath = (r && (r.dir || r.path)) || dir;
+          st.filesItems = (r && (Array.isArray(r.entries) ? r.entries : (Array.isArray(r.items) ? r.items : []))) || [];
+          draw();
         }
       }
     } catch (e) {
       console.warn('[fork:desktop-apps] files:', e.message);
     }
-    draw();
   }
 
   function openMusicView(tab) {
@@ -458,12 +466,13 @@
   }
 
   function mount(host, ctx, opts = {}) {
-    unmount();
+    const prev = saved;
+    unmount(false);
     const list = R() ? R().tiles(ctx && ctx.getShelves ? ctx.getShelves() : [], os()) : [];
     st = {
       host, ctx, opts,
       view: 'home',
-      filter: 'all',
+      filter: (prev && prev.filter) || 'all',
       list,
       usageMap: new Map(),
       totalSec: 0,
@@ -479,9 +488,14 @@
     loadUsage();
     if (opts && opts.tab) openMusicView(opts.tab);
     else if (opts && opts.app) openApp(opts.app);
+    else if (prev && prev.view === 'browser') openBrowserView();
+    else if (prev && prev.view === 'files') openFilesView(prev.filesPath || '');
+    else if (prev && prev.view === 'music') openMusicView(prev.musicTab || '');
   }
 
-  function unmount() {
+  function unmount(keep = false) {
+    if (keep && st) saved = { view: st.view, musicTab: st.musicTab || '', filter: st.filter || 'all', filesPath: st.filesPath || '' };
+    else saved = null;
     closeWeb();
     if (offWeb) { try { offWeb(); } catch (e) { console.warn('[fork:desktop-apps] offWeb:', e.message); } offWeb = null; }
     if (st) {
@@ -493,5 +507,9 @@
     }
   }
 
-  root.FORK_DESKTOP_APPS = { mount, unmount, categoryOf, fmtDur };
+  function isMountedIn(host) {
+    return !!(st && st.host === host && host && host.isConnected);
+  }
+
+  root.FORK_DESKTOP_APPS = { mount, unmount, isMountedIn, categoryOf, fmtDur };
 })(typeof window !== 'undefined' ? window : globalThis);

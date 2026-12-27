@@ -1631,7 +1631,8 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     if (window.FORK_DESKTOP_SETTINGS) window.FORK_DESKTOP_SETTINGS.unmount();
     if (window.FORK_DESKTOP_PROFILE) window.FORK_DESKTOP_PROFILE.unmount();
     if (window.FORK_DESKTOP_LIBRARY) window.FORK_DESKTOP_LIBRARY.unmount();
-    if (window.FORK_DESKTOP_APPS) window.FORK_DESKTOP_APPS.unmount();
+    if (tabName === 'apps' && window.FORK_DESKTOP_APPS && window.FORK_DESKTOP_APPS.isMountedIn && window.FORK_DESKTOP_APPS.isMountedIn(mainEl)) return;
+    if (window.FORK_DESKTOP_APPS) window.FORK_DESKTOP_APPS.unmount(tabName === 'apps');
     if (window.FORK_CLOUD_STORAGE) window.FORK_CLOUD_STORAGE.unmount();
     if (tabName === 'apps') {
       mainEl.innerHTML = `<div style="padding:32px;color:#94a3b8;font-size:14px">${t('Carregando Apps…')}</div>`;
