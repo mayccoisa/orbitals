@@ -2,6 +2,14 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.44.0-nightling.1] - 2026-12-27
+
+## Orbitals Game v1.44.0-nightling.1
+
+### Novidades desta versão
+- fix(desktop-apps): preserva sub-tela em redesenho e usa filesPlaces
+- feat: áudio no gravador/buffer, seek no player, som instantâneo, Apps no Desktop e Jogos Web na nuvem
+
 ## [1.43.1] - 2026-12-26
 
 ### Correções
