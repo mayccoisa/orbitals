@@ -1575,6 +1575,8 @@ function createHubSyncManager({
     // identifica a conta nas anotações sem gravar a chave em outro arquivo
     contaId: () => config.hubKey ? require('crypto').createHash('sha256').update(String(config.hubKey).trim()).digest('hex').slice(0, 16) : '',
     notasExchange: async (gravar = []) => JSON.parse(await postJson('/api/device/notas', { gravar: Array.isArray(gravar) ? gravar : [] })),
+    // [FORK] Jogos Web globais da conta na nuvem (POST /api/device/web-games)
+    webGamesExchange: async (games = []) => JSON.parse(await postJson('/api/device/web-games', { games: Array.isArray(games) ? games : [] })),
     // [FORK] A conta Steam da conta (users/{uid}.steamId) e, com amigos: true, os amigos pela chave do servidor
     // [FORK] A conta do RetroAchievements de cada perfil (docs/RETROACHIEVEMENTS-PLAN.md): {} lê, { gravar } manda uma
     raExchange: async (o = {}) => JSON.parse(await postJson('/api/device/retro', o)),

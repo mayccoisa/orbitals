@@ -10,6 +10,7 @@ const path = require('path');
 const { spawn, execFile } = require('child_process');
 const { Readable } = require('stream');
 const { pipeline } = require('stream/promises');
+const { startWasapiLoopback } = require('./wasapi-loopback');
 
 const FFMPEG_DOWNLOAD_URL = 'https://github.com/BtbN/FFmpeg-Builds/releases/latest';
 const FFMPEG_AUTO_URLS = [
@@ -127,21 +128,58 @@ function findFfmpegExecutable(dataDir = '', appRoot = '') {
   return '';
 }
 
-function buildInputArgs(source, safeFps) {
+function buildAudioInputArgs(audio) {
+  if (!audio || !audio.pipePath) return [];
+  const rate = Math.max(8000, Math.min(192000, Number(audio.sampleRate) || 48000));
+  const ch = Math.max(1, Math.min(2, Number(audio.channels) || 2));
+  return ['-f', 's16le', '-ar', String(rate), '-ac', String(ch), '-i', String(audio.pipePath)];
+}
+
+function buildAudioEncoderArgs(audio) {
+  if (!audio || !audio.pipePath) return [];
+  const rate = Math.max(8000, Math.min(192000, Number(audio.sampleRate) || 48000));
+  return ['-c:a', 'aac', '-b:a', '192k', '-ar', String(rate), '-ac', '2'];
+}
+
+function buildInputArgs(source, safeFps, audio = null) {
+  const hasAudio = !!(audio && audio.pipePath);
+  const audioIn = buildAudioInputArgs(audio);
   if (source === 'gdigrab') {
+    if (!hasAudio) {
+      return [
+        '-y',
+        '-f', 'gdigrab',
+        '-framerate', String(safeFps),
+        '-draw_mouse', '0',
+        '-i', 'desktop'
+      ];
+    }
     return [
       '-y',
       '-f', 'gdigrab',
       '-framerate', String(safeFps),
       '-draw_mouse', '0',
-      '-i', 'desktop'
+      '-i', 'desktop',
+      ...audioIn,
+      '-map', '0:v',
+      '-map', '1:a'
     ];
   }
   // ddagrab com hwdownload + format=bgra (nunca zero-copy: no Ally X h264_amf falha com error 18)
+  if (!hasAudio) {
+    return [
+      '-y',
+      '-filter_complex',
+      `ddagrab=output_idx=0:framerate=${safeFps}:draw_mouse=0,hwdownload,format=bgra`
+    ];
+  }
   return [
     '-y',
+    ...audioIn,
     '-filter_complex',
-    `ddagrab=output_idx=0:framerate=${safeFps}:draw_mouse=0,hwdownload,format=bgra`
+    `ddagrab=output_idx=0:framerate=${safeFps}:draw_mouse=0,hwdownload,format=bgra[v]`,
+    '-map', '[v]',
+    '-map', '0:a'
   ];
 }
 
@@ -159,24 +197,27 @@ function buildEncoderArgs(encoder, { replay = false, fps = 60 } = {}) {
   return ['-c:v', 'libx264', '-preset', 'ultrafast', '-crf', replay ? '24' : '22', ...gop, '-pix_fmt', 'yuv420p'];
 }
 
-function buildFfmpegArgs({ outputPath, fps = 60, encoder = 'h264_nvenc', source = 'ddagrab' }) {
+function buildFfmpegArgs({ outputPath, fps = 60, encoder = 'h264_nvenc', source = 'ddagrab', audio = null }) {
   const safeFps = Math.max(24, Math.min(60, Number(fps) || 60));
   const safeSource = CAPTURE_SOURCES.includes(source) ? source : 'ddagrab';
-  const commonIn = buildInputArgs(safeSource, safeFps);
+  const commonIn = buildInputArgs(safeSource, safeFps, audio);
   const encArgs = buildEncoderArgs(encoder, { replay: false, fps: safeFps });
-  return [...commonIn, ...encArgs, '-movflags', '+faststart', outputPath];
+  const audioEnc = buildAudioEncoderArgs(audio);
+  return [...commonIn, ...encArgs, ...audioEnc, '-movflags', '+faststart', outputPath];
 }
 
-function buildReplayBufferArgs({ dir, fps = 30, encoder = 'h264_nvenc', source = 'ddagrab', segmentSec = 5, wrap = 8 }) {
+function buildReplayBufferArgs({ dir, fps = 30, encoder = 'h264_nvenc', source = 'ddagrab', segmentSec = 5, wrap = 8, audio = null }) {
   const safeFps = Math.max(20, Math.min(60, Number(fps) || 30));
   const safeSeg = Math.max(2, Math.min(15, Number(segmentSec) || 5));
   const safeWrap = Math.max(4, Math.min(20, Number(wrap) || 8));
   const safeSource = CAPTURE_SOURCES.includes(source) ? source : 'ddagrab';
-  const commonIn = buildInputArgs(safeSource, safeFps);
+  const commonIn = buildInputArgs(safeSource, safeFps, audio);
   const encArgs = buildEncoderArgs(encoder, { replay: true, fps: safeFps });
+  const audioEnc = buildAudioEncoderArgs(audio);
   return [
     ...commonIn,
     ...encArgs,
+    ...audioEnc,
     '-f', 'segment',
     '-segment_format', 'mpegts',
     '-segment_time', String(safeSeg),
@@ -210,13 +251,15 @@ function sanitizeVideoName(name) {
     .slice(0, 80) || 'Captura';
 }
 
-function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal = async () => {}, diagnostics = null, log = () => {}, onStateChange = null } = {}) {
+function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal = async () => {}, diagnostics = null, log = () => {}, onStateChange = null, startAudioCapture = startWasapiLoopback } = {}) {
   const logf = (...a) => { try { log('[fork:video-rec]', ...a); } catch {} };
   const cfgPath = dataDir ? path.join(dataDir, 'video-recorder.json') : '';
   const replayDir = path.join(dataDir || os.tmpdir(), 'replay-buffer');
+  const audioBinDir = path.join(dataDir || os.tmpdir(), 'bin');
 
   let cfg = defaultConfig();
   let proc = null;
+  let procAudio = null;
   let recording = false;
   let startedAt = 0;
   let currentFile = '';
@@ -230,9 +273,28 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
   let detectPromise = null;
 
   let replayProc = null;
+  let replayAudio = null;
   let replayActive = false;
   let replayStartedAt = 0;
   let replayGame = '';
+
+  function stopAudioHandle(handle) {
+    if (handle && typeof handle.stop === 'function') {
+      try { return Promise.resolve(handle.stop()).catch(e => logf('audio stop failed:', e.message)); }
+      catch (e) { logf('audio stop failed:', e.message); }
+    }
+    return Promise.resolve();
+  }
+
+  async function tryStartAudio() {
+    if (typeof startAudioCapture !== 'function') return null;
+    try {
+      return await startAudioCapture({ binDir: audioBinDir, log: logf });
+    } catch (e) {
+      logf('audio capture unavailable (recording video only):', e.message);
+      return null;
+    }
+  }
 
   let globalShortcutRef = null;
   let recordAccel = '';
@@ -565,7 +627,7 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
     } catch { /* directory may not exist yet */ }
   }
 
-  async function start({ gameName = '', fps = cfg.recordFps, encoder = '', source = '' } = {}) {
+  async function start({ gameName = '', fps = cfg.recordFps, encoder = '', source = '', withAudio = true } = {}) {
     if (recording && proc) return { ok: true, alreadyRecording: true, state: getState() };
     let exe = detectFfmpeg();
     if (!exe) {
@@ -595,8 +657,10 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
     const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
     const outFile = path.join(outBase, `${sanitizeVideoName(gameName || 'Orbitals')}_${stamp}.mp4`);
 
-    const launchWith = (enc, src) => {
-      const args = buildFfmpegArgs({ outputPath: outFile, fps: effectiveFps, encoder: enc, source: src });
+    const audio = withAudio ? await tryStartAudio() : null;
+
+    const launchWith = (enc, src, aud) => {
+      const args = buildFfmpegArgs({ outputPath: outFile, fps: effectiveFps, encoder: enc, source: src, audio: aud });
       const child = spawn(exe, args, { windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'] });
       let stderrTail = '';
       child.stderr.on('data', d => { stderrTail = (stderrTail + d.toString('utf8')).slice(-600); });
@@ -606,18 +670,21 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
     lastError = '';
     currentEncoder = chosenEncoder;
     currentSource = chosenSource;
-    const { child, getStderr } = launchWith(chosenEncoder, chosenSource);
+    const { child, getStderr } = launchWith(chosenEncoder, chosenSource, audio);
     proc = child;
+    procAudio = audio;
     recording = true;
     startedAt = Date.now();
     currentFile = outFile;
     currentGame = gameName || '';
 
-    if (diagnostics) diagnostics.info('capture.record.start', { gameName: currentGame, encoder: chosenEncoder, source: chosenSource, outFile });
+    if (diagnostics) diagnostics.info('capture.record.start', { gameName: currentGame, encoder: chosenEncoder, source: chosenSource, audio: !!audio, outFile });
     emitState();
 
     child.once('exit', code => {
       const wasActive = proc === child;
+      stopAudioHandle(audio);
+      if (procAudio === audio) procAudio = null;
       if (wasActive) {
         const durSec = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
         proc = null;
@@ -626,7 +693,7 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
           if (chosenSource === 'ddagrab') {
             logf(`ddagrab falhou cedo (${chosenEncoder}), tentando gdigrab...`);
             if (diagnostics) diagnostics.warn('capture.record.source_fallback', { encoder: chosenEncoder, from: 'ddagrab', to: 'gdigrab', code, stderr: getStderr() });
-            start({ gameName, fps, encoder: chosenEncoder, source: 'gdigrab' }).catch(e => logf('source fallback failed:', e.message));
+            start({ gameName, fps, encoder: chosenEncoder, source: 'gdigrab', withAudio }).catch(e => logf('source fallback failed:', e.message));
             return;
           }
           const nextEnc = nextEncoderAfter(chosenEncoder);
@@ -638,7 +705,12 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
           if (nextEnc) {
             logf(`${chosenEncoder} falhou cedo, tentando próximo codificador: ${nextEnc}...`);
             if (diagnostics) diagnostics.warn('capture.record.encoder_fallback', { from: chosenEncoder, to: nextEnc, code, stderr: getStderr() });
-            start({ gameName, fps: nextEnc === 'libx264' ? Math.min(30, fps) : fps, encoder: nextEnc, source: 'ddagrab' }).catch(e => logf('encoder fallback failed:', e.message));
+            start({ gameName, fps: nextEnc === 'libx264' ? Math.min(30, fps) : fps, encoder: nextEnc, source: 'ddagrab', withAudio }).catch(e => logf('encoder fallback failed:', e.message));
+            return;
+          }
+          if (withAudio && audio) {
+            logf('gravação com áudio falhou cedo, tentando só vídeo...');
+            start({ gameName, fps, encoder: chosenEncoder, source: 'ddagrab', withAudio: false }).catch(e => logf('video-only fallback failed:', e.message));
             return;
           }
         }
@@ -646,13 +718,15 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
           lastError = `FFmpeg encerrou com código ${code}`;
           if (diagnostics) diagnostics.error('capture.record.exit_error', { code, encoder: chosenEncoder, source: chosenSource, stderr: getStderr() });
         } else {
-          if (diagnostics) diagnostics.info('capture.record.stop', { gameName: currentGame, durSec, encoder: chosenEncoder, source: chosenSource, outFile });
+          if (diagnostics) diagnostics.info('capture.record.stop', { gameName: currentGame, durSec, encoder: chosenEncoder, source: chosenSource, audio: !!audio, outFile });
         }
         emitState();
       }
     });
 
     child.once('error', err => {
+      stopAudioHandle(audio);
+      if (procAudio === audio) procAudio = null;
       if (proc === child) {
         proc = null;
         recording = false;
@@ -668,21 +742,26 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
   async function stop() {
     if (!recording || !proc) return { ok: true, wasRecording: false, state: getState() };
     const child = proc;
+    const audio = procAudio;
     const file = currentFile;
     const durSec = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
     return new Promise(resolve => {
       let done = false;
-      const finish = () => {
+      const finish = async () => {
         if (done) return;
         done = true;
         recording = false;
         proc = null;
+        await stopAudioHandle(audio);
+        if (procAudio === audio) procAudio = null;
         emitState();
         resolve({ ok: true, wasRecording: true, file, durationSec: durSec, state: getState() });
       };
       child.once('exit', finish);
       // Envia 'q' para o FFmpeg finalizar o container MP4 (moov atom) limpo sem corromper o vídeo!
       try { child.stdin.write('q\n'); } catch {}
+      const audioTimer = setTimeout(() => { stopAudioHandle(audio); }, 1200);
+      if (audioTimer.unref) audioTimer.unref();
       const killer = setTimeout(() => {
         try { child.kill('SIGTERM'); } catch {}
         setTimeout(finish, 800);
@@ -700,7 +779,7 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
     return { ok: true };
   }
 
-  async function startReplayBuffer({ gameName = '', fps = 30, encoder = '', source = '' } = {}) {
+  async function startReplayBuffer({ gameName = '', fps = 30, encoder = '', source = '', withAudio = true } = {}) {
     if (!cfg.replayEnabled) return { ok: false, disabled: true, state: getState() };
     if (replayActive && replayProc) return { ok: true, alreadyActive: true, state: getState() };
     const exe = detectFfmpeg();
@@ -721,20 +800,25 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
     await fsp.mkdir(replayDir, { recursive: true });
     await clearReplaySegments();
 
-    const args = buildReplayBufferArgs({ dir: replayDir, fps, encoder: chosenEncoder, source: chosenSource, segmentSec: 5, wrap: 8 });
+    const audio = withAudio ? await tryStartAudio() : null;
+
+    const args = buildReplayBufferArgs({ dir: replayDir, fps, encoder: chosenEncoder, source: chosenSource, segmentSec: 5, wrap: 8, audio });
     const child = spawn(exe, args, { windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'] });
     let stderrTail = '';
     child.stderr.on('data', d => { stderrTail = (stderrTail + d.toString('utf8')).slice(-600); });
 
     replayProc = child;
+    replayAudio = audio;
     replayActive = true;
     replayStartedAt = Date.now();
     replayGame = gameName || '';
 
-    if (diagnostics) diagnostics.info('capture.replay.start', { gameName: replayGame, encoder: chosenEncoder, source: chosenSource });
+    if (diagnostics) diagnostics.info('capture.replay.start', { gameName: replayGame, encoder: chosenEncoder, source: chosenSource, audio: !!audio });
     emitState();
 
     child.once('exit', code => {
+      stopAudioHandle(audio);
+      if (replayAudio === audio) replayAudio = null;
       if (replayProc !== child) return;
       const durSec = Math.max(0, Math.floor((Date.now() - replayStartedAt) / 1000));
       replayProc = null;
@@ -742,7 +826,7 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
       if (code && code !== 0 && code !== 255 && durSec < 2 && cfg.replayEnabled) {
         if (chosenSource === 'ddagrab') {
           logf(`ddagrab falhou cedo no buffer 30s (${chosenEncoder}), tentando gdigrab...`);
-          startReplayBuffer({ gameName, fps, encoder: chosenEncoder, source: 'gdigrab' }).catch(e => logf('replay source fallback failed:', e.message));
+          startReplayBuffer({ gameName, fps, encoder: chosenEncoder, source: 'gdigrab', withAudio }).catch(e => logf('replay source fallback failed:', e.message));
           return;
         }
         const nextEnc = nextEncoderAfter(chosenEncoder);
@@ -753,7 +837,12 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
         }
         if (nextEnc) {
           logf(`${chosenEncoder} falhou cedo no buffer 30s, tentando ${nextEnc}...`);
-          startReplayBuffer({ gameName, fps: Math.min(30, fps), encoder: nextEnc, source: 'ddagrab' }).catch(e => logf('replay encoder fallback failed:', e.message));
+          startReplayBuffer({ gameName, fps: Math.min(30, fps), encoder: nextEnc, source: 'ddagrab', withAudio }).catch(e => logf('replay encoder fallback failed:', e.message));
+          return;
+        }
+        if (withAudio && audio) {
+          logf('buffer 30s com áudio falhou cedo, tentando só vídeo...');
+          startReplayBuffer({ gameName, fps, encoder: chosenEncoder, source: 'ddagrab', withAudio: false }).catch(e => logf('replay video-only fallback failed:', e.message));
           return;
         }
       }
@@ -764,6 +853,8 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
     });
 
     child.once('error', err => {
+      stopAudioHandle(audio);
+      if (replayAudio === audio) replayAudio = null;
       if (replayProc === child) {
         replayProc = null;
         replayActive = false;
@@ -777,12 +868,15 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
 
   async function stopReplayBuffer() {
     if (!replayProc) {
+      stopAudioHandle(replayAudio);
+      replayAudio = null;
       replayActive = false;
       await clearReplaySegments();
       emitState();
       return { ok: true, wasActive: false, state: getState() };
     }
     const child = replayProc;
+    const audio = replayAudio;
     return new Promise(resolve => {
       let done = false;
       const finish = async () => {
@@ -790,12 +884,16 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
         done = true;
         replayActive = false;
         replayProc = null;
+        await stopAudioHandle(audio);
+        if (replayAudio === audio) replayAudio = null;
         await clearReplaySegments();
         emitState();
         resolve({ ok: true, wasActive: true, state: getState() });
       };
       child.once('exit', () => { finish(); });
       try { child.stdin.write('q\n'); } catch {}
+      const audioTimer = setTimeout(() => { stopAudioHandle(audio); }, 1000);
+      if (audioTimer.unref) audioTimer.unref();
       const killer = setTimeout(() => {
         try { child.kill('SIGTERM'); } catch {}
         setTimeout(() => { finish(); }, 700);
@@ -898,6 +996,10 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
 
   function dispose() {
     unregisterHotkeys();
+    stopAudioHandle(procAudio);
+    procAudio = null;
+    stopAudioHandle(replayAudio);
+    replayAudio = null;
     if (proc) {
       try { proc.stdin.write('q\n'); } catch {}
       try { proc.kill(); } catch {}

@@ -262,8 +262,7 @@
       { id: 'collections', label: t('Coleções'), icon: 'collections', cnt: colCache.items.length },
       { id: 'favorites', label: t('Favoritos'), icon: 'starLine', cnt: favCount },
       { id: 'all', label: t('Todos os jogos'), icon: 'library', cnt: allCount },
-      { id: 'downloads', label: t('Downloads'), icon: 'download', cnt: 0 },
-      { id: 'apps', label: 'Apps', icon: 'music', cnt: 0 }
+      { id: 'downloads', label: t('Downloads'), icon: 'download', cnt: 0 }
     ];
     if (repackAllowed) tabs.push({ id: 'repacks', label: 'Repacks', icon: 'box', cnt: 0 });
 
@@ -1224,6 +1223,8 @@
   }
 
   function openApps(opts = {}) {
+    const sideBtn = document.querySelector('.rc-side [data-nav="apps"]');
+    if (sideBtn) { sideBtn.click(); return; }
     uiState.subTab = 'apps';
     uiState.appsTab = (opts && opts.tab) || '';
     if (st) render();

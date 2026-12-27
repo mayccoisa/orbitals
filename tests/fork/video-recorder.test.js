@@ -96,6 +96,40 @@ describe('video-recorder: buildReplayBufferArgs (encoder × source)', () => {
   }
 });
 
+describe('video-recorder: captura de áudio WASAPI (gravação normal e buffer 30s)', () => {
+  const fakeAudio = { pipePath: '\\\\.\\pipe\\orbitals-wasapi-test', sampleRate: 48000, channels: 2 };
+
+  for (const source of CAPTURE_SOURCES) {
+    it(`inclui entrada s16le e encoder AAC na gravação normal (${source})`, () => {
+      const args = buildFfmpegArgs({ outputPath: 'C:\\caps\\game.mp4', fps: 60, encoder: 'h264_nvenc', source, audio: fakeAudio });
+      assert.ok(args.includes('-f') && args.includes('s16le'));
+      assert.ok(args.includes(fakeAudio.pipePath));
+      assert.ok(args.includes('-c:a') && args.includes('aac'));
+      assert.ok(args.includes('-b:a') && args.includes('192k'));
+      if (source === 'ddagrab') {
+        assert.ok(args.includes('-map') && args.includes('[v]') && args.includes('0:a'));
+        assert.ok(args.some(a => a.includes('format=bgra[v]')));
+      } else {
+        assert.ok(args.includes('-map') && args.includes('0:v') && args.includes('1:a'));
+      }
+    });
+
+    it(`inclui entrada s16le e encoder AAC no buffer de 30s (${source})`, () => {
+      const dir = path.join(os.tmpdir(), 'orb-rep-audio');
+      const args = buildReplayBufferArgs({ dir, fps: 30, encoder: 'h264_nvenc', source, segmentSec: 5, wrap: 8, audio: fakeAudio });
+      assert.ok(args.includes('-f') && args.includes('s16le'));
+      assert.ok(args.includes(fakeAudio.pipePath));
+      assert.ok(args.includes('-c:a') && args.includes('aac'));
+      assert.ok(args.includes('-segment_format') && args.includes('mpegts'));
+      if (source === 'ddagrab') {
+        assert.ok(args.includes('-map') && args.includes('[v]') && args.includes('0:a'));
+      } else {
+        assert.ok(args.includes('-map') && args.includes('0:v') && args.includes('1:a'));
+      }
+    });
+  }
+});
+
 describe('video-recorder: buildAccelerator & global hotkeys', () => {
   it('builds default record (Ctrl+Shift+F11) and replay (Ctrl+Shift+F10) accelerators', () => {
     assert.equal(buildRecordAccelerator({}), 'CommandOrControl+Shift+F11');

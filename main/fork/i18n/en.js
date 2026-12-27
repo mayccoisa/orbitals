@@ -444,5 +444,7 @@ module.exports = {
   "Abra para mover.": "Open to move.",
   'Onde está o Playnite?': 'Where is Playnite?',
   'Preencha usuário e chave primeiro': 'Fill in the username and key first',
-  "Jogo não encontrado.": "Game not found."
+  "Jogo não encontrado.": "Game not found.",
+  "Novo jogo Web disponível": "New Web game available",
+  "{n} novos jogos Web disponíveis": "{n} new Web games available"
 };

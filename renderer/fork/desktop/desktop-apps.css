@@ -1,0 +1,379 @@
+/* [FORK] Seção Apps do Modo Desktop (renderer/fork/desktop/desktop-apps.js) */
+
+.fkda-wrap {
+  padding: 28px 34px 48px;
+  max-width: 1440px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  color: #f1f5f9;
+}
+
+.fkda-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.fkda-head-copy h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #f8fafc;
+}
+
+.fkda-head-copy p {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  color: #94a3b8;
+}
+
+.fkda-usage-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 13px;
+  color: #cbd5e1;
+}
+
+.fkda-usage-pill strong {
+  color: #f8fafc;
+  font-variant-numeric: tabular-nums;
+}
+
+.fkda-link-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f8fafc;
+  border-radius: 8px;
+  padding: 6px 11px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.fkda-link-btn:hover {
+  background: rgba(255, 255, 255, 0.13);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+.fkda-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.fkda-pill {
+  appearance: none;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: #cbd5e1;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.fkda-pill:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #f8fafc;
+}
+
+.fkda-pill.active {
+  background: #f8fafc;
+  color: #0b0d12;
+  border-color: transparent;
+  font-weight: 600;
+}
+
+.fkda-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.fkda-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+  cursor: pointer;
+}
+
+.fkda-card:hover {
+  background: rgba(255, 255, 255, 0.065);
+  border-color: rgba(255, 255, 255, 0.18);
+  transform: translateY(-2px);
+}
+
+.fkda-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fkda-ico {
+  width: 48px;
+  height: 48px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #f8fafc;
+  flex: none;
+  overflow: hidden;
+}
+
+.fkda-ico svg {
+  width: 26px;
+  height: 26px;
+}
+
+.fkda-ico img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+
+.fkda-card.a-youtube .fkda-ico { background: rgba(239, 68, 68, 0.18); border-color: rgba(239, 68, 68, 0.35); color: #fca5a5; }
+.fkda-card.a-ytmusic .fkda-ico { background: rgba(244, 63, 94, 0.18); border-color: rgba(244, 63, 94, 0.35); color: #fda4af; }
+.fkda-card.a-netflix .fkda-ico { background: rgba(220, 38, 38, 0.18); border-color: rgba(220, 38, 38, 0.35); color: #f87171; }
+.fkda-card.a-prime .fkda-ico { background: rgba(56, 189, 248, 0.18); border-color: rgba(56, 189, 248, 0.35); color: #7dd3fc; }
+.fkda-card.a-disney .fkda-ico { background: rgba(59, 130, 246, 0.18); border-color: rgba(59, 130, 246, 0.35); color: #93c5fd; }
+.fkda-card.a-crunchyroll .fkda-ico { background: rgba(249, 115, 22, 0.18); border-color: rgba(249, 115, 22, 0.35); color: #fdba74; }
+.fkda-card.a-stremio .fkda-ico { background: rgba(139, 92, 246, 0.2); border-color: rgba(139, 92, 246, 0.38); color: #c4b5fd; }
+.fkda-card.a-discord .fkda-ico { background: rgba(99, 102, 241, 0.2); border-color: rgba(99, 102, 241, 0.38); color: #a5b4fc; }
+.fkda-card.a-music .fkda-ico { background: rgba(16, 185, 129, 0.18); border-color: rgba(16, 185, 129, 0.35); color: #6ee7b7; }
+
+.fkda-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.fkda-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #cbd5e1;
+  font-variant-numeric: tabular-nums;
+}
+
+.fkda-badge.is-time {
+  background: rgba(56, 189, 248, 0.14);
+  color: #bae6fd;
+}
+
+.fkda-card-body h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: #f8fafc;
+}
+
+.fkda-card-body p {
+  margin: 5px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #94a3b8;
+}
+
+.fkda-card-acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+
+.fkda-btn {
+  appearance: none;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 7px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f1f5f9;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.fkda-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.fkda-btn.primary {
+  background: #f8fafc;
+  color: #0b0d12;
+  border-color: transparent;
+}
+
+.fkda-btn.primary:hover {
+  background: #e2e8f0;
+}
+
+/* --- Sub-telas (Navegador, Arquivos, Música/Discord) --- */
+.fkda-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.fkda-subbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.fkda-subbar h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: #f8fafc;
+}
+
+.fkda-browser-form {
+  display: flex;
+  gap: 10px;
+  max-width: 720px;
+}
+
+.fkda-input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(15, 23, 42, 0.7);
+  color: #f8fafc;
+  font: inherit;
+  font-size: 13.5px;
+}
+
+.fkda-input:focus {
+  outline: none;
+  border-color: #38bdf8;
+}
+
+.fkda-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fkda-list-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.fkda-list-row:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.fkda-list-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+  cursor: pointer;
+}
+
+.fkda-list-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #f8fafc;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fkda-list-sub {
+  font-size: 12px;
+  color: #94a3b8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --- Camada de app web aberto no Desktop --- */
+.fkda-web-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  background: rgba(11, 13, 18, 0.96);
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.fkda-web-box {
+  max-width: 460px;
+  width: 100%;
+  padding: 28px;
+  border-radius: 18px;
+  background: #141821;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+}
+
+.fkda-web-box h2 {
+  margin: 0;
+  font-size: 20px;
+  color: #f8fafc;
+}
+
+.fkda-web-box p {
+  margin: 0;
+  font-size: 13.5px;
+  color: #cbd5e1;
+}
+
+.fkda-web-acts {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}

@@ -590,6 +590,9 @@ function createCapturesManager({ watchFolders = () => [], onShotFailed = null, d
     const prefix = title ? sanitizeFilename(title) : 'Screenshot';
     const rawFile = path.join(outDir, `${prefix}_${stamp}.png`);
 
+    const instantSound = reason === 'atalho' || reason === 'manual' || reason === 'guia';
+    if (instantSound && onChanged) onChanged({ sound: 'shot' });
+
     watch.ignore(rawFile);
     await captureScreenPng(rawFile);
     appendLog(`Captura (${reason}): ${rawFile}`);
@@ -603,6 +606,7 @@ function createCapturesManager({ watchFolders = () => [], onShotFailed = null, d
     if (onChanged) {
       onChanged({
         captured: 1,
+        soundPlayed: instantSound,
         reason,
         file: finalFile,
         thumb: fileUrl ? fileUrl(finalFile) : '',

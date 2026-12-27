@@ -289,6 +289,10 @@ window.Sound = (() => {
     guideClose() { air({ dur: .2, vol: .14, filter: 'bandpass', freq: 2600, sweepTo: 450, q: .7, verb: .2, attack: .01, soft: true }); hit({ freq: 440, dur: .22, vol: .26, at: .03, attack: .008, noise: 0, breath: 0, thump: 1, verb: .2, bright: 2600, partials: [[1, 1, 1], [2, .12, .4]] }); },
     // [FORK] print salvo: o Obturador, dois estalos curtos de câmera
     shot() { air({ dur: .025, vol: .5, filter: 'highpass', freq: 2500, q: .7, verb: 0, attack: .001 }); air({ at: .055, dur: .035, vol: .42, filter: 'bandpass', freq: 1800, q: .8, verb: .04, attack: .001 }); },
+    // [FORK] feedback instantâneo de vídeo e clipe 30s (toca na hora do aperto, antes do ffmpeg/disco)
+    clip() { hit({ freq: deg(6), dur: .08, vol: .42, verb: .12, attack: .002 }); hit({ freq: deg(10), dur: .14, vol: .38, at: .065, verb: .18, attack: .002 }); },
+    recStart() { hit({ freq: deg(5), dur: .09, vol: .4, verb: .1, attack: .002 }); hit({ freq: deg(9), dur: .14, vol: .36, at: .07, verb: .15, attack: .002 }); },
+    recStop() { hit({ freq: deg(7), dur: .08, vol: .38, verb: .1, attack: .002 }); hit({ freq: deg(3), dur: .15, vol: .34, at: .065, verb: .14, attack: .002 }); },
     // Play: a rising three-note figure that lands on the octave, with air swelling under it
     go() { [0, 2, 5].forEach((n, i) => hit({ freq: deg(n), dur: .3 + i * .1, vol: .36, at: i * .095, pan: (i - 1) * .25 })); swell({ notes: [0, 2, 5], octave: -1, dur: 1.1, vol: .14, at: .1, attack: .3 }); },
     flip() { air({ dur: .2, vol: .3, filter: 'bandpass', freq: 1200, sweepTo: 350, q: 1, verb: .2 }); hit({ freq: deg(-2), dur: .12, vol: .34, at: .11, noise: .5, thump: 1.2 }); },

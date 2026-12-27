@@ -299,6 +299,7 @@ contextBridge.exposeInMainWorld('boxshelf', {
     activityMostPlayed: systemId => call('fork:activity:mostPlayed', { systemId: systemId ? String(systemId) : '' }),
     activityTimeline: o => call('fork:activity:timeline', o || {}),
     activityApps: () => call('fork:activity:apps'),
+    activityAppTrack: (id, on) => call('fork:activity:appTrack', { id: String(id || ''), on: !!on }),
     activityRich: o => call('fork:activity:rich', o || {}),
     activityRetrospective: o => call('fork:activity:retrospective', o || {}),
     activityAllGames: () => call('fork:activity:allGames'),

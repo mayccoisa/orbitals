@@ -14,7 +14,11 @@
   function actionsFor(game, shelf, has) {
     const g = game || {};
     const out = [{ id: 'rename', label: t('Renomear jogo') }, { id: 'cover', label: t('Trocar capa') }];
-    if (g.source === 'web') { if (has.web) out.push({ id: 'web-url', label: t('Trocar endereço') }, { id: 'web-remove', label: t('Remover da Biblioteca') }); }
+    if (g.source === 'web') {
+      if (has.web) out.push({ id: 'web-url', label: t('Trocar endereço') });
+      if (has.hide) out.push({ id: 'web-hide', label: has.isHidden ? t('Exibir na biblioteca') : t('Esconder da biblioteca') });
+      if (has.web) out.push({ id: 'web-remove', label: t('Remover da Biblioteca') });
+    }
     else if (g.installed !== false && (has.openGameFolder || (String(g.source || '') === 'local' && has.localOpenFolder))) {
       out.push({ id: 'folder', label: t('Abrir pasta do jogo') });
     }
@@ -42,6 +46,8 @@
       openGameFolder: !!fork.openGameFolder, localOpenFolder: !!fork.localOpenFolder,
       localPickUpdater: !!fork.localPickUpdater, localClearUpdater: !!fork.localClearUpdater, localSetPlatform: !!fork.localSetPlatform,
       web: !!root.FORK_WEB_GAMES,
+      hide: !!(bridge() && bridge().setHidden),
+      isHidden: !!(st.ctx && st.ctx.getConfig && Array.isArray((st.ctx.getConfig().ui || {}).hidden) && st.ctx.getConfig().ui.hidden.includes(st.game.id)),
       launchEmulator: !!app().launchEmulator, artStudio: !!app().artStudio,
       recomp: root.FORK_RECOMP && root.FORK_RECOMP.menu ? root.FORK_RECOMP.menu(st.game) : null,
       uninstall: !!(unst() && unst().can(st.game))
@@ -109,6 +115,13 @@
     if (act === 'rename') return openRename(h);
     if (act === 'cover') return openCoverSearch(h);
     if (act === 'web-url') return root.FORK_WEB_GAMES.editUrl(st.game);
+    if (act === 'web-hide') {
+      const b = bridge();
+      const hidden = !!(st.ctx && st.ctx.getConfig && Array.isArray((st.ctx.getConfig().ui || {}).hidden) && st.ctx.getConfig().ui.hidden.includes(st.game.id));
+      if (b && b.setHidden) b.setHidden(st.game.id, !hidden);
+      if (!hidden && h.close) h.close();
+      return;
+    }
     if (act === 'web-remove') return root.FORK_WEB_GAMES.remove(st.game).then(r => { if (r && r.ok && h.close) h.close(); });
     if (act === 'uninstall') return unst() && unst().open(st.game);
     if (act === 'folder') {

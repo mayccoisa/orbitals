@@ -251,7 +251,7 @@ test('gravação: o mesmo botão liga e desliga, e o vídeo é fechado direito',
     c.stdin = { write: s => { c.ordens.push(s); setImmediate(() => c.emit('exit', 0)); } }; abertos.push({ exe, args, c }); return c; };
   delete require.cache[id];
   t.after(() => { cp.spawn = real; delete require.cache[id]; });
-  const r = require(id).createVideoRecorder({ dataDir: dados, getOutputDir: () => saida });
+  const r = require(id).createVideoRecorder({ dataDir: dados, getOutputDir: () => saida, startAudioCapture: async () => null });
   const liga = await r.toggle({ gameName: 'Jogo', encoder: 'libx264', source: 'gdigrab' });
   assert.deepEqual([liga.ok, r.getState().recording, abertos.length], [true, true, 1]);
   assert.equal(path.dirname(liga.file), saida);

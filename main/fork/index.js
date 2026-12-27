@@ -283,6 +283,8 @@ function notifyVideoFeedback({ title, body }) {
 
 async function triggerToggleRecord({ viaHotkey = false } = {}) {
   if (!videoRecorder) return { ok: false, error: t('Gravador indisponível.') };
+  const wasRec = !!(videoRecorder.getState && videoRecorder.getState().recording);
+  send('fork:capturesChanged', { sound: wasRec ? 'recStop' : 'recStart' });
   const homemenu = deps && deps.homemenu;
   const sess = homemenu && homemenu.getSession && homemenu.getSession();
   const gameName = (sess && sess.meta && sess.meta.title) || '';
@@ -337,6 +339,7 @@ async function triggerSaveReplayClip({ viaHotkey = false } = {}) {
   const homemenu = deps && deps.homemenu;
   const sess = homemenu && homemenu.getSession && homemenu.getSession();
   const gameName = (sess && sess.meta && sess.meta.title) || '';
+  send('fork:capturesChanged', { sound: 'clip' });
   const r = await videoRecorder.saveReplayClip({ gameName });
   sendGuideVideoState(r && r.state);
   if (r && r.ok && r.file) {
@@ -1295,6 +1298,12 @@ function registerIpc() {
   handle('fork:activity:mostPlayed', o => activity.mostPlayed(str(obj(o).systemId, 32) || null));
   handle('fork:activity:timeline', o => activity.timeline(obj(o)));
   handle('fork:activity:apps', () => appUsage.summary());
+  handle('fork:activity:appTrack', o => {
+    const p = obj(o), id = str(p.id, 24);
+    if (!['music', 'discord', 'files'].includes(id)) return { ok: false };
+    if (appUsage) { if (p.on) appUsage.start(id, 'desktop'); else appUsage.stop(id, 'desktop'); }
+    return { ok: true };
+  });
   handle('fork:activity:rich', o => activity.richOverview(obj(o)));
   handle('fork:activity:retrospective', o => activity.retrospective(obj(o)));
   handle('fork:activity:allGames', () => activity.allGamesStats());
@@ -2984,10 +2993,25 @@ function init(d) {
     profileId: () => (profiles ? profiles.activeId() : ''),
     local: webTeste && !!process.env.ORBITALS_WEB_LOCAL,
     readClipboard: () => (webTeste && process.env.ORBITALS_WEB_COPIADO) || require('electron').clipboard.readText(),
+    cloud: { hasKey: () => !!(hubSync && hubSync.hasKey()), exchange: games => hubSync.webGamesExchange(games) },
     log: d.log,
-    onChanged: () => { d.onLocalLibraryChanged(); send('library:changed', { localLib: 1 }); } // localLib: a tela atualiza na hora
+    onChanged: info => {
+      d.onLocalLibraryChanged();
+      send('library:changed', { localLib: 1 });
+      const added = info && Array.isArray(info.added) ? info.added : [];
+      if (added.length && notifications) {
+        const title = added.length === 1
+          ? t('Novo jogo Web disponível')
+          : t('{n} novos jogos Web disponíveis', { n: added.length });
+        const body = added.length === 1 ? added[0].title : added.slice(0, 3).map(g => g.title).join(', ');
+        notifications.push({ category: 'library', icon: 'library', title, body, showToast: !sessionActive });
+      }
+    }
   });
-  webGames.load().then(n => { if (n) { d.onLocalLibraryChanged(); send('library:changed', { localLib: 1 }); } }).catch(e => logf('jogos Web: lista ilegível:', e.message));
+  webGames.load().then(n => {
+    if (n) { d.onLocalLibraryChanged(); send('library:changed', { localLib: 1 }); }
+    setTimeout(() => { if (webGames) webGames.syncCloud().catch(e => logf('jogos Web nuvem:', e.message)); }, 6000).unref();
+  }).catch(e => logf('jogos Web: lista ilegível:', e.message));
   fanGames = createFanGamesModule(d, dataDir);
   recompUpdater = require('./recomp-updater').createRecompUpdater({
     recomp,

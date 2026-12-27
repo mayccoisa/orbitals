@@ -348,13 +348,14 @@ async function serveFile(request) {
     const th = +u.searchParams.get('t');
     if (th >= 64 && th <= 4096 && THUMB_EXT.test(file)) { const b = await thumbFor(file, stat, Math.round(th)).catch(() => null); if (b) return new Response(b, { headers: { ...cors, 'Content-Type': 'image/jpeg', 'Content-Length': String(b.length) } }); }
     if (th >= 64 && th <= 1080 && THUMB_VID_EXT.test(file)) { const vt = await videoThumbFor(file, stat, Math.round(th)).catch(() => null); if (vt && vt.buf) return new Response(vt.buf, { headers: { ...cors, 'Content-Type': vt.mime, 'Content-Length': String(vt.buf.length) } }); }
+    const range = request.headers.get('range');
+    if (range) return require('./main/fork/file-range').buildRangeResponse(file, stat, range, cors); // [FORK] 206 Partial Content para seek de vídeo
     // Small files (covers, manual pages, PDFs) go out as one buffer: no Node→web stream bridging, nothing to break
     // when the page drops a request half-way. Big files (videos, 3D models) stream through Chromium's own file loader.
-    if (stat.size <= 24 * 1024 * 1024 && !request.headers.get('range')) {
+    if (stat.size <= 24 * 1024 * 1024) {
       return new Response(await fs.promises.readFile(file), { headers: { ...cors, 'Content-Length': String(stat.size) } });
     }
-    const headers = {}; const range = request.headers.get('range'); if (range) headers.Range = range;
-    const r = await net.fetch(url.pathToFileURL(file).toString(), { headers, bypassCustomProtocolHandlers: true });
+    const r = await net.fetch(url.pathToFileURL(file).toString(), { bypassCustomProtocolHandlers: true });
     const h = {}; r.headers.forEach((v, k) => { h[k] = v; }); Object.assign(h, { 'Access-Control-Allow-Origin': '*', 'Content-Type': type, 'Accept-Ranges': 'bytes' });
     return new Response(r.body, { status: r.status, headers: h });
   } catch (e) {

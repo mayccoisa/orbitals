@@ -232,7 +232,8 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
         <nav class="rc-nav">
           ${navBtn('home', t('Início'), '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>')}
           ${navBtn('platforms', t('Biblioteca'), '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="2" y="6" width="20" height="12" rx="3"/><path d="M7 12h4M9 10v4"/><circle cx="15.5" cy="11" r="1"/><circle cx="17.5" cy="13" r="1"/></svg>')}
-          ${navBtn('captures', t('Capturas'), '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 7h3l2-2h6l2 2h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>')}
+          ${navBtn('apps', t('Apps'), '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>')}
+          ${navBtn('captures', t('Capturas'), '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 7h3l2-2h6l2 2h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>')}
           ${navBtn('activity', t('Atividade'), '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 19V5M4 19h16M8 15v-4M13 15V8M18 15v-6"/></svg>')}
           ${navBtn('achievements', t('Conquistas'), '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h10v6a5 5 0 0 1-10 0V3ZM7 5H3v3a4 4 0 0 0 4 4m10-7h4v3a4 4 0 0 1-4 4M12 14v6m-4 1h8"/></svg>')}
           ${navBtn('store', t('Loja'), '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg>')}
@@ -1605,13 +1606,47 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     return cloudStorageLoad;
   }
 
+  let desktopAppsLoad = null;
+  function ensureDesktopApps() {
+    if (window.FORK_DESKTOP_APPS && window.FORK_APPS_RULES) return Promise.resolve(window.FORK_DESKTOP_APPS);
+    if (desktopAppsLoad) return desktopAppsLoad;
+    const add = (tag, attrs) => new Promise((resolve, reject) => {
+      const n = Object.assign(document.createElement(tag), attrs);
+      n.onload = resolve;
+      n.onerror = () => reject(new Error('não carregou ' + (attrs.src || attrs.href)));
+      document.head.appendChild(n);
+    });
+    const jobs = [add('link', { rel: 'stylesheet', href: 'fork/desktop/desktop-apps.css' })];
+    if (!window.FORK_APPS_RULES) jobs.push(add('script', { src: 'fork/theme/apps-rules.js' }));
+    desktopAppsLoad = Promise.all(jobs)
+      .then(() => add('script', { src: 'fork/desktop/desktop-apps.js' }))
+      .then(() => window.FORK_DESKTOP_APPS)
+      .catch(e => { desktopAppsLoad = null; throw e; });
+    return desktopAppsLoad;
+  }
+
   function renderInto(mainEl, tabName, rerender, onNavigateTab) {
     if (!mainEl || !ctx) return;
     if (window.FORK_DESKTOP_GAME) window.FORK_DESKTOP_GAME.unmount();
     if (window.FORK_DESKTOP_SETTINGS) window.FORK_DESKTOP_SETTINGS.unmount();
     if (window.FORK_DESKTOP_PROFILE) window.FORK_DESKTOP_PROFILE.unmount();
     if (window.FORK_DESKTOP_LIBRARY) window.FORK_DESKTOP_LIBRARY.unmount();
+    if (window.FORK_DESKTOP_APPS) window.FORK_DESKTOP_APPS.unmount();
     if (window.FORK_CLOUD_STORAGE) window.FORK_CLOUD_STORAGE.unmount();
+    if (tabName === 'apps') {
+      mainEl.innerHTML = `<div style="padding:32px;color:#94a3b8;font-size:14px">${t('Carregando Apps…')}</div>`;
+      ensureDesktopApps().then(mod => {
+        if (state.tab === 'apps' && mainEl.isConnected && mod) {
+          mod.mount(mainEl, ctx, {
+            onNavigate: tName => {
+              if (typeof onNavigateTab === 'function') onNavigateTab(tName);
+              else { const b = document.querySelector(`.rc-side [data-nav="${tName}"]`); if (b) b.click(); }
+            }
+          });
+        }
+      }).catch(e => console.warn('[fork:desktop-apps] load failed:', e.message));
+      return;
+    }
     if (tabName === 'profile') {
       mainEl.innerHTML = '';
       ensureDesktopProfile().then(p => { if (state.tab === 'profile' && mainEl.isConnected) p.mount(mainEl, ctx, render); }).catch(() => {});
@@ -1969,6 +2004,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     if (window.FORK_ACHIEVEMENTS) window.FORK_ACHIEVEMENTS.stop();
     if (window.FORK_DESKTOP_SETTINGS) window.FORK_DESKTOP_SETTINGS.unmount();
     if (window.FORK_DESKTOP_LIBRARY) window.FORK_DESKTOP_LIBRARY.unmount();
+    if (window.FORK_DESKTOP_APPS) window.FORK_DESKTOP_APPS.unmount();
     clearInterval(heroTimer);
     heroTimer = 0;
     activeHostEl = null;

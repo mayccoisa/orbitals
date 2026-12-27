@@ -93,7 +93,24 @@
   'Seu nome e seu avatar': 'Your name and avatar',
   'Quem mais joga na casa (se quiser)': 'Who else plays at home (if you like)',
   'Onde estão seus jogos e emuladores': 'Where your games and emulators are',
-  'O que o Orbitals faz por você enquanto joga': 'What Orbitals does for you while you play'
+  'O que o Orbitals faz por você enquanto joga': 'What Orbitals does for you while you play',
+  'Vídeo no canto': 'Video in corner',
+  'Apps na tela indisponíveis neste ambiente.': 'On-screen apps are unavailable in this environment.',
+  'Não abriu.': 'Could not open.',
+  'Streaming': 'Streaming',
+  'Música e Social': 'Music & Social',
+  'Ferramentas': 'Tools',
+  'Streaming, música, navegador, arquivos e programas com acompanhamento de sessões.': 'Streaming, music, browser, files, and programs with session tracking.',
+  'Tempo em Apps': 'Time in Apps',
+  'Ver em Atividade': 'View in Activity',
+  'Filtrar apps': 'Filter apps',
+  'Lista de Apps': 'Apps list',
+  'Abrir programa instalado': 'Open installed program',
+  'Digite um endereço ou termo para buscar…': 'Type a web address or search term…',
+  'Nenhum favorito salvo ainda. Digite um endereço acima para navegar.': 'No bookmarks saved yet. Type an address above to browse.',
+  'Pasta vazia.': 'Empty folder.',
+  'Carregando Apps…': 'Loading Apps…',
+  'Exibir na biblioteca': 'Show in library'
   });
   if (typeof document !== 'undefined' && document.readyState === 'loading') for (const p of PARTES) document.write(`<script src="fork/i18n/en/${p}.js"><\/script>`);
 })(window.FORK_I18N_DICT = window.FORK_I18N_DICT || {});
