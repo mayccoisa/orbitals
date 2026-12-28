@@ -1471,7 +1471,7 @@
 
         if (info.ach) {
           loadNextAch();
-          addRow({ id: 'ach', icon: 'ach', label: 'Ver conquistas', badge: nextAch?.total ? nextAch.earned + ' / ' + nextAch.total : '', chevron: true, onChoose: () => openSubView('ach') });
+          addRow({ id: 'ach', icon: 'ach', label: 'Ver conquistas', chevron: true, onChoose: () => openSubView('ach') });
         }
         loadGuideNotes();
         addRow({ id: 'notes', icon: 'note', label: 'Anotações', badge: notesList().length ? String(notesList().length) : '', chevron: true, onChoose: () => openSubView('notes') });
