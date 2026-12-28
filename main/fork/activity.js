@@ -264,8 +264,12 @@ function playStartAfterFullscreen({ startedAt, fsAt, windowPlaySec = 0, windowIn
 }
 
 const MIN_SESSION_SEC = 300; // [FORK] < 5 min = teste ou crash, não conta como sessão
+function defaultMinSessionSec() {
+  const v = Number(process.env.ORBITALS_MIN_SESSION_SEC);
+  return process.env.ORBITALS_MIN_SESSION_SEC != null && process.env.ORBITALS_MIN_SESSION_SEC !== '' && Number.isFinite(v) && v >= 0 ? v : MIN_SESSION_SEC;
+}
 
-function onEnd(nowMs = Date.now(), minDurationSec = MIN_SESSION_SEC) {
+function onEnd(nowMs = Date.now(), minDurationSec = defaultMinSessionSec()) {
   if (!activeSession) return null;
   const s = load();
   const cur = activeSession;
