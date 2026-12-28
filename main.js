@@ -600,8 +600,11 @@ function stepIn() {
   try { win.webContents.send('run:aside', false); } catch {}
 }
 // the game's window is fullscreen: lift the cover a beat later (its first frame), never sooner than 0.8 s in
-function liftCover() {
+let ryujinxBootWatch = null; // [FORK] segura a capa do Switch até o Ryujinx terminar shaders/iniciar o jogo
+function stopRyujinxWatch() { if (ryujinxBootWatch) { try { ryujinxBootWatch.stop(); } catch {} ryujinxBootWatch = null; } }
+function liftCover(force = false) {
   const t = coverTimer; if (!t || !t.lift) return;
+  if (t.waitReady && !force) return; // [FORK] Ryujinx ainda preparando shaders: mantém a tela de preparo
   seamless.mark('window up');
   const wait = Math.max(350, (t.minMs || 800) - (Date.now() - t.at));
   setTimeout(() => { if (coverTimer === t) { log('game window ready: lifting the loading screen'); t.lift(); } }, wait);
@@ -668,6 +671,7 @@ function coverWhileStarting(seconds) {
   const t0 = Date.now(); let lastTop = 0;
   const keep = setInterval(() => { try { if (!alive() || !coverTimer) return; coverFullSize(); const now = Date.now(); if (now - t0 > 2500 && now - lastTop < 1000) return; lastTop = now; if (!win.isAlwaysOnTop()) win.setAlwaysOnTop(true, 'screen-saver'); win.moveTop(); homemenu.raise(); } catch {} }, 100);
   const lift = () => {
+    stopRyujinxWatch();
     if (!coverTimer) return; clearTimeout(coverTimer);
     coverTimer = null; clearInterval(keep);
     if (!alive()) return;
@@ -2004,9 +2008,22 @@ async function launchGameNow(systemId, file, sc) {
   // The real GameCube startup (IPL) isn't held back either: the cover lifts as soon as Dolphin is up, so the whole sequence shows
   const vid = sc.bootOnLaunch !== false && !ipl && !!(themes.list([systemId])[systemId] || {}).boot;
   const slide = sc.insertAnim !== false && !vid && !ipl, minMs = slide ? 3500 : 800;
-  const want = base > 0 ? base + (padwatch.isRunning() ? 3 : 0) : 0;
+  const isRyu = /ryujinx|ryubing/i.test(path.basename(sc.emulator || ''));
+  const want = isRyu ? Math.max(base > 0 ? base : 0, 90) : (base > 0 ? base + (padwatch.isRunning() ? 3 : 0) : 0);
   const cover = coverWhileStarting(slide ? Math.max(want, minMs / 1000 + .5) : want);
   if (coverTimer) coverTimer.minMs = minMs;
+  stopRyujinxWatch();
+  if (isRyu && coverTimer) {
+    coverTimer.waitReady = true;
+    const tRef = coverTimer;
+    ryujinxBootWatch = require('./main/fork/ryujinx-ready').watchRyujinxBoot({
+      exePath: sc.emulator,
+      startedAt: Date.now(),
+      log,
+      onStatus: msg => { if (alive() && coverTimer === tRef) { try { win.webContents.send('launch:status', msg); } catch {} } },
+      onReady: () => { if (coverTimer === tRef) { coverTimer.waitReady = false; liftCover(true); } }
+    });
+  }
   // no launch cover: still make sure the game ends up in front once its window exists
   const seq = ++noCoverSeq; // a quick quit and relaunch must not let this launch's timers act on the next game
   const qs = quitSeq; // (nor during a Quit: the game must not be pulled over the quit cover)

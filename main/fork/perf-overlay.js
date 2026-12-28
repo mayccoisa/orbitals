@@ -289,6 +289,8 @@ function createPerfOverlay({ dataDir, getMainWindow, diagnostics = null, log = (
   let level = 0;
   let lastNonZeroLevel = 2; // default to Compact bar when toggling on
   let position = 'top-left';
+  let opaqueBg = true; // [FORK] true = cartão escuro; false = transparente com contorno escuro
+  let guideOpen = false; // [FORK] quando o Guia está aberto, o HUD não compete pelo topo
   let win = null;
   let disposed = false;
 
@@ -486,6 +488,7 @@ function createPerfOverlay({ dataDir, getMainWindow, diagnostics = null, log = (
     return {
       level,
       position,
+      opaqueBg,
       fps,
       fps1Low: computeOnePercentLow(frametimeHistory),
       fpsAvg: computeAvgFps(frametimeHistory),
@@ -519,12 +522,24 @@ function createPerfOverlay({ dataDir, getMainWindow, diagnostics = null, log = (
   let tickCount = 0;
 
   function ensureTopmost() {
-    if (!win || win.isDestroyed() || level === 0) return;
+    if (!win || win.isDestroyed() || level === 0 || guideOpen) return;
     try {
       if (!win.isVisible()) win.showInactive();
       win.setAlwaysOnTop(true, 'screen-saver');
       win.moveTop();
     } catch (e) { logf('ensureTopmost failed:', e.message); }
+  }
+
+  function setGuideOpen(open) {
+    guideOpen = !!open;
+    if (!win || win.isDestroyed() || level === 0) return;
+    try {
+      if (guideOpen) {
+        win.setAlwaysOnTop(true, 'floating');
+      } else {
+        ensureTopmost();
+      }
+    } catch (e) { logf('setGuideOpen failed:', e.message); }
   }
 
   function startTelemetry() {
@@ -650,8 +665,19 @@ function createPerfOverlay({ dataDir, getMainWindow, diagnostics = null, log = (
       shortLabel: meta.shortLabel,
       position,
       positionLabel: POSITION_LABELS[position] || POSITION_LABELS['top-left'],
+      opaqueBg,
       fpsSource
     };
+  }
+
+  function setOpaqueBg(v) {
+    opaqueBg = !!v;
+    pushToWindow();
+    return getState();
+  }
+
+  function toggleBg() {
+    return setOpaqueBg(!opaqueBg);
   }
 
   function setLevel(nextLevel) {
@@ -718,6 +744,9 @@ function createPerfOverlay({ dataDir, getMainWindow, diagnostics = null, log = (
     cycleLevel,
     setPosition,
     cyclePosition,
+    setOpaqueBg,
+    toggleBg,
+    setGuideOpen,
     raise,
     onGameStarted,
     dispose,

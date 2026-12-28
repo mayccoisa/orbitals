@@ -119,6 +119,13 @@ describe('Native Performance & FPS Overlay (perf-overlay.js)', () => {
       assert.equal(ov.cyclePosition().position, 'bottom-left');
       assert.equal(ov.cyclePosition().position, 'bottom-right');
       assert.equal(ov.cyclePosition().position, 'top-left');
+
+      // Toggle transparent vs dark card background + Guide Z-order hook
+      assert.equal(ov.getState().opaqueBg, true);
+      assert.equal(ov.toggleBg().opaqueBg, false);
+      assert.equal(ov.toggleBg().opaqueBg, true);
+      ov.setGuideOpen(true);
+      ov.setGuideOpen(false);
     } finally {
       ov.dispose();
       try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
