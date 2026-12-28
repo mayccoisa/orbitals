@@ -1440,16 +1440,26 @@
       $('bladeSub').textContent = info.inGame ? 'Em jogo' : 'Orbitals Game';
 
       if (info.inGame) {
+        const achPct = nextAch && nextAch !== 'load' && nextAch.total > 0 ? Math.max(0, Math.min(100, Math.round((nextAch.earned / nextAch.total) * 100))) : -1;
+        const sysBadge = info.emuName && info.emuName !== info.system ? `${info.system || 'Jogo'} · ${info.emuName}` : (info.system || 'Jogo');
+        const accentStyle = info.accent ? ` style="--now-accent:${esc(info.accent)}"` : '';
         htmlParts.push(`
-          <div class="now-card">
-            ${info.cover ? `<div class="now-cover"><img src="${esc(info.cover)}" alt=""></div>` : ''}
-            <div class="now-meta">
-              <div class="now-sys">${esc(info.system || 'Jogo')}</div>
-              <div class="now-title">${esc(info.title || 'Em execução')}</div>
-              <div class="now-foot">
-                <span class="pause-pill${info.paused ? '' : ' running'}">${info.paused ? '⏸ Jogo pausado' : '▶ Em execução'}</span>
-                <span class="now-time" id="livePlayTime">${esc(sessionText())}</span>
+          <div class="now-card${info.cover ? ' has-art' : ''}"${accentStyle}>
+            ${info.cover ? `<img class="now-bg" src="${esc(info.cover)}" alt="">` : ''}
+            <div class="now-scrim"></div>
+            <div class="now-body">
+              <div class="now-top">
+                <div class="now-sys"><span class="now-sys-dot"></span><span>${esc(sysBadge)}</span></div>
+                <span class="pause-pill${info.paused ? '' : ' running'}">${info.paused ? '⏸ Pausado' : '▶ Em jogo'}</span>
               </div>
+              <div class="now-title">${esc(info.title || 'Em execução')}</div>
+              <div class="now-time" id="livePlayTime">${esc(sessionText())}</div>
+              ${achPct >= 0 ? `
+                <div class="now-prog">
+                  <div class="now-prog-track"><div class="now-prog-fill" style="width:${achPct}%"><span class="now-prog-knob"></span></div></div>
+                  <div class="now-prog-meta"><span>Conquistas</span><span>${nextAch.earned} / ${nextAch.total}</span></div>
+                </div>
+              ` : ''}
             </div>
           </div>
         `);

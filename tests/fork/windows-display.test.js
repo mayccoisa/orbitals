@@ -50,8 +50,14 @@ test('guide UI: controllers de Janelas abertas e Tela e Energia montam linhas e 
   await wCtrl.load();
   const wRows = [];
   wCtrl.rows({ addRow: r => wRows.push(r), addSep: () => {}, addLabel: () => {}, htmlParts: [], leaveSubView: () => {} });
-  const focusRow = wRows.find(r => r.id === 'win-focus:900');
-  assert.ok(focusRow);
+  const itemRow = wRows.find(r => r.id === 'win-item:900');
+  assert.ok(itemRow, 'lista mostra 1 item por janela sem duplicar');
+  assert.equal(wRows.filter(r => r.id.includes('900')).length, 1);
+  itemRow.onChoose(); // seleciona a janela para escolher Abrir ou Fechar
+  const actRows = [];
+  wCtrl.rows({ addRow: r => actRows.push(r), addSep: () => {}, addLabel: () => {}, htmlParts: [], leaveSubView: () => {} });
+  const focusRow = actRows.find(r => r.id === 'win-focus:900');
+  assert.ok(focusRow && actRows.find(r => r.id === 'win-close:900'));
   await focusRow.onChoose();
   assert.deepEqual(calls.slice(0, 2), [['focus', '900'], ['closed']]);
 
