@@ -41,7 +41,8 @@ function createShellPage({ id, app, win, allowed, on, log, WebContentsView }) {
     const at = small || win;
     if (!alive() || at.isDestroyed()) return;
     const { width, height } = at.getContentBounds();
-    view.setBounds({ x: 0, y: 0, width, height });
+    const top = (small && small._orbitalsChromeTop) || 0;
+    view.setBounds({ x: 0, y: top, width, height: Math.max(1, height - top) });
   }
 
   guardSession(wc.session, app, allowed);

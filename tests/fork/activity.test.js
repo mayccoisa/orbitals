@@ -709,3 +709,40 @@ test('activity: horas do ano por jogo contam só as sessões do ano corrente', (
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('activity: ignora sessões menores que 5 min (onEnd, merge e pruneShortSessions)', () => {
+  const dir = mkTempDir();
+  try {
+    activity.init({ userDataDir: dir });
+    const t0 = Date.UTC(2026, 11, 27, 20, 0, 0);
+
+    // 4m59s (299s) não é gravada por padrão
+    activity.onStart('steam-1', { title: 'Teste', systemId: 'pc' }, t0);
+    assert.equal(activity.onEnd(t0 + 299 * 1000), null);
+    assert.equal(activity.load().sessions.length, 0);
+
+    // 5m00s (300s) é gravada normalmente
+    activity.onStart('steam-1', { title: 'Teste', systemId: 'pc' }, t0 + 400 * 1000);
+    const ok = activity.onEnd(t0 + 700 * 1000);
+    assert.ok(ok);
+    assert.equal(ok.durationSec, 300);
+
+    // mergeSessions ignora < 5 min
+    const m = activity.mergeSessions([
+      { id: 'steam-2', title: 'Crash', systemId: 'pc', startedAt: t0 + 1000 * 1000, durationSec: 120 },
+      { id: 'steam-2', title: 'Valida', systemId: 'pc', startedAt: t0 + 2000 * 1000, durationSec: 600 }
+    ]);
+    assert.equal(m.added, 1);
+    assert.equal(m.skipped, 1);
+
+    // pruneShortSessions limpa sessões antigas < 5 min gravadas manualmente
+    activity.onStart('steam-3', { title: 'Curta', systemId: 'pc' }, t0 + 3000 * 1000);
+    activity.onEnd(t0 + 3060 * 1000, 1);
+    assert.equal(activity.load().sessions.length, 3);
+    const pruned = activity.pruneShortSessions();
+    assert.equal(pruned.removed, 1);
+    assert.equal(pruned.remaining, 2);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

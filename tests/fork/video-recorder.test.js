@@ -201,4 +201,32 @@ describe('video-recorder: buildAccelerator & global hotkeys', () => {
       fs.rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('persiste autoReplayEnabled e valida limites de autoReplayIntervalMinutes (5..240)', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orb-vrec-autorep-'));
+    try {
+      const rec = createVideoRecorder({ dataDir: dir, startAudioCapture: async () => null });
+      assert.equal(rec.getConfig().autoReplayEnabled, false);
+      assert.equal(rec.getConfig().autoReplayIntervalMinutes, 30);
+
+      await rec.saveConfig({ autoReplayEnabled: true, autoReplayIntervalMinutes: 15 });
+      assert.equal(rec.getConfig().autoReplayEnabled, true);
+      assert.equal(rec.getConfig().autoReplayIntervalMinutes, 15);
+      assert.equal(rec.getState().autoReplayEnabled, true);
+      assert.equal(rec.getState().autoReplayIntervalMinutes, 15);
+
+      // Valores fora do limite (5..240) são ignorados
+      await rec.saveConfig({ autoReplayIntervalMinutes: 2 });
+      assert.equal(rec.getConfig().autoReplayIntervalMinutes, 15);
+      rec.dispose();
+
+      // Reabre e confirma persistência
+      const rec2 = createVideoRecorder({ dataDir: dir, startAudioCapture: async () => null });
+      assert.equal(rec2.getConfig().autoReplayEnabled, true);
+      assert.equal(rec2.getConfig().autoReplayIntervalMinutes, 15);
+      rec2.dispose();
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

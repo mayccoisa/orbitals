@@ -402,6 +402,10 @@
                 <label for="fkCapAutoInt">${t('Auto-print (min)')}</label>
                 <input id="fkCapAutoInt" class="fkcap-input" type="number" min="1" max="240" value="${Number(c.screenshotIntervalMinutes ?? 30)}">
               </div>
+              <div class="fkcap-field">
+                <label for="fkCapAutoRepInt">${t('Auto-clipe 30s (min)')}</label>
+                <input id="fkCapAutoRepInt" class="fkcap-input" type="number" min="5" max="240" value="${Number(vidCfg.autoReplayIntervalMinutes ?? 30)}">
+              </div>
             </div>
             <div class="fkcap-field">
               <label for="fkCapHkKey">${t('Tecla de atalho global (Ctrl/Shift/Alt + Tecla)')}</label>
@@ -442,6 +446,7 @@
               ${chk('fkCapMatchLib', t('Associar por título na biblioteca'), c.matchByLibrary !== false)}
               ${chk('fkCapFallback', t('Usar prefixo limpo do arquivo como fallback'), c.fallbackToFileName !== false)}
               ${chk('fkCapAutoCap', t('Auto-print periódico enquanto joga'), !!c.autoCaptureEnabled)}
+              ${chk('fkCapAutoRep', t('Auto-clipe de 30s periódico enquanto joga'), !!vidCfg.autoReplayEnabled)}
               ${chk('fkCapAchShot', t('Print automático ao desbloquear conquista'), !!achCfg.screenshotOnAchievement)}
               ${chk('fkCapAchClip', t('Clipe dos últimos 30s ao desbloquear conquista'), !!achCfg.clipOnAchievement)}
               ${chk('fkCapSub', t('Incluir subpastas na galeria'), c.galleryIncludeSubfolders !== false)}
@@ -558,7 +563,9 @@
                 replayHotkeyCtrl: chkVal('#fkCapRepHkCtrl'),
                 replayHotkeyAlt: chkVal('#fkCapRepHkAlt'),
                 replayHotkeyShift: chkVal('#fkCapRepHkShift'),
-                replayHotkeyKey: val('#fkCapRepHkKey').toUpperCase() || 'F10'
+                replayHotkeyKey: val('#fkCapRepHkKey').toUpperCase() || 'F10',
+                autoReplayEnabled: chkVal('#fkCapAutoRep'),
+                autoReplayIntervalMinutes: Number(val('#fkCapAutoRepInt')) || 30
               }).catch(() => {});
             }
             if (api.achievementsSaveSettings) {

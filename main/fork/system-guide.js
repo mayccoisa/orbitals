@@ -290,12 +290,27 @@ public static class SysGuideNative {
   [DllImport("kernel32.dll", SetLastError = true)] static extern bool GetSystemTimes(out FILETIME idle, out FILETIME kernel, out FILETIME user);
   [DllImport("BluetoothApis.dll", SetLastError = true)] static extern uint BluetoothFindFirstRadio(ref BLUETOOTH_FIND_RADIO_PARAMS pbtfrp, out IntPtr phRadio);
   [DllImport("BluetoothApis.dll", SetLastError = true)] static extern bool BluetoothFindRadioClose(IntPtr hFind);
+  [DllImport("BluetoothApis.dll", SetLastError = true)] static extern IntPtr BluetoothFindFirstDevice(ref BLUETOOTH_DEVICE_SEARCH_PARAMS pbtsp, ref BLUETOOTH_DEVICE_INFO pbtdi);
+  [DllImport("BluetoothApis.dll", SetLastError = true)] static extern bool BluetoothFindNextDevice(IntPtr hFind, ref BLUETOOTH_DEVICE_INFO pbtdi);
+  [DllImport("BluetoothApis.dll", SetLastError = true)] static extern bool BluetoothFindDeviceClose(IntPtr hFind);
   [DllImport("BluetoothApis.dll", SetLastError = true)] static extern uint BluetoothGetDeviceInfo(IntPtr hRadio, ref BLUETOOTH_DEVICE_INFO pbtdi);
   [DllImport("BluetoothApis.dll", SetLastError = true)] static extern uint BluetoothSetServiceState(IntPtr hRadio, ref BLUETOOTH_DEVICE_INFO pbtdi, ref Guid pGuidService, uint dwServiceFlags);
   [DllImport("kernel32.dll", SetLastError = true)] static extern bool CloseHandle(IntPtr hObject);
 
   [StructLayout(LayoutKind.Sequential)]
   struct BLUETOOTH_FIND_RADIO_PARAMS { public uint dwSize; }
+
+  [StructLayout(LayoutKind.Sequential)]
+  struct BLUETOOTH_DEVICE_SEARCH_PARAMS {
+    public uint dwSize;
+    [MarshalAs(UnmanagedType.Bool)] public bool fReturnAuthenticated;
+    [MarshalAs(UnmanagedType.Bool)] public bool fReturnRemembered;
+    [MarshalAs(UnmanagedType.Bool)] public bool fReturnUnknown;
+    [MarshalAs(UnmanagedType.Bool)] public bool fReturnConnected;
+    [MarshalAs(UnmanagedType.Bool)] public bool fIssueInquiry;
+    public byte cTimeoutMultiplier;
+    public IntPtr hRadio;
+  }
 
   [StructLayout(LayoutKind.Sequential)]
   struct SYSTEMTIME { public ushort Year, Month, DayOfWeek, Day, Hour, Minute, Second, Milliseconds; }
@@ -763,6 +778,37 @@ public static class SysGuideNative {
     return anyOk;
   }
 
+  // Active Win32 Bluetooth radio inquiry (finds Classic devices in pairing mode that WinRT FindAllAsync misses)
+  public static string[] ScanBtClassicUnpaired(byte timeoutMult) {
+    var list = new List<string>();
+    try {
+      BLUETOOTH_DEVICE_SEARCH_PARAMS sp = new BLUETOOTH_DEVICE_SEARCH_PARAMS();
+      sp.dwSize = (uint)Marshal.SizeOf(typeof(BLUETOOTH_DEVICE_SEARCH_PARAMS));
+      sp.fReturnAuthenticated = false;
+      sp.fReturnRemembered = false;
+      sp.fReturnUnknown = true;
+      sp.fReturnConnected = false;
+      sp.fIssueInquiry = true;
+      sp.cTimeoutMultiplier = timeoutMult > 0 ? timeoutMult : (byte)4;
+      sp.hRadio = IntPtr.Zero;
+      BLUETOOTH_DEVICE_INFO di = new BLUETOOTH_DEVICE_INFO();
+      di.dwSize = (uint)Marshal.SizeOf(typeof(BLUETOOTH_DEVICE_INFO));
+      IntPtr h = BluetoothFindFirstDevice(ref sp, ref di);
+      if (h != IntPtr.Zero) {
+        try {
+          do {
+            string mac = di.Address.ToString("x12");
+            string name = (di.szName ?? "").Trim();
+            if (!string.IsNullOrEmpty(name)) list.Add(mac + "|" + di.ulClassofDevice + "|" + name);
+          } while (BluetoothFindNextDevice(h, ref di));
+        } finally {
+          BluetoothFindDeviceClose(h);
+        }
+      }
+    } catch { }
+    return list.ToArray();
+  }
+
   static bool IsExtendedVk(ushort vk) {
     return vk == 0xA3 || vk == 0xA5 || vk == 0x5B || vk == 0x5C || (vk >= 0x21 && vk <= 0x28) || vk == 0x2D || vk == 0x2E;
   }
@@ -1111,21 +1157,39 @@ function Get-BtDevices($btOn) {
 function Scan-BtUnpaired {
   $byKey = @{}
   try {
+    # 1) Busca ativa via rádio Win32 (Classic): dispara inquiry de ~5 s e aquece o cache do Windows
+    $classic = @()
+    try { $classic = [SysGuideNative]::ScanBtClassicUnpaired([byte]4) } catch {}
+    foreach ($line in $classic) {
+      if (-not $line) { continue }
+      $parts = ([string]$line).Split('|', 3)
+      if ($parts.Length -lt 3) { continue }
+      $mac = $parts[0].ToLowerInvariant()
+      $nm = $parts[2].Trim()
+      if (-not $nm -or $nm -match '^Unknown') { continue }
+      $byKey[$mac] = @{
+        id = ('btclassic:' + $mac)
+        name = $nm
+        mac = $mac
+        connected = $false
+        paired = $false
+        kind = (Guess-BtCategory $nm $null)
+      }
+    }
+    # 2) WinRT BLE: traz dispositivos Bluetooth LE (controles Xbox Series, fones BLE, etc.)
     $props = [System.Collections.Generic.List[string]]::new()
     $props.Add('System.Devices.Aep.Category')
     $props.Add('System.Devices.Aep.DeviceAddress')
     $props.Add('System.Devices.Aep.SignalStrength')
-    $d1 = Await-WinRt ([Windows.Devices.Enumeration.DeviceInformation]::FindAllAsync([Windows.Devices.Bluetooth.BluetoothDevice]::GetDeviceSelectorFromPairingState($false), $props)) ([Windows.Devices.Enumeration.DeviceInformationCollection]) 5500
-    $d2 = Await-WinRt ([Windows.Devices.Enumeration.DeviceInformation]::FindAllAsync([Windows.Devices.Bluetooth.BluetoothLEDevice]::GetDeviceSelectorFromPairingState($false), $props)) ([Windows.Devices.Enumeration.DeviceInformationCollection]) 4500
+    $d2 = Await-WinRt ([Windows.Devices.Enumeration.DeviceInformation]::FindAllAsync([Windows.Devices.Bluetooth.BluetoothLEDevice]::GetDeviceSelectorFromPairingState($false), $props)) ([Windows.Devices.Enumeration.DeviceInformationCollection]) 3500
     $all = @()
-    if ($d1) { $all += @($d1) }
     if ($d2) { $all += @($d2) }
     foreach ($d in $all) {
       $nm = ([string]$d.Name).Trim()
       if (-not $nm -or $nm -match '^Unknown') { continue }
       $mac = Extract-Mac $d.Id $d.Properties['System.Devices.Aep.DeviceAddress']
       $dedup = $(if ($mac) { $mac } else { $nm.ToLowerInvariant() })
-      if (-not $byKey.ContainsKey($dedup)) {
+      if (-not $byKey.ContainsKey($dedup) -or ([string]$byKey[$dedup].id).StartsWith('btclassic:')) {
         $byKey[$dedup] = @{
           id = [string]$d.Id
           name = $nm
@@ -1415,7 +1479,17 @@ while ($true) {
         $ok = $false; $status = 'Failed'
         if ($devId) {
           try {
-            $di = Await-WinRt ([Windows.Devices.Enumeration.DeviceInformation]::CreateFromIdAsync($devId)) ([Windows.Devices.Enumeration.DeviceInformation]) 3000
+            $di = $null
+            if ($devId.StartsWith('btclassic:')) {
+              $macHex = $devId.Substring(10) -replace '[^0-9a-fA-F]', ''
+              if ($macHex.Length -eq 12) {
+                $addr = [Convert]::ToUInt64($macHex, 16)
+                $bto = Await-WinRt ([Windows.Devices.Bluetooth.BluetoothDevice]::FromBluetoothAddressAsync($addr)) ([Windows.Devices.Bluetooth.BluetoothDevice]) 5000
+                if ($bto -and $bto.DeviceInformation) { $di = $bto.DeviceInformation }
+              }
+            } else {
+              $di = Await-WinRt ([Windows.Devices.Enumeration.DeviceInformation]::CreateFromIdAsync($devId)) ([Windows.Devices.Enumeration.DeviceInformation]) 3000
+            }
             if ($di -and $di.Pairing) {
               $pr = Await-WinRt ($di.Pairing.PairAsync()) ([Windows.Devices.Enumeration.DevicePairingResult]) 12000
               if ($pr) {
@@ -1860,7 +1934,10 @@ function createSystemGuideManager(opts = {}) {
   }
 
   async function scanBluetoothDevices() {
-    return callWorker('btScan', {}, 12000);
+    const r = await callWorker('btScan', {}, 25000);
+    const raw = r && r.found;
+    const found = Array.isArray(raw) ? raw : (raw && typeof raw === 'object' ? [raw] : []);
+    return { ...(r || { ok: false }), found };
   }
 
   async function pairBluetoothDevice(deviceId) {

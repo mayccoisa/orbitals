@@ -184,3 +184,68 @@ test('o Y só vale nos apps que podem ir para o canto', () => {
   assert.deepEqual(webAction('y', app('youtube')), { corner: true }); assert.deepEqual(webAction('y', app('stremio')), { corner: true });
   for (const id of ['netflix', 'ytmusic', 'browser']) assert.deepEqual(webAction('y', app(id)), {});
 });
+
+test('PiP: abrir direto pelo Guia, minimizar só áudio, arrastar/redimensionar com Guia aberto e salvar por app', async t => {
+  const b = bancada(t);
+  // 1. Abrir direto pelo Guia sem precisar abrir em tela cheia antes
+  const opened = await b.web.cornerDo({ action: 'open', value: 'youtube' });
+  assert.equal(opened.on, true);
+  assert.equal(opened.id, 'youtube');
+  assert.equal(b.mini.visivel, true);
+  assert.equal(b.urls.at(-1), 'https://www.youtube.com/tv');
+
+  // 2. Minimizar só áudio: esconde a janela mas NÃO pausa o vídeo e continua contando uso
+  b.video.playing = true;
+  const tocouAntes = b.tocou;
+  const ao = await b.web.cornerDo({ action: 'audioOnly' });
+  assert.deepEqual([ao.hidden, ao.audioOnly, ao.playing, b.mini.visivel], [true, true, true, false]);
+  assert.equal(b.tocou, tocouAntes, 'só áudio não pausa o vídeo');
+  const back = await b.web.cornerDo({ action: 'show' });
+  assert.deepEqual([back.hidden, back.audioOnly, back.playing, b.mini.visivel], [false, false, true, true]);
+
+  // 3. Arrastar/redimensionar enquanto o Guia está aberto + salvar por app
+  b.mini.getBounds = () => b.mini.area;
+  b.web.cornerInteractive(true);
+  assert.equal(b.mini._orbitalsChromeTop, 26);
+  assert.equal(b.view.bounds.y, 26);
+  assert.equal(b.mini.chamadas.at(-1), 'moveTop');
+  b.mini.area = { x: 2000, y: 120, width: 640, height: 360 };
+  b.mini.emit('moved');
+  assert.equal((await b.web.cornerState()).hasCustom, true);
+
+  // Fechar o Guia trava a janela de novo e remove a barra superior
+  b.web.cornerInteractive(false);
+  assert.equal(b.mini._orbitalsChromeTop, 0);
+  assert.equal(b.view.bounds.y, 0);
+  assert.ok(b.mini.chamadas.includes('setIgnoreMouseEvents:true'));
+
+  // Outro app (Stremio) não herda o retângulo personalizado do YouTube
+  await b.web.cornerDo({ action: 'close' });
+  const st = await b.web.cornerDo({ action: 'open', value: 'stremio' });
+  assert.equal(st.id, 'stremio');
+  assert.equal(st.hasCustom, false);
+  await b.web.cornerDo({ action: 'corner', value: 'bottom-left' });
+
+  // Ao voltar pro YouTube, ele lembra da posição personalizada dele
+  await b.web.cornerDo({ action: 'close' });
+  const ytAgain = await b.web.cornerDo({ action: 'open', value: 'youtube' });
+  assert.equal(ytAgain.hasCustom, true);
+  assert.deepEqual(b.mini.area, { x: 2000, y: 120, width: 640, height: 360 });
+
+  // Resetar posição volta pro canto padrão
+  const reset = await b.web.cornerDo({ action: 'resetPos' });
+  assert.equal(reset.hasCustom, false);
+
+  // 4. Linhas do Guia (fechado -> abrir YouTube/Stremio; só áudio -> Mostrar vídeo + play/pause)
+  let state = { on: false };
+  const ctrl = guia.create({ api: { corner: async () => state }, changed: () => {}, failed: () => {} });
+  const rowsClosed = [];
+  ctrl.rows({ addRow: r => rowsClosed.push(r.id), addSep: () => {}, leaveSubView: () => {} });
+  assert.ok(rowsClosed.includes('corner-open-youtube') && rowsClosed.includes('corner-open-stremio'));
+  state = { on: true, id: 'youtube', hidden: true, audioOnly: true, playing: true, volume: 50, corner: 'top-right', size: 'medium' };
+  await ctrl.load();
+  const rowsAudio = [];
+  ctrl.rows({ addRow: r => rowsAudio.push(r.id), addSep: () => {}, leaveSubView: () => {} });
+  assert.ok(rowsAudio.includes('corner-play') && rowsAudio.includes('corner-hide'));
+  assert.equal(ctrl.title().sub, 'YouTube · Só áudio');
+});

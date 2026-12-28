@@ -19,7 +19,7 @@ test('activity: markSessionsSynced and cloudSyncStatus distinguish synced, pendi
     activity.mergeSessions([
       { id: 'pc:hades', title: 'Hades', startedAt: t0, durationSec: 1800 },
       { id: 'pc:short', title: 'Short', startedAt: t0 + 3600000, durationSec: 120 }
-    ]);
+    ], { minDurationSec: 1 });
     const before = activity.load().sessions.find(s => s.id === 'pc:hades');
     assert.equal(activity.cloudSyncStatus(before, { hubLinked: true }).status, 'pending');
     assert.equal(activity.cloudSyncStatus(before, { hubLinked: false }).status, 'local');

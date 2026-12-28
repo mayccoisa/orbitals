@@ -110,7 +110,9 @@
   'Nenhum favorito salvo ainda. Digite um endereço acima para navegar.': 'No bookmarks saved yet. Type an address above to browse.',
   'Pasta vazia.': 'Empty folder.',
   'Carregando Apps…': 'Loading Apps…',
-  'Exibir na biblioteca': 'Show in library'
+  'Exibir na biblioteca': 'Show in library',
+  'Auto-clipe 30s (min)': 'Auto-clip 30s (min)',
+  'Auto-clipe de 30s periódico enquanto joga': 'Periodic 30s auto-clip while playing'
   });
   if (typeof document !== 'undefined' && document.readyState === 'loading') for (const p of PARTES) document.write(`<script src="fork/i18n/en/${p}.js"><\/script>`);
 })(window.FORK_I18N_DICT = window.FORK_I18N_DICT || {});
