@@ -197,7 +197,8 @@ let achievementToast = null;
 let notifications = null;
 let steamDownloads = null;
 let lojasContas = null;
-let steamAwakeId = null; // powerSaveBlocker dos downloads
+let downloadPower = null; // [FORK] powerSaveBlocker unificado dos downloads (Steam, Recomp, etc.)
+let windowsDisplay = null; // [FORK] janelas abertas + tela/energia/Lossless Scaling
 let steamUninstall = null;
 let steamFriends = null;
 let musicHub = null;
@@ -2049,6 +2050,16 @@ function registerIpc() {
     guide.setConfig({ fpsOverlayPosition: st.position });
     return st;
   });
+  handle('guide:fpsToggleBg', () => (perfOverlay ? perfOverlay.toggleBg() : { enabled: false, opaqueBg: true }));
+  handle('guide:windows', () => windowsDisplay.listOpenWindows());
+  handle('guide:focusWindow', o => windowsDisplay.focusWindow(str(obj(o).hwnd, 32)));
+  handle('guide:closeWindow', o => windowsDisplay.closeWindow(str(obj(o).hwnd, 32)));
+  handle('guide:displayPower', () => windowsDisplay.getDisplayPowerState());
+  handle('guide:setBrightness', o => windowsDisplay.setBrightness(Number(obj(o).level)));
+  handle('guide:setRefreshRate', o => windowsDisplay.setRefreshRate(Number(obj(o).hz)));
+  handle('guide:setHdr', o => windowsDisplay.setHdr(!!obj(o).enabled));
+  handle('guide:setPowerPlan', o => windowsDisplay.setPowerPlan(str(obj(o).plan, 24)));
+  handle('guide:toggleLossless', () => windowsDisplay.toggleLosslessScaling());
   handle('guide:fpsLegacyHotkey', () => homemenu.pulseGameForAction(() => guide.triggerFpsHotkey()));
   handle('guide:discordToggle', async () => {
     if (!discordHub) return { enabled: false };
@@ -3026,7 +3037,10 @@ function init(d) {
     extract: require('./auto-updater').extractZipSafe,
     isGameRunning: () => sessionActive || !!(d.isGameRunning && d.isGameRunning()),
     processPaths: require('./recomp-updater').windowsProcessPaths,
-    onProgress: st => send('fork:recomp:updateProgress', st),
+    onProgress: st => {
+      if (downloadPower) downloadPower.setBusy('recomp', !!(st && st.running));
+      send('fork:recomp:updateProgress', st);
+    },
     onDone: summary => {
       if (!notifications || !summary || (!summary.updated && !summary.compiled && !summary.failed)) return;
       const quiet = sessionActive || !!(d.isGameRunning && d.isGameRunning());
@@ -3263,6 +3277,8 @@ function init(d) {
     temProtocolo: p => !!require('electron').app.getApplicationNameForProtocol(p + '://'),
     onChanged: st => send('fork:lojasChanged', st)
   }));
+  downloadPower = require('./download-power').createDownloadPowerLease({ powerSaveBlocker: require('electron').powerSaveBlocker, log: d.log });
+  windowsDisplay = sobDemanda('windows-display', () => require('./windows-display').createWindowsDisplayManager({ log: d.log }));
   steamDownloads = sobDemanda('steam-downloads', () => require('./steam-downloads').createSteamDownloadsManager({
     dataDir,
     safeStorage,
@@ -3276,9 +3292,7 @@ function init(d) {
     modsReplaceFiles: id => mods.replacesFiles(id),
     createLive: o => require('./steam-live').createSteamLive({ ...o, binDir: path.join(dataDir, 'fork-bin'), log: d.log }),
     setAwake: ligar => { // o PC não dorme no meio do download; a tela pode apagar
-      const { powerSaveBlocker } = require('electron');
-      if (ligar && steamAwakeId == null) steamAwakeId = powerSaveBlocker.start('prevent-app-suspension');
-      else if (!ligar && steamAwakeId != null) { powerSaveBlocker.stop(steamAwakeId); steamAwakeId = null; }
+      if (downloadPower) downloadPower.setBusy('steam', !!ligar);
     },
     onChanged: st => send('fork:steamDownloadsChanged', st),
     onCompleted: item => {
@@ -3692,7 +3706,7 @@ function stop() {
   quitStep('stop.discordHub', () => { if (vivo(discordHub)) discordHub.dispose(); });
   quitStep('stop.guide', () => { if (guide) guide.stop(); });
   quitStep('stop.fanGames', () => { clearInterval(fanTimer); if (fanGames) fanGames.cancel(); });
-  quitStep('stop.recomp', () => { if (recompUpdater) recompUpdater.cancel(); if (recomp) recomp.stop(); if (recompManualTimer) { clearInterval(recompManualTimer); recompManualTimer = null; } });
+  quitStep('stop.recomp', () => { if (recompUpdater) recompUpdater.cancel(); if (recomp) recomp.stop(); if (downloadPower) downloadPower.dispose(); if (vivo(windowsDisplay)) windowsDisplay.stop(); if (recompManualTimer) { clearInterval(recompManualTimer); recompManualTimer = null; } });
   quitStep('stop.saveVault', () => {
     if (saveVaultTimer) { clearInterval(saveVaultTimer); saveVaultTimer = null; }
     if (saveVaultInitTimer) { clearTimeout(saveVaultInitTimer); saveVaultInitTimer = null; }
@@ -3775,7 +3789,7 @@ module.exports = {
   raDaConfig,
   guideAchievements: g => (achievements ? achievements.guideList(g) : null),
   onGameStart,
-  onGuideCorner: on => { if (vivo(webApps)) webApps.cornerInteractive(on); },
+  onGuideCorner: on => { if (vivo(webApps)) webApps.cornerInteractive(on); if (perfOverlay) perfOverlay.setGuideOpen(on); },
   onGuideClosed: () => { if (ally) ally.guideClosed(); },
   onGameTrack,
   onAppStart, onPadMouse,

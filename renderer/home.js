@@ -222,6 +222,8 @@
   // [FORK] Amigos jogando no Guia: o main devolve o bloco pronto (guideBlock em main/fork/steam-friends.js).
   // [FORK] vídeo no canto (docs/YOUTUBE-NO-CANTO-PLAN.md)
   const corner = window.FORK_GUIDE_CORNER.create({ api: guideApi, changed: () => { if (open && (subView === 'corner' || (activeTab === 'home' && !subView))) renderSame(); }, failed: () => showToast('O vídeo não respondeu') });
+  const guideWindows = window.FORK_GUIDE_WINDOWS ? window.FORK_GUIDE_WINDOWS.create({ api: guideApi, changed: () => { if (open && subView === 'windows') renderSame(); }, showToast, closeGuide: () => close('resume') }) : null;
+  const guideDisplayPower = window.FORK_GUIDE_DISPLAY_POWER ? window.FORK_GUIDE_DISPLAY_POWER.create({ api: guideApi, changed: () => { if (open && subView === 'displayPower') renderSame(); }, showToast }) : null;
   let guideFriends = null; // null: não pedido; 'load'; { show, label, friends }
   function loadGuideFriends() {
     if (guideFriends !== null || !guideApi || !guideApi.steamFriends) return;
@@ -575,6 +577,19 @@
       render();
     } catch {
       showToast('Não foi possível alterar a posição do overlay');
+    }
+  }
+
+  async function toggleFpsOverlayBg() {
+    if (!guideApi || !guideApi.fpsToggleBg) return;
+    try {
+      const res = await guideApi.fpsToggleBg();
+      applyFpsOverlayState(res);
+      cue('tick', { dir: 1 });
+      showToast(sys.fpsOverlay.opaqueBg === false ? 'Overlay: fundo transparente' : 'Overlay: cartão escuro');
+      render();
+    } catch {
+      showToast('Não foi possível alterar o fundo do overlay');
     }
   }
 
@@ -1358,6 +1373,16 @@
       $('bladeTitle').textContent = h.title;
       $('bladeSub').textContent = h.sub;
       corner.rows({ addRow, addSep, leaveSubView });
+    } else if (subView === 'windows' && guideWindows) {
+      const t = guideWindows.title();
+      $('bladeTitle').textContent = t.title;
+      $('bladeSub').textContent = t.sub;
+      guideWindows.rows({ addRow, addSep, addLabel, htmlParts, leaveSubView });
+    } else if (subView === 'displayPower' && guideDisplayPower) {
+      const t = guideDisplayPower.title();
+      $('bladeTitle').textContent = t.title;
+      $('bladeSub').textContent = t.sub;
+      guideDisplayPower.rows({ addRow, addSep, addLabel, htmlParts, leaveSubView });
     } else if (subView === 'mixer') {
       $('bladeTitle').textContent = 'Mídia e Mixer';
       $('bladeSub').textContent = sys.media && sys.media.active ? (sys.media.appName || 'Mídia ativa') : 'Volume por aplicativo';
@@ -1368,7 +1393,9 @@
 
       addSep();
       addLabel('Volume por aplicativo');
-      const sessions = sys.sessions || [];
+      const rawSessions = sys.sessions || [];
+      const activeGameSess = window.FORK_GUIDE_GAME_AUDIO ? window.FORK_GUIDE_GAME_AUDIO.findGameAudioSession(rawSessions, info) : null;
+      const sessions = activeGameSess ? [activeGameSess, ...rawSessions.filter(x => x !== activeGameSess)] : rawSessions;
       if (sys.loadingMedia && !sessions.length) {
         htmlParts.push('<div class="empty-msg">Lendo aplicativos com áudio…</div>');
       } else if (!sessions.length) {
@@ -1439,6 +1466,29 @@
         loadGuideNotes();
         addRow({ id: 'notes', icon: 'note', label: 'Anotações', badge: notesList().length ? String(notesList().length) : '', chevron: true, onChoose: () => openSubView('notes') });
         addSharedTopControls('vol-home', true);
+        const activeGameAudio = window.FORK_GUIDE_GAME_AUDIO ? window.FORK_GUIDE_GAME_AUDIO.findGameAudioSession(sys.sessions || [], info) : null;
+        if (activeGameAudio) {
+          addRow({
+            id: 'game-vol-home',
+            kind: 'appVolume',
+            pid: activeGameAudio.pid,
+            label: 'Volume do jogo',
+            volume: activeGameAudio.volume,
+            muted: !!activeGameAudio.muted,
+            active: !!activeGameAudio.active,
+            onChoose: async () => {
+              if (!guideApi || !guideApi.setAppMute) return;
+              activeGameAudio.muted = !activeGameAudio.muted;
+              render();
+              try {
+                const r = await guideApi.setAppMute(activeGameAudio.pid, activeGameAudio.muted);
+                if (r && Array.isArray(r.sessions)) sys.sessions = r.sessions;
+                render();
+              } catch { showToast('Não foi possível alterar o mudo do jogo'); }
+            },
+            onStep: d => stepAppVolume(activeGameAudio.pid, d * 5)
+          });
+        }
         corner.homeRow({ addRow, openSubView });
 
         const gameTiles = withAlly([
@@ -1596,7 +1646,21 @@
             label: 'Energia',
             sub: 'Suspender ou sair',
             onChoose: () => openSubView('power')
-          }
+          },
+          ...(guideWindows ? [{
+            id: 'windows-home',
+            icon: 'desktop',
+            label: 'Janelas abertas',
+            sub: 'Alternar ou fechar apps',
+            onChoose: () => { openSubView('windows'); guideWindows.load(); }
+          }] : []),
+          ...(guideDisplayPower ? [{
+            id: 'display-power-home',
+            icon: 'perf',
+            label: 'Tela e Energia',
+            sub: 'Brilho, Hz, HDR, Lossless',
+            onChoose: () => { openSubView('displayPower'); guideDisplayPower.load(); }
+          }] : [])
         ], 2);
 
         if (sys.recentGames && sys.recentGames.length) {
@@ -2255,8 +2319,28 @@
           stateText: posShort[ov.position] || 'Sup. Esq',
           title: 'Alternar o canto da tela',
           onChoose: () => cycleFpsOverlayPosition()
+        },
+        {
+          id: 'perf-overlay-bg',
+          icon: 'fps',
+          label: 'Fundo',
+          stateText: ov.opaqueBg === false ? 'Transparente' : 'Cartão',
+          active: ov.opaqueBg === false,
+          title: 'Alternar entre fundo transparente com contorno ou cartão escuro',
+          onChoose: () => toggleFpsOverlayBg()
         }
-      ], 3);
+      ], 2);
+      if (guideDisplayPower) {
+        addRow({
+          id: 'perf-display-power',
+          icon: 'desktop',
+          label: 'Tela, Energia e Lossless Scaling',
+          sub: 'Brilho, Hz, HDR, perfil de energia e Lossless Scaling',
+          chevron: true,
+          style: 'boxed',
+          onChoose: () => { openSubView('displayPower'); guideDisplayPower.load(); }
+        });
+      }
 
       addRow({
         id: 'perf-open-logs',
