@@ -40,7 +40,6 @@
 
   function render(d) {
     if (!d || !d.level) return;
-    hud.classList.toggle('hud-transparent', d.opaqueBg === false);
     const fpsText = d.fps != null ? String(d.fps) : '--';
     const ftText = d.frametimeMs != null ? `${Number(d.frametimeMs).toFixed(1)} ms` : '';
     const apiTag = d.renderApi ? `<span class="hud-api">${esc(d.renderApi)}</span>` : '';

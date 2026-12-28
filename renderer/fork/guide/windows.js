@@ -6,10 +6,12 @@
   function create({ api, changed, showToast, closeGuide }) {
     let list = [];
     let loading = false;
+    let selected = null;
 
     async function load() {
       if (!api || !api.listWindows) return [];
       loading = true;
+      selected = null;
       changed();
       try {
         const r = await api.listWindows();
@@ -27,6 +29,7 @@
       if (!api || !api.focusWindow || !w || !w.hwnd) return;
       try {
         await api.focusWindow(w.hwnd);
+        selected = null;
         if (typeof closeGuide === 'function') closeGuide();
       } catch {
         showToast('Não foi possível alternar para a janela');
@@ -38,6 +41,7 @@
       try {
         await api.closeWindow(w.hwnd);
         showToast('Fechando ' + (w.title || w.processName || 'janela'));
+        selected = null;
         setTimeout(() => load(), 450);
       } catch {
         showToast('Não foi possível fechar a janela');
@@ -48,6 +52,15 @@
       load,
       count: () => list.length,
       rows({ addRow, addSep, addLabel, htmlParts, leaveSubView }) {
+        if (selected) {
+          const title = String(selected.title || selected.processName || 'Janela').slice(0, 64);
+          addRow({ id: 'win-sel-back', icon: 'back', label: 'Voltar para a lista', style: 'boxed', onChoose: () => { selected = null; changed(); } });
+          addSep();
+          addLabel(title);
+          addRow({ id: 'win-focus:' + selected.hwnd, icon: 'desktop', label: 'Abrir / Trazer para frente', sub: selected.processName || 'Alternar para esta janela', style: 'boxed', onChoose: () => focus(selected) });
+          addRow({ id: 'win-close:' + selected.hwnd, icon: 'quit', label: 'Fechar janela', sub: 'Envia pedido de encerramento para o aplicativo', style: 'boxed', onChoose: () => closeWin(selected) });
+          return;
+        }
         addRow({ id: 'win-back', icon: 'back', label: 'Voltar', style: 'boxed', onChoose: leaveSubView });
         addRow({ id: 'win-refresh', icon: 'restart', label: 'Atualizar lista', style: 'boxed', onChoose: () => load() });
         addSep();
@@ -60,24 +73,20 @@
           const title = String(w.title || w.processName || 'Janela').slice(0, 64);
           const sub = [w.processName, w.minimized ? 'Minimizada' : ''].filter(Boolean).join(' · ');
           addRow({
-            id: 'win-focus:' + w.hwnd,
+            id: 'win-item:' + w.hwnd,
             icon: 'desktop',
             label: title,
-            sub: sub || 'Alternar para esta janela',
-            badge: 'Ir',
+            sub: sub || 'Abrir ou fechar',
+            chevron: true,
             style: 'boxed',
-            onChoose: () => focus(w)
-          });
-          addRow({
-            id: 'win-close:' + w.hwnd,
-            icon: 'quit',
-            label: 'Fechar ' + title.slice(0, 32),
-            style: 'boxed',
-            onChoose: () => closeWin(w)
+            onChoose: () => { selected = w; changed(); }
           });
         }
       },
-      title: () => ({ title: 'Janelas abertas', sub: loading ? 'Atualizando…' : `${list.length} aberta(s)` })
+      title: () => ({
+        title: selected ? String(selected.title || selected.processName || 'Janela').slice(0, 32) : 'Janelas abertas',
+        sub: selected ? (selected.processName || 'Escolha uma ação') : (loading ? 'Atualizando…' : `${list.length} aberta(s)`)
+      })
     };
   }
 

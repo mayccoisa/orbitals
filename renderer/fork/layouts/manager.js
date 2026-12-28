@@ -1995,13 +1995,19 @@ window.FORK_HUB = (() => {
     }
     const icoDesktop = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>';
     const icoPower = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>';
+    const icoChev = '<svg class="fk-mc-opt-chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>';
     const back = window.FORK_MODAL.open({
       className: 'fk-mode-confirm',
       ariaLabel: 'Fechar o Orbitals?',
       html: `<div class="fk-mc fk-mc-power">
-        <div class="fk-mc-eyebrow">ORBITALS</div>
-        <h2>O que você quer fazer?</h2>
-        <p>Alternar para a janela do Windows ou encerrar o aplicativo.</p>
+        <div class="fk-mc-head">
+          <div class="fk-mc-badge">${icoPower}</div>
+          <div class="fk-mc-head-copy">
+            <div class="fk-mc-eyebrow">ORBITALS · ENERGIA E MODO</div>
+            <h2>O que você quer fazer?</h2>
+          </div>
+        </div>
+        <p class="fk-mc-lead">Volte para a janela do Windows ou encerre o Orbitals por completo.</p>
         <div class="fk-mc-list">
           <button type="button" class="fk-mc-opt" data-mq="desktop">
             <span class="fk-mc-opt-ico">${icoDesktop}</span>
@@ -2009,6 +2015,7 @@ window.FORK_HUB = (() => {
               <strong>Ir para o Modo Desktop</strong>
               <small>Abre em janela com a barra de tarefas do Windows</small>
             </span>
+            ${icoChev}
           </button>
           <button type="button" class="fk-mc-opt is-danger" data-mq="quit">
             <span class="fk-mc-opt-ico">${icoPower}</span>
@@ -2016,6 +2023,7 @@ window.FORK_HUB = (() => {
               <strong>Encerrar o Orbitals</strong>
               <small>Fecha o aplicativo por completo</small>
             </span>
+            ${icoChev}
           </button>
         </div>
         <div class="fk-mc-foot">
@@ -2038,14 +2046,39 @@ window.FORK_HUB = (() => {
   // Desktop pelo Guia: confirma e sai da tela cheia (fork:mode:window)
   function confirmDesktop(then) {
     if (!window.FORK_MODAL) return setTheme('padrao');
+    const icoConsole = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4M15.5 11.2h.01M17.5 13h.01"/></svg>';
+    const icoDesktop = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>';
+    const icoArrow = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
     const back = window.FORK_MODAL.open({
       className: 'fk-mode-confirm',
       ariaLabel: t('Ir para o Modo Desktop?'),
-      html: `<div class="fk-mc"><h2>${t('Ir para o Modo Desktop?')}</h2>
-        <p>${t('O Orbitals sai da tela cheia e abre numa janela, com a Área de Trabalho e a barra de tarefas do Windows, para usar com mouse e teclado.')}</p>
-        <p>${t('Para voltar, abra o Guia e escolha Modo Console.')}</p>
-        <div class="fk-mc-actions"><button type="button" class="fk-btn" data-mc="stay">${t('Ficar no Console')}</button>
-        <button type="button" class="fk-btn primary" data-mc="go">${t('Ir para o Desktop')}</button></div></div>`
+      html: `<div class="fk-mc fk-mc-switch">
+        <div class="fk-mc-head">
+          <div class="fk-mc-badge">${icoDesktop}</div>
+          <div class="fk-mc-head-copy">
+            <div class="fk-mc-eyebrow">ORBITALS · MODO DE EXIBIÇÃO</div>
+            <h2>${t('Ir para o Modo Desktop?')}</h2>
+          </div>
+        </div>
+        <div class="fk-mc-flow" aria-hidden="true">
+          <div class="fk-mc-node">
+            <span class="fk-mc-node-ico">${icoConsole}</span>
+            <strong>${t('Modo Console')}</strong>
+            <small>${t('Tela cheia')}</small>
+          </div>
+          <span class="fk-mc-arrow">${icoArrow}</span>
+          <div class="fk-mc-node is-target">
+            <span class="fk-mc-node-ico">${icoDesktop}</span>
+            <strong>${t('Modo Desktop')}</strong>
+            <small>${t('Janela do Windows')}</small>
+          </div>
+        </div>
+        <p class="fk-mc-hint">${t('Você pode voltar quando quiser: abra o Guia e escolha Modo Console.')}</p>
+        <div class="fk-mc-actions">
+          <button type="button" class="fk-btn" data-mc="stay">${t('Ficar no Console')}</button>
+          <button type="button" class="fk-btn primary" data-mc="go">${t('Ir para o Desktop')}</button>
+        </div>
+      </div>`
     });
     back.querySelector('[data-mc="stay"]').addEventListener('click', () => back._fkClose());
     back.querySelector('[data-mc="go"]').addEventListener('click', () => { back._fkClose(); setTheme('padrao'); if (typeof then === 'function') then(); });
@@ -2102,6 +2135,7 @@ window.FORK_HUB = (() => {
     if (persist && bridge() && bridge().saveForkTheme) bridge().saveForkTheme(id);
     const seq = ++themeSeq; // um pedido novo cancela a carga do Console que ainda estiver a caminho
     wantTheme = id;
+    if (window.FORK_CURSOR_AUTOHIDE_CTRL) window.FORK_CURSOR_AUTOHIDE_CTRL.setEnabled(id === 'console');
     syncCover();
     if (id === activeTheme) {
       if (id === 'padrao' && activeMode === 'shelf3d') closeVisualOnly(); // fecha o véu se o Console foi cancelado

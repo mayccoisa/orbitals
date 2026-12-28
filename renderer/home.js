@@ -580,18 +580,6 @@
     }
   }
 
-  async function toggleFpsOverlayBg() {
-    if (!guideApi || !guideApi.fpsToggleBg) return;
-    try {
-      const res = await guideApi.fpsToggleBg();
-      applyFpsOverlayState(res);
-      cue('tick', { dir: 1 });
-      showToast(sys.fpsOverlay.opaqueBg === false ? 'Overlay: fundo transparente' : 'Overlay: cartão escuro');
-      render();
-    } catch {
-      showToast('Não foi possível alterar o fundo do overlay');
-    }
-  }
 
   const GUIDE_HOTKEY_PRESETS = ['Alt+G', 'Ctrl+Shift+G', 'Ctrl+Alt+G', 'F9', 'F13', 'off'];
   async function cycleGuideHotkey() {
@@ -1440,16 +1428,26 @@
       $('bladeSub').textContent = info.inGame ? 'Em jogo' : 'Orbitals Game';
 
       if (info.inGame) {
+        const achPct = nextAch && nextAch !== 'load' && nextAch.total > 0 ? Math.max(0, Math.min(100, Math.round((nextAch.earned / nextAch.total) * 100))) : -1;
+        const sysBadge = info.emuName && info.emuName !== info.system ? `${info.system || 'Jogo'} · ${info.emuName}` : (info.system || 'Jogo');
+        const accentStyle = info.accent ? ` style="--now-accent:${esc(info.accent)}"` : '';
         htmlParts.push(`
-          <div class="now-card">
-            ${info.cover ? `<div class="now-cover"><img src="${esc(info.cover)}" alt=""></div>` : ''}
-            <div class="now-meta">
-              <div class="now-sys">${esc(info.system || 'Jogo')}</div>
-              <div class="now-title">${esc(info.title || 'Em execução')}</div>
-              <div class="now-foot">
-                <span class="pause-pill${info.paused ? '' : ' running'}">${info.paused ? '⏸ Jogo pausado' : '▶ Em execução'}</span>
-                <span class="now-time" id="livePlayTime">${esc(sessionText())}</span>
+          <div class="now-card${info.cover ? ' has-art' : ''}"${accentStyle}>
+            ${info.cover ? `<img class="now-bg" src="${esc(info.cover)}" alt="">` : ''}
+            <div class="now-scrim"></div>
+            <div class="now-body">
+              <div class="now-top">
+                <div class="now-sys"><span class="now-sys-dot"></span><span>${esc(sysBadge)}</span></div>
+                <span class="pause-pill${info.paused ? '' : ' running'}">${info.paused ? '⏸ Pausado' : '▶ Em jogo'}</span>
               </div>
+              <div class="now-title">${esc(info.title || 'Em execução')}</div>
+              <div class="now-time" id="livePlayTime">${esc(sessionText())}</div>
+              ${achPct >= 0 ? `
+                <div class="now-prog">
+                  <div class="now-prog-track"><div class="now-prog-fill" style="width:${achPct}%"><span class="now-prog-knob"></span></div></div>
+                  <div class="now-prog-meta"><span>Conquistas</span><span>${nextAch.earned} / ${nextAch.total}</span></div>
+                </div>
+              ` : ''}
             </div>
           </div>
         `);
@@ -1461,7 +1459,7 @@
 
         if (info.ach) {
           loadNextAch();
-          addRow({ id: 'ach', icon: 'ach', label: 'Ver conquistas', badge: nextAch?.total ? nextAch.earned + ' / ' + nextAch.total : '', chevron: true, onChoose: () => openSubView('ach') });
+          addRow({ id: 'ach', icon: 'ach', label: 'Ver conquistas', chevron: true, onChoose: () => openSubView('ach') });
         }
         loadGuideNotes();
         addRow({ id: 'notes', icon: 'note', label: 'Anotações', badge: notesList().length ? String(notesList().length) : '', chevron: true, onChoose: () => openSubView('notes') });
@@ -1490,6 +1488,16 @@
           });
         }
         corner.homeRow({ addRow, openSubView });
+        if (guideWindows) {
+          addRow({
+            id: 'windows-ingame',
+            icon: 'desktop',
+            label: 'Janelas abertas',
+            sub: 'Alternar ou fechar apps',
+            chevron: true,
+            onChoose: () => { openSubView('windows'); guideWindows.load(); }
+          });
+        }
 
         const gameTiles = withAlly([
           {
@@ -2319,15 +2327,6 @@
           stateText: posShort[ov.position] || 'Sup. Esq',
           title: 'Alternar o canto da tela',
           onChoose: () => cycleFpsOverlayPosition()
-        },
-        {
-          id: 'perf-overlay-bg',
-          icon: 'fps',
-          label: 'Fundo',
-          stateText: ov.opaqueBg === false ? 'Transparente' : 'Cartão',
-          active: ov.opaqueBg === false,
-          title: 'Alternar entre fundo transparente com contorno ou cartão escuro',
-          onChoose: () => toggleFpsOverlayBg()
         }
       ], 2);
       if (guideDisplayPower) {

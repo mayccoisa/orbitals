@@ -39,18 +39,6 @@ html, body {
   line-height: 1.2;
 }
 
-.hud.hud-transparent {
-  background: transparent;
-  border-color: transparent;
-  backdrop-filter: none;
-  text-shadow:
-    -1px -1px 0 rgba(0, 0, 0, 0.92),
-     1px -1px 0 rgba(0, 0, 0, 0.92),
-    -1px  1px 0 rgba(0, 0, 0, 0.92),
-     1px  1px 0 rgba(0, 0, 0, 0.92),
-     0 1px 3px rgba(0, 0, 0, 0.85);
-}
-
 /* Level 1 (FPS only) & Level 2 (Compact horizontal strip) */
 .hud-strip {
   align-items: center;
