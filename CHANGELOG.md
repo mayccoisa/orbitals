@@ -2,6 +2,16 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.44.0-nightling.2] - 2026-12-28
+
+## Orbitals Game v1.44.0-nightling.2
+
+### Novidades desta versão
+- Merge branch 'fix/video-audio-e-seek' into nightling
+- test: permite ORBITALS_MIN_SESSION_SEC=1 no runner E2E mantendo 5 min em produção
+- Merge branch 'fix/video-audio-e-seek' into nightling
+- feat: PiP melhorado no Guia, clipe automático, sessões >=5min, Bluetooth ativo e aba Controles
+
 ## [1.44.0-nightling.1] - 2026-12-27
 
 ## Orbitals Game v1.44.0-nightling.1
