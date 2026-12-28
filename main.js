@@ -97,6 +97,7 @@ function saveHistory() { try { fs.writeFileSync(histFile + '.tmp', JSON.stringif
 // show first played, longest, this month and hours by week. Older files have none of these: they start from now.
 const HIST_SESSIONS = 120;
 const MIN_HIST_SESSION_MS = 300000; // [FORK] < 5 min = teste ou crash, não conta como sessão
+function minHistSessionMs() { const v = Number(process.env.ORBITALS_MIN_SESSION_SEC); return process.env.ORBITALS_MIN_SESSION_SEC != null && process.env.ORBITALS_MIN_SESSION_SEC !== '' && Number.isFinite(v) && v >= 0 ? v * 1000 : MIN_HIST_SESSION_MS; }
 function histEntry(v) {
   const e = { count: +v.count || 0, ms: +v.ms || 0, last: +v.last || 0 };
   if (+v.first > 0) e.first = +v.first; if (+v.long > 0) e.long = +v.long;
@@ -107,7 +108,7 @@ function historyStart(id) { id = String(id).slice(0, 1024); const h = loadHistor
 // the launch never started (the exe couldn't be run): take the play back off, "last played" included
 function historyUndo() { if (!histOpen) return; const { id, prev } = histOpen, h = loadHistory(), e = h[id]; histOpen = null; fork.onGameUndo(); /* [FORK] */ if (!e || !prev) return; if (!prev.count && !e.ms) delete h[id]; else { e.count = prev.count; e.last = prev.last; if (prev.first) e.first = prev.first; else delete e.first; } saveHistory(); }
 function historyEnd() { if (!histOpen) return; const { id, at, prev } = histOpen, h = loadHistory(), e = h[id]; if (e) { const len = Math.max(0, Date.now() - at);
-  if (len < MIN_HIST_SESSION_MS) { if (prev) { if (!prev.count && !e.ms) delete h[id]; else { e.count = prev.count; e.last = prev.last; if (prev.first) e.first = prev.first; else delete e.first; } } saveHistory(); }
+  if (len < minHistSessionMs()) { if (prev) { if (!prev.count && !e.ms) delete h[id]; else { e.count = prev.count; e.last = prev.last; if (prev.first) e.first = prev.first; else delete e.first; } } saveHistory(); }
   else { e.ms += len; if (len > (e.long || 0)) e.long = len; const s = Array.isArray(e.s) ? e.s : (e.s = []); s.push([Math.round(at / 1000), Math.round(len / 1000)]); if (s.length > HIST_SESSIONS) s.splice(0, s.length - HIST_SESSIONS); saveHistory(); } } histOpen = null; fork.onGameEnd(); /* [FORK] */ }
 
 // ---------- trailer window (YouTube embed from the LaunchBox link); Esc or the close button ends it ----------
