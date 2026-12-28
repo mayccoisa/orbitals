@@ -263,7 +263,9 @@ function playStartAfterFullscreen({ startedAt, fsAt, windowPlaySec = 0, windowIn
   return { at: fs, discardedMs: fs - start, keepStart: false };
 }
 
-function onEnd(nowMs = Date.now(), minDurationSec = 1) {
+const MIN_SESSION_SEC = 300; // [FORK] < 5 min = teste ou crash, não conta como sessão
+
+function onEnd(nowMs = Date.now(), minDurationSec = MIN_SESSION_SEC) {
   if (!activeSession) return null;
   const s = load();
   const cur = activeSession;
@@ -293,8 +295,9 @@ function onEnd(nowMs = Date.now(), minDurationSec = 1) {
 
 const normKey = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 
-function mergeSessions(incoming = []) {
+function mergeSessions(incoming = [], { minDurationSec = MIN_SESSION_SEC } = {}) {
   const s = load();
+  const minSec = Math.max(0, Number(minDurationSec) || 0);
   const seen = new Set();
   for (const x of s.sessions) {
     // 60s bucket prevents duplicates across minor timestamp rounding
@@ -307,7 +310,7 @@ function mergeSessions(incoming = []) {
   const here = localDeviceId();
   for (const raw of incoming) {
     const rec = normalizeSession(raw && !raw.deviceId && here ? { ...raw, deviceId: here } : raw);
-    if (!rec || rec.durationSec <= 0) { skipped++; continue; }
+    if (!rec || rec.durationSec <= 0 || rec.durationSec < minSec) { skipped++; continue; }
     const bucket = Math.floor(rec.startedAt / 60000);
     const k1 = `${rec.id}|${bucket}`;
     const k2 = `${rec.systemId}|${normKey(rec.title)}|${bucket}`;
@@ -326,8 +329,9 @@ function mergeSessions(incoming = []) {
 
 // Cloud-pulled sessions from other devices (DISPOSITIVOS-PLAN slice 6, D3/D12).
 // Always stamped origin: 'cloud' and requires a non-local deviceId so it is never re-pushed.
-function mergeCloudSessions(incoming = []) {
+function mergeCloudSessions(incoming = [], { minDurationSec = MIN_SESSION_SEC } = {}) {
   const s = load();
+  const minSec = Math.max(0, Number(minDurationSec) || 0);
   const seenRemote = new Set();
   const seenSlot = new Set();
   for (const x of s.sessions) {
@@ -351,7 +355,7 @@ function mergeCloudSessions(incoming = []) {
       origin: 'cloud',
       source: 'hub-cloud'
     });
-    if (!rec || rec.durationSec <= 0) { skipped++; continue; }
+    if (!rec || rec.durationSec <= 0 || rec.durationSec < minSec) { skipped++; continue; }
     const bucket = Math.floor(rec.startedAt / 60000);
     const tk = titleKey(rec.title);
     const k1 = `${rec.id}|${bucket}`;
@@ -1122,7 +1126,18 @@ function retrospective({ year = 0, deviceId = '' } = {}) {
   };
 }
 
+function pruneShortSessions(minDurationSec = MIN_SESSION_SEC) {
+  const s = load();
+  const minSec = Math.max(0, Number(minDurationSec) || 0);
+  const before = s.sessions.length;
+  s.sessions = s.sessions.filter(x => (Number(x && x.durationSec) || 0) >= minSec);
+  const removed = before - s.sessions.length;
+  if (removed > 0) save();
+  return { removed, remaining: s.sessions.length };
+}
+
 module.exports = {
+  MIN_SESSION_SEC,
   init,
   load,
   save,
@@ -1135,6 +1150,7 @@ module.exports = {
   onEnd,
   mergeSessions,
   mergeCloudSessions,
+  pruneShortSessions,
   markSessionsSynced,
   cloudSyncStatus,
   isRecompSession,

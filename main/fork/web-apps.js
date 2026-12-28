@@ -42,6 +42,7 @@ function allowed(app, url) {
 
 function createWebApps({ getWin, onChanged = () => {}, log = () => {}, WebContentsView = null, keepAwake = () => {}, server = null, edge: engine = null, browser = null, corner = null, onUse = () => {} }) {
   let cur = null; // { id, app, page, win, state, shown, wanted, pointer, asks }
+  let guideInteractive = false;
 
   const emit = (id, state, extra) => onChanged({ id, state, ...extra });
   const alive = c => !!(c && c.page && c.page.alive());
@@ -145,8 +146,12 @@ function createWebApps({ getWin, onChanged = () => {}, log = () => {}, WebConten
   }
 
   // ---- vídeo no canto (docs/YOUTUBE-NO-CANTO-PLAN.md) ----
-  const soft = c => c.page.run(nav.pageVolume, corner.prefs().volume / 100).catch(e => log('[fork:canto] volume', e.message));
+  const soft = c => c.page.run(nav.pageVolume, corner.prefs(c.id).volume / 100).catch(e => log('[fork:canto] volume', e.message));
   const video = c => c.page.run(nav.pageVideo).catch(e => { log('[fork:canto] vídeo', e.message); return null; });
+  function cornerInteractive(on) {
+    guideInteractive = !!on;
+    if (cur && cur.corner && corner && typeof corner.setInteractive === 'function') corner.setInteractive(guideInteractive);
+  }
 
   /** Leva o vídeo aberto para o canto. playing: só se ele estiver tocando. */
   async function toCorner({ playing = false } = {}) {
@@ -157,18 +162,56 @@ function createWebApps({ getWin, onChanged = () => {}, log = () => {}, WebConten
     return (me.going = (async () => {
       const v = me.app.corner.test(me.page.url()) ? await video(me) : null;
       if (cur !== me || !v || (playing && !v.playing)) return { ok: false, empty: true };
-      const win = await corner.open(me.win);
+      const win = await corner.open(me.win, me.id);
       if (cur !== me) { corner.close(); return { ok: false }; }
-      me.corner = { hidden: false };
+      me.corner = { hidden: false, audioOnly: false };
       me.shown = false;
       me.page.moveTo(win);
       corner.show(true);
+      if (guideInteractive && typeof corner.setInteractive === 'function') corner.setInteractive(true);
       used(me, true);
       emit(me.id, 'corner');
       hidePointer(me).catch(e => log('[fork:canto] cursor', e.message));
       await soft(me);
       return { ok: true };
     })().catch(e => { log('[fork:canto] não abriu:', e.message); return { ok: false }; }).finally(() => { me.going = null; }));
+  }
+  /** Abre um app de vídeo direto no canto, sem precisar sair do jogo. */
+  async function openInCorner(id) {
+    const app = own(APPS, id);
+    if (!corner || !app || !app.corner) return { on: false };
+    if (cur && cur.id === id && alive(cur) && cur.corner) return cornerDo({ action: 'show' });
+    close();
+    const win = getWin();
+    if (!win || win.isDestroyed()) return { on: false };
+    const me = cur = { id, app, win, state: 'loading', shown: false, wanted: false, corner: { hidden: false, audioOnly: false }, mouse: false, pointer: false, moved: false, turn: 0, asks: new Set(), dx: 0, dy: 0, sy: 0 };
+    me.page = createShellPage({ id, app, win, allowed, log, WebContentsView, on: listeners(me) });
+    me.onReload = () => { if (cur === me) close(); };
+    win.webContents.on('did-navigate', me.onReload);
+    win.webContents.on('render-process-gone', me.onReload);
+    keepAwake(true);
+    if (app.server && server) {
+      await server.ensure().catch(e => log('[fork:canto] servidor', e.message));
+      if (cur !== me) return { on: false };
+    }
+    try {
+      const mini = await corner.open(win, id);
+      if (cur !== me) { corner.close(); return { on: false }; }
+      await me.page.start();
+      if (cur !== me) { corner.close(); return { on: false }; }
+      me.started = true;
+      me.page.moveTo(mini);
+      corner.show(true);
+      if (guideInteractive && typeof corner.setInteractive === 'function') corner.setInteractive(true);
+      used(me, true);
+      emit(id, 'corner');
+      me.page.load(app.url);
+      return cornerState();
+    } catch (e) {
+      log('[fork:canto] abrir direto:', e.message);
+      if (cur === me) close();
+      return { on: false };
+    }
   }
   function fromCorner() {
     const me = cur;
@@ -192,24 +235,43 @@ function createWebApps({ getWin, onChanged = () => {}, log = () => {}, WebConten
     const me = cur;
     if (!alive(me) || !me.corner) return { on: false };
     const v = await video(me);
-    return { on: true, id: me.id, hidden: me.corner.hidden, playing: !!(v && v.playing), ...corner.prefs() };
+    return {
+      on: true,
+      id: me.id,
+      hidden: me.corner.hidden,
+      audioOnly: !!me.corner.audioOnly,
+      playing: !!(v && v.playing),
+      hasCustom: !!(corner.hasCustom && corner.hasCustom(me.id)),
+      ...corner.prefs(me.id)
+    };
   }
-  /** Pedidos do Guia: playpause, hide, show, close, volume (0 a 100), corner e size. */
+  /** Pedidos do Guia: open, playpause, hide, audioOnly, show, close, volume (0 a 100), corner, size e resetPos. */
   async function cornerDo({ action, value } = {}) {
+    if (action === 'open') return openInCorner(value);
     const me = cur;
     if (!alive(me) || !me.corner) return { on: false };
     if (action === 'close') { close(); return { on: false }; }
     if (action === 'playpause') await me.page.run(nav.pageMedia, 'playpause').catch(e => log('[fork:canto] tocar', e.message));
-    else if (action === 'hide' || action === 'show') { // escondido não toca: som sem imagem pareceria defeito
+    else if (action === 'audioOnly') {
+      me.corner.hidden = true;
+      me.corner.audioOnly = true;
+      corner.show(false);
+      used(me, true);
+    } else if (action === 'hide' || action === 'show') { // escondido pausa; show volta a mostrar (e retoma se estava pausado)
       const hide = action === 'hide';
+      const wasAudioOnly = !!me.corner.audioOnly;
       me.corner.hidden = hide;
-      await me.page.run(nav.pageMedia, hide ? 'pause' : 'play').catch(e => log('[fork:canto] tocar', e.message));
+      me.corner.audioOnly = false;
+      if (hide || !wasAudioOnly) await me.page.run(nav.pageMedia, hide ? 'pause' : 'play').catch(e => log('[fork:canto] tocar', e.message));
       if (cur !== me || !me.corner) return { on: false };
       if (me.corner.hidden !== hide) return cornerState(); // outro pedido chegou no meio: vale o último
       corner.show(!hide);
+      if (!hide && guideInteractive && typeof corner.setInteractive === 'function') corner.setInteractive(true);
       used(me, !hide);
+    } else if (action === 'resetPos') {
+      await corner.set({ resetPos: true }, me.id);
     } else if (action === 'volume' || action === 'corner' || action === 'size') {
-      await corner.set({ [action]: value });
+      await corner.set({ [action]: value }, me.id);
       if (action === 'volume' && cur === me && me.corner) await soft(me);
     }
     return cornerState();
@@ -398,7 +460,7 @@ function createWebApps({ getWin, onChanged = () => {}, log = () => {}, WebConten
     return { ok: true };
   }
 
-  return { toCorner: () => toCorner(), gameStarted, cornerRaise: () => { if (cur && cur.corner) corner.raise(); }, cornerState, cornerDo, open, visible, key, point, text, answer, go, browserState, favorite, clear, close: () => close(), dispose: () => { close(); if (engine) engine.dispose(); } };
+  return { toCorner: () => toCorner(), openInCorner, gameStarted, cornerRaise: () => { if (cur && cur.corner) corner.raise(); }, cornerInteractive, cornerState, cornerDo, open, visible, key, point, text, answer, go, browserState, favorite, clear, close: () => close(), dispose: () => { close(); if (engine) engine.dispose(); } };
 }
 
 module.exports = { createWebApps, allowed, APPS, KEYS };

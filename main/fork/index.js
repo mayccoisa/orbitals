@@ -2420,10 +2420,11 @@ function registerIpc() {
   handle('fork:webgames:remove', o => webGames.remove(str(obj(o).id, 24)));
   handle('fork:web:open', o => webApps.open({ id: str(obj(o).id, 24), force: obj(o).force === true, url: str(obj(o).url, 2000) }));
   handle('fork:web:corner', () => webApps.toCorner());
-  handle('guide:corner', o => { // sem página aberta, o módulo dos sites nem carrega
-    if (!vivo(webApps)) return { on: false };
+  handle('guide:corner', o => { // sem página aberta, só carrega o módulo quando pedem para abrir direto no canto
     const { action, value } = obj(o);
-    return webApps.cornerDo({ action: str(action, 12), value: typeof value === 'number' ? value : str(value, 16) });
+    const act = str(action, 12);
+    if (act !== 'open' && !vivo(webApps)) return { on: false };
+    return webApps.cornerDo({ action: act, value: typeof value === 'number' ? value : str(value, 16) });
   });
   handle('fork:web:visible', o => webApps.visible({ on: obj(o).on === true }));
   handle('fork:web:key', o => webApps.key({ key: str(obj(o).key, 12) }));
@@ -2667,13 +2668,16 @@ function init(d) {
         if (achSettings.screenshotKind === 'clean') achievementShot.antes(event, avisar);
         else avisar();
         if (achSettings.clipOnAchievement && videoRecorder) {
-          videoRecorder.saveReplayClip({ gameName: gameTitle })
-            .then(r => {
-              if (r && r.ok && r.file && captures) {
-                return captures.organizeNow({ onlyFiles: [r.file], suppressEvent: true });
-              }
-            })
-            .catch(e => logf('achievement clip failed:', e.message));
+          setTimeout(() => {
+            if (!videoRecorder) return;
+            videoRecorder.saveReplayClip({ gameName: gameTitle })
+              .then(r => {
+                if (r && r.ok && r.file && captures) {
+                  return captures.organizeNow({ onlyFiles: [r.file], suppressEvent: true });
+                }
+              })
+              .catch(e => logf('achievement clip failed:', e.message));
+          }, 2500).unref();
         }
       }
     } });
@@ -2926,6 +2930,7 @@ function init(d) {
         if (!g.sessions.length) continue;
         const mine = activity.byGame(g.id, 100000, { all: true }).recentSessions || []; // every account: a session is imported once
         for (const [startedAt, durationSec] of g.sessions) {
+          if (durationSec < activity.MIN_SESSION_SEC) continue;
           const endedAt = startedAt + durationSec * 1000;
           if (mine.some(x => x.startedAt < endedAt + 120000 && x.endedAt > startedAt - 120000)) continue;
           incoming.push({ id: g.id, systemId: 'recomp', title: g.title, startedAt, durationSec, source: 'recomplauncher' });
@@ -3381,6 +3386,11 @@ function init(d) {
       return src || path.join(require('os').homedir(), 'Videos', 'Captures');
     },
     openExternal: url => d.shell.openExternal(url),
+    onAutoReplaySaved: r => {
+      if (r && r.file && captures) {
+        return captures.organizeNow({ onlyFiles: [r.file], suppressEvent: true });
+      }
+    },
     onStateChange: st => sendGuideVideoState(st),
     diagnostics,
     log: d.log
@@ -3765,6 +3775,7 @@ module.exports = {
   raDaConfig,
   guideAchievements: g => (achievements ? achievements.guideList(g) : null),
   onGameStart,
+  onGuideCorner: on => { if (vivo(webApps)) webApps.cornerInteractive(on); },
   onGuideClosed: () => { if (ally) ally.guideClosed(); },
   onGameTrack,
   onAppStart, onPadMouse,

@@ -96,6 +96,7 @@ function saveHistory() { try { fs.writeFileSync(histFile + '.tmp', JSON.stringif
 // sessions (s: [start in seconds, length in seconds], newest last, at most HIST_SESSIONS), so Details' "Your play" can
 // show first played, longest, this month and hours by week. Older files have none of these: they start from now.
 const HIST_SESSIONS = 120;
+const MIN_HIST_SESSION_MS = 300000; // [FORK] < 5 min = teste ou crash, não conta como sessão
 function histEntry(v) {
   const e = { count: +v.count || 0, ms: +v.ms || 0, last: +v.last || 0 };
   if (+v.first > 0) e.first = +v.first; if (+v.long > 0) e.long = +v.long;
@@ -105,8 +106,9 @@ function histEntry(v) {
 function historyStart(id) { id = String(id).slice(0, 1024); const h = loadHistory(); const e = h[id] = h[id] || { count: 0, ms: 0, last: 0 }; const prev = { count: e.count, last: e.last, first: e.first }; e.count++; e.last = Date.now(); if (!e.first) e.first = e.last; histOpen = { id, at: Date.now(), prev }; saveHistory(); fork.onGameStart(id); /* [FORK] */ }
 // the launch never started (the exe couldn't be run): take the play back off, "last played" included
 function historyUndo() { if (!histOpen) return; const { id, prev } = histOpen, h = loadHistory(), e = h[id]; histOpen = null; fork.onGameUndo(); /* [FORK] */ if (!e || !prev) return; if (!prev.count && !e.ms) delete h[id]; else { e.count = prev.count; e.last = prev.last; if (prev.first) e.first = prev.first; else delete e.first; } saveHistory(); }
-function historyEnd() { if (!histOpen) return; const h = loadHistory(), e = h[histOpen.id]; if (e) { const len = Math.max(0, Date.now() - histOpen.at); e.ms += len; if (len > (e.long || 0)) e.long = len;
-  const s = Array.isArray(e.s) ? e.s : (e.s = []); s.push([Math.round(histOpen.at / 1000), Math.round(len / 1000)]); if (s.length > HIST_SESSIONS) s.splice(0, s.length - HIST_SESSIONS); saveHistory(); } histOpen = null; fork.onGameEnd(); /* [FORK] */ }
+function historyEnd() { if (!histOpen) return; const { id, at, prev } = histOpen, h = loadHistory(), e = h[id]; if (e) { const len = Math.max(0, Date.now() - at);
+  if (len < MIN_HIST_SESSION_MS) { if (prev) { if (!prev.count && !e.ms) delete h[id]; else { e.count = prev.count; e.last = prev.last; if (prev.first) e.first = prev.first; else delete e.first; } } saveHistory(); }
+  else { e.ms += len; if (len > (e.long || 0)) e.long = len; const s = Array.isArray(e.s) ? e.s : (e.s = []); s.push([Math.round(at / 1000), Math.round(len / 1000)]); if (s.length > HIST_SESSIONS) s.splice(0, s.length - HIST_SESSIONS); saveHistory(); } } histOpen = null; fork.onGameEnd(); /* [FORK] */ }
 
 // ---------- trailer window (YouTube embed from the LaunchBox link); Esc or the close button ends it ----------
 let trailerWin = null, coverWindowed = false;
@@ -924,7 +926,7 @@ padwatch.init(log, app.getPath('userData'));
 // (beta.6) the last Orbitals Game ended with the taskbar hidden (a crash, a power cut, ended from Task Manager): put it back
 try { if (fs.existsSync(tbMark())) { fs.unlinkSync(tbMark()); padwatch.taskbar(true).then(() => log('Taskbar back (left hidden by the last session)')); } } catch {}
 customThemes.init({ root: path.join(paths.appRoot(), 'Custom themes'), cache: path.join(app.getPath('userData'), 'custom-theme-cache'), nativeImage, systems: CONSOLES.map(c => c.id).concat('home', 'media'), log });
-homemenu.init({ padwatch, log, getWin: () => (alive() ? win : null), getUi: () => cfg.ui, shouldAutoPause: () => fork.guideConfig().autoPauseOnGuide !== false, onClosed: () => fork.onGuideClosed(), /* [FORK] */ getSound: () => ({ enabled: cfg.ui.sound !== false, theme: cfg.ui.soundTheme || 'aero', volume: cfg.ui.volume == null ? .7 : cfg.ui.volume, boot: cfg.ui.bootSound || 'chime' }),
+homemenu.init({ padwatch, log, getWin: () => (alive() ? win : null), getUi: () => cfg.ui, shouldAutoPause: () => fork.guideConfig().autoPauseOnGuide !== false, onGuideCorner: on => fork.onGuideCorner && fork.onGuideCorner(on), onClosed: () => fork.onGuideClosed(), /* [FORK] */ getSound: () => ({ enabled: cfg.ui.sound !== false, theme: cfg.ui.soundTheme || 'aero', volume: cfg.ui.volume == null ? .7 : cfg.ui.volume, boot: cfg.ui.bootSound || 'chime' }),
   // quit the game; with a power action, run it once the emulator has really exited (onExit)
   onQuit: then => {
     if (then === 'forceQuit') { forceEscapeFrozenGame(-1); return; } // [FORK]

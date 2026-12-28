@@ -448,7 +448,7 @@ window.FORK_CAPTURES = (() => {
         <div class="fk-card" style="display:flex;flex-direction:column;gap:12px">
           <div class="fk-card-head" style="margin:0"><h3>${t('Regras de Associação, Atalho e Automação')}</h3></div>
 
-          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:10px">
             <div class="fk-field">
               <label>${t('Delay pós-jogo (seg)')}</label>
               <input id="capDelay" type="number" min="0" max="300" value="${Number(c.delaySeconds ?? 15)}">
@@ -460,6 +460,10 @@ window.FORK_CAPTURES = (() => {
             <div class="fk-field">
               <label>${t('Auto-print (min)')}</label>
               <input id="capAutoInt" type="number" min="1" max="240" value="${Number(c.screenshotIntervalMinutes ?? 30)}">
+            </div>
+            <div class="fk-field">
+              <label>${t('Auto-clipe 30s (min)')}</label>
+              <input id="capAutoRepInt" type="number" min="5" max="240" value="${Number((state.videoConfig || {}).autoReplayIntervalMinutes ?? 30)}">
             </div>
           </div>
 
@@ -505,6 +509,7 @@ window.FORK_CAPTURES = (() => {
             ${chk('capMatchLib', t('Associar por título na biblioteca'), c.matchByLibrary !== false)}
             ${chk('capFallback', t('Usar prefixo limpo do arquivo como fallback'), c.fallbackToFileName !== false)}
             ${chk('capAutoCap', t('Auto-print periódico enquanto joga'), !!c.autoCaptureEnabled)}
+            ${chk('capAutoRep', t('Auto-clipe de 30s periódico enquanto joga'), !!(state.videoConfig && state.videoConfig.autoReplayEnabled))}
             ${chk('capAchShot', t('Print automático ao desbloquear conquista'), !!(state.achSettings && state.achSettings.screenshotOnAchievement))}
             ${chk('capAchClip', t('Clipe dos últimos 30s ao desbloquear conquista'), !!(state.achSettings && state.achSettings.clipOnAchievement))}
             ${chk('capSub', t('Incluir subpastas na galeria'), c.galleryIncludeSubfolders !== false)}
@@ -706,7 +711,9 @@ window.FORK_CAPTURES = (() => {
                 replayHotkeyCtrl: !!container.querySelector('#capRepHkCtrl').checked,
                 replayHotkeyAlt: !!container.querySelector('#capRepHkAlt').checked,
                 replayHotkeyShift: !!container.querySelector('#capRepHkShift').checked,
-                replayHotkeyKey: container.querySelector('#capRepHkKey').value.trim().toUpperCase() || 'F10'
+                replayHotkeyKey: container.querySelector('#capRepHkKey').value.trim().toUpperCase() || 'F10',
+                autoReplayEnabled: !!(container.querySelector('#capAutoRep') && container.querySelector('#capAutoRep').checked),
+                autoReplayIntervalMinutes: Number((container.querySelector('#capAutoRepInt') && container.querySelector('#capAutoRepInt').value) || 30)
               };
               const savedVid = await f.videoSaveConfig(vidPatch).catch(() => null);
               if (savedVid && savedVid.config) state.videoConfig = savedVid.config;

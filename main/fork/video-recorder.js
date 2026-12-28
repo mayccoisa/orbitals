@@ -26,6 +26,8 @@ function defaultConfig() {
   return {
     recordFps: 60,
     replayEnabled: false,
+    autoReplayEnabled: false,
+    autoReplayIntervalMinutes: 30,
     preferredEncoder: '',
     preferredSource: '',
     recordHotkeyEnabled: true,
@@ -251,7 +253,7 @@ function sanitizeVideoName(name) {
     .slice(0, 80) || 'Captura';
 }
 
-function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal = async () => {}, diagnostics = null, log = () => {}, onStateChange = null, startAudioCapture = startWasapiLoopback } = {}) {
+function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal = async () => {}, diagnostics = null, log = () => {}, onStateChange = null, onAutoReplaySaved = null, startAudioCapture = startWasapiLoopback } = {}) {
   const logf = (...a) => { try { log('[fork:video-rec]', ...a); } catch {} };
   const cfgPath = dataDir ? path.join(dataDir, 'video-recorder.json') : '';
   const replayDir = path.join(dataDir || os.tmpdir(), 'replay-buffer');
@@ -277,6 +279,7 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
   let replayActive = false;
   let replayStartedAt = 0;
   let replayGame = '';
+  let autoReplayTimer = null;
 
   function stopAudioHandle(handle) {
     if (handle && typeof handle.stop === 'function') {
@@ -317,6 +320,8 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
           cfg = {
             recordFps: raw.recordFps === 30 ? 30 : 60,
             replayEnabled: !!raw.replayEnabled,
+            autoReplayEnabled: !!raw.autoReplayEnabled,
+            autoReplayIntervalMinutes: Math.max(5, Math.min(240, Math.round(Number(raw.autoReplayIntervalMinutes) || def.autoReplayIntervalMinutes))),
             preferredEncoder: ENCODER_ORDER.includes(raw.preferredEncoder) ? raw.preferredEncoder : '',
             preferredSource: CAPTURE_SOURCES.includes(raw.preferredSource) ? raw.preferredSource : '',
             recordHotkeyEnabled: raw.recordHotkeyEnabled !== undefined ? !!raw.recordHotkeyEnabled : def.recordHotkeyEnabled,
@@ -356,6 +361,11 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
     const next = { ...cfg };
     if ([30, 60].includes(patch.recordFps)) next.recordFps = patch.recordFps;
     if ('replayEnabled' in patch) next.replayEnabled = !!patch.replayEnabled;
+    if ('autoReplayEnabled' in patch) next.autoReplayEnabled = !!patch.autoReplayEnabled;
+    if ('autoReplayIntervalMinutes' in patch) {
+      const m = Math.round(Number(patch.autoReplayIntervalMinutes));
+      if (Number.isFinite(m) && m >= 5 && m <= 240) next.autoReplayIntervalMinutes = m;
+    }
     if ('preferredEncoder' in patch) next.preferredEncoder = ENCODER_ORDER.includes(patch.preferredEncoder) ? patch.preferredEncoder : '';
     if ('preferredSource' in patch) next.preferredSource = CAPTURE_SOURCES.includes(patch.preferredSource) ? patch.preferredSource : '';
     if ('recordHotkeyEnabled' in patch) next.recordHotkeyEnabled = !!patch.recordHotkeyEnabled;
@@ -371,7 +381,33 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
     cfg = next;
     await persistConfig();
     if (globalShortcutRef) applyHotkeys(globalShortcutRef);
+    rearmAutoReplayTimer();
     return getConfig();
+  }
+
+  function clearAutoReplayTimer() {
+    if (autoReplayTimer) {
+      clearInterval(autoReplayTimer);
+      autoReplayTimer = null;
+    }
+  }
+
+  function rearmAutoReplayTimer() {
+    clearAutoReplayTimer();
+    if (!replayActive || !cfg.replayEnabled || !cfg.autoReplayEnabled) return;
+    const mins = Math.max(5, Math.min(240, Number(cfg.autoReplayIntervalMinutes) || 30));
+    const ms = mins * 60000;
+    autoReplayTimer = setInterval(() => {
+      if (!replayActive || !cfg.replayEnabled || !cfg.autoReplayEnabled) return;
+      saveReplayClip({ gameName: replayGame })
+        .then(r => {
+          if (r && r.ok && typeof onAutoReplaySaved === 'function') {
+            Promise.resolve(onAutoReplaySaved(r)).catch(e => logf('onAutoReplaySaved failed:', e.message));
+          }
+        })
+        .catch(e => logf('auto replay clip failed:', e.message));
+    }, ms);
+    if (autoReplayTimer.unref) autoReplayTimer.unref();
   }
 
   function unregisterHotkeys() {
@@ -614,6 +650,8 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
       source: currentSource || cfg.preferredSource || 'ddagrab',
       lastError: lastError || '',
       replayEnabled: !!cfg.replayEnabled,
+      autoReplayEnabled: !!cfg.autoReplayEnabled,
+      autoReplayIntervalMinutes: cfg.autoReplayIntervalMinutes,
       replayStartedAt: replayActive ? replayStartedAt : 0,
       replayActive: !!replayActive,
       replayGame: replayActive ? replayGame : ''
@@ -814,12 +852,14 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
     replayGame = gameName || '';
 
     if (diagnostics) diagnostics.info('capture.replay.start', { gameName: replayGame, encoder: chosenEncoder, source: chosenSource, audio: !!audio });
+    rearmAutoReplayTimer();
     emitState();
 
     child.once('exit', code => {
       stopAudioHandle(audio);
       if (replayAudio === audio) replayAudio = null;
       if (replayProc !== child) return;
+      clearAutoReplayTimer();
       const durSec = Math.max(0, Math.floor((Date.now() - replayStartedAt) / 1000));
       replayProc = null;
       replayActive = false;
@@ -867,6 +907,7 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
   }
 
   async function stopReplayBuffer() {
+    clearAutoReplayTimer();
     if (!replayProc) {
       stopAudioHandle(replayAudio);
       replayAudio = null;
@@ -995,6 +1036,7 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
   }
 
   function dispose() {
+    clearAutoReplayTimer();
     unregisterHotkeys();
     stopAudioHandle(procAudio);
     procAudio = null;

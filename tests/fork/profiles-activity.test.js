@@ -29,7 +29,7 @@ test('multi conta: each account sees its own sessions; unstamped ones follow the
     activity.onStart('steam-2', { systemId: 'pc', title: 'Jogo B' }, 1_100_000);
     activity.onEnd(1_100_000 + 300e3);
     // imported later without a stamp, played while Mari was active
-    activity.mergeSessions([{ id: 'rl-x', systemId: 'recomp', title: 'Recomp', startedAt: 1_500_000, durationSec: 60 }]);
+    activity.mergeSessions([{ id: 'rl-x', systemId: 'recomp', title: 'Recomp', startedAt: 1_500_000, durationSec: 360 }]);
 
     const all = activity.load().sessions;
     assert.deepEqual(all.filter(x => x.profileId).map(x => [x.id, x.profileId]), [['steam-1', 'p1'], ['steam-2', 'p2']]);

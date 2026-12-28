@@ -35,13 +35,17 @@
     const { addRow, htmlParts, sys, guideApi, openSubView, leaveSubView, showToast } = ctx;
     const list = devices(sys.pads);
     if (!view) {
+      let shown = 0;
       profiles.forEach((p, index) => {
         const dev = assigned(list, index);
+        if (!dev && p.device !== 'keys') return; // só mostra controles realmente conectados (ou Teclado escolhido)
+        shown++;
         addRow({
           id: 'player' + index,
           icon: 'tabPads',
           label: 'Controle ' + (index + 1),
-          badge: dev ? 'Conectado' : p.device === 'keys' ? 'Teclado' : 'Livre',
+          sub: dev?.name || (p.device === 'keys' ? 'Teclado' : ''),
+          badge: dev ? 'Conectado' : 'Teclado',
           badgeConn: !!dev,
           chevron: true,
           onChoose: () => {
@@ -50,6 +54,9 @@
           },
         });
       });
+      if (!shown) {
+        htmlParts.push('<div class="empty-hint">Nenhum controle conectado. Conecte via USB, dongle ou Bluetooth para configurar.</div>');
+      }
       return;
     }
     const p = profiles[player],
@@ -60,13 +67,17 @@
       ? 'Conectado'
       : p.device === 'keys'
         ? 'Teclado'
-        : 'Livre';
+        : 'Desconectado';
     addRow({
       id: 'pad-back',
       icon: 'back',
       label: 'Voltar',
       onChoose: () => (view === 'controller' ? leaveSubView() : openSubView('controller')),
     });
+    if (!dev && p.device !== 'keys') {
+      htmlParts.push('<div class="empty-hint">Este controle foi desconectado. Conecte um controle para configurar ou testar.</div>');
+      return;
+    }
     if (view === 'padTypes' || view === 'padDevices') {
       const types = [
         'Pro Controller',

@@ -47,6 +47,7 @@ function hotkeysFor(systemId, exe, overrides) {
 }
 
 let win = null, padwatch = null, log = () => {}, onQuit = () => {}, onPower = () => {}, onShelf = () => {}, getSound = () => null, getUi = () => ({}), shouldAutoPause = () => true;
+let onGuideCorner = () => {}; // [FORK] Guia abriu/fechou (libera/trava arrastar e redimensionar o PiP)
 let onClosed = () => {}; // [FORK] Guia fechou (modo dos analógicos do ROG Ally)
 let session = null; // { meta, keys, startedAt, open, paused, pauseMethod }
 let shelf = null;   // the shelf version of the menu while it's open: { open: true }
@@ -62,7 +63,7 @@ function uiExtras() { let u = {}; try { u = getUi() || {}; } catch {} return { c
 function ninExtras() { let u = {}; try { u = getUi() || {}; } catch {}
   if (!(padwatch && typeof padwatch.homeFromNintendo === 'function' && padwatch.homeFromNintendo())) return {};
   return u.confirmButton !== 'a' && u.confirmButton !== 'b' ? { confirmButton: 'b', glyphs: 'nintendo' } : { glyphs: 'nintendo' }; }
-function init(opts) { if (opts.getWin) getMainWin = opts.getWin; if (opts.getSound) getSound = opts.getSound; if (opts.getUi) getUi = opts.getUi; if (opts.shouldAutoPause) shouldAutoPause = opts.shouldAutoPause; padwatch = opts.padwatch; log = opts.log || log; onQuit = opts.onQuit || onQuit; onPower = opts.onPower || onPower; onShelf = opts.onShelf || onShelf; onClosed = opts.onClosed || onClosed; /* [FORK] */ hookWake(); }
+function init(opts) { if (opts.getWin) getMainWin = opts.getWin; if (opts.getSound) getSound = opts.getSound; if (opts.getUi) getUi = opts.getUi; if (opts.shouldAutoPause) shouldAutoPause = opts.shouldAutoPause; padwatch = opts.padwatch; log = opts.log || log; onQuit = opts.onQuit || onQuit; onPower = opts.onPower || onPower; onShelf = opts.onShelf || onShelf; onGuideCorner = opts.onGuideCorner || onGuideCorner; onClosed = opts.onClosed || onClosed; /* [FORK] */ hookWake(); }
 // (Electron's power events only once the app is ready)
 let wakeHooked = false;
 function hookWake() { if (wakeHooked) return; wakeHooked = true; try { const { app, powerMonitor } = require('electron'); if (powerMonitor && app && typeof app.whenReady === 'function') app.whenReady().then(() => powerMonitor.on('resume', woke)).catch(() => {}); } catch {} }
@@ -156,6 +157,7 @@ async function open() {
   const s = session;
   // the menu comes up straight away; pausing happens alongside (it used to wait for the pause key first)
   padwatch.setMenu(true); showWin(); mouse(true); s.shownAt = Date.now(); if (overApp()) takeFocus();
+  onGuideCorner(true); // [FORK]
   const send = () => win && !win.isDestroyed() && session === s && win.webContents.send('home:open', { inGame: true, title: m.title, system: m.systemName, cover: m.cover, accent: m.accent, glyphs: m.glyphs, layout: m.layout,
     emuKind: s.kind, emuName: emuHotkeys.labelOf(s.kind), // [FORK] emulador ativo
     startedAt: s.startedAt, actions: actionsFor(k), power: ['sleep', 'restart', 'shutdown'], canSave: !!k.save, slot: k.slot || 0, paused: s.paused, sound: getSound() || undefined, ...achOf(s), ...uiExtras(), ...ninExtras() });
@@ -286,6 +288,7 @@ function holdFocus(me) {
 function openShelf(info, over) { // [FORK] over: a janela da frente (número), que recebe o foco de volta
   if (session || shelf) return false;
   shelf = { open: true, shownAt: Date.now(), over }; padwatch.setMenu(true); showWin(); mouse(true); if (over) holdFocus(shelf);
+  onGuideCorner(true); // [FORK]
   const send = () => win && win.webContents.send('home:open', Object.assign({ inGame: false, actions: ['shelfhome', 'museum', 'settings', 'power'], power: ['sleep', 'restart', 'shutdown', 'quitapp'] }, uiExtras(), info || {}));
   if (win.webContents.isLoading()) win.webContents.once('did-finish-load', send); else send();
   log('home menu: open on the shelf'); return true;
@@ -300,11 +303,12 @@ function backToGame(hwnd, action) {
   return true;
 }
 async function act(action) {
-  if (shelf && !(session && session.open)) { const over = shelf.over; shelf = null; padwatch.setMenu(false); hideWinSoon(260); log('home menu (shelf):', action); if (!over || !backToGame(over, action)) onShelf(action); onClosed(); /* [FORK] */ return; }
+  if (shelf && !(session && session.open)) { const over = shelf.over; shelf = null; padwatch.setMenu(false); hideWinSoon(260); log('home menu (shelf):', action); if (!over || !backToGame(over, action)) onShelf(action); onClosed(); onGuideCorner(false); /* [FORK] */ return; }
   setTimeout(() => { if (!isOpen()) mouse(false); }, 180);
   if (!session || !session.open) { mouse(false); return; }
   session.open = false; padwatch.setMenu(false); mouse(false);
   onClosed(); // [FORK]
+  onGuideCorner(false);
   try { if (win && !win.isDestroyed()) win.setFocusable(false); } catch {}
   const k = session.keys, keys = [];
   const resumeSuspendedIfNeeded = async () => {
