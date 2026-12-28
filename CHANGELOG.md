@@ -2,6 +2,19 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.44.0-nightling.4] - 2026-12-28
+
+## Orbitals Game v1.44.0-nightling.4
+
+### Novidades desta versão
+- Merge branch 'fix/video-audio-e-seek' into nightling
+- fix(i18n,css): traduz textos da modal de modo e respeita peso maximo 600
+- Merge branch 'fix/video-audio-e-seek' into nightling
+- ui(modo): refaz modal de troca de modo no padrao Obsidian e garante paridade Console/Desktop
+- ui(overlay): mantem HUD sempre com fundo escuro padrao e remove toggle transparente
+- ui(guide): remove contagem duplicada de conquistas na linha Ver conquistas
+- ui(guide): card de jogo estilo midia, janelas em acao unica e HUD transparente
+
 ## [1.44.0-nightling.3] - 2026-12-28
 
 ## Orbitals Game v1.44.0-nightling.3
