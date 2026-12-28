@@ -1488,6 +1488,16 @@
           });
         }
         corner.homeRow({ addRow, openSubView });
+        if (guideWindows) {
+          addRow({
+            id: 'windows-ingame',
+            icon: 'desktop',
+            label: 'Janelas abertas',
+            sub: 'Alternar ou fechar apps',
+            chevron: true,
+            onChoose: () => { openSubView('windows'); guideWindows.load(); }
+          });
+        }
 
         const gameTiles = withAlly([
           {
