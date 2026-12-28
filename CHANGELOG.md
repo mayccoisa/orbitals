@@ -2,6 +2,15 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.44.0-nightling.3] - 2026-12-28
+
+## Orbitals Game v1.44.0-nightling.3
+
+### Novidades desta versão
+- Merge branch 'fix/video-audio-e-seek' into nightling
+- feat: segura tela de abertura do Switch no Ryujinx até shaders e áudio ficarem prontos com feedback ao vivo
+- feat: Bloco 1 e 2 (auto-cursor, volume do jogo, janelas abertas, energia em downloads, HUD transparente e Tela/Energia/Lossless)
+
 ## [1.44.0-nightling.2] - 2026-12-28
 
 ## Orbitals Game v1.44.0-nightling.2
