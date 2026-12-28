@@ -580,18 +580,6 @@
     }
   }
 
-  async function toggleFpsOverlayBg() {
-    if (!guideApi || !guideApi.fpsToggleBg) return;
-    try {
-      const res = await guideApi.fpsToggleBg();
-      applyFpsOverlayState(res);
-      cue('tick', { dir: 1 });
-      showToast(sys.fpsOverlay.opaqueBg === false ? 'Overlay: fundo transparente' : 'Overlay: cartão escuro');
-      render();
-    } catch {
-      showToast('Não foi possível alterar o fundo do overlay');
-    }
-  }
 
   const GUIDE_HOTKEY_PRESETS = ['Alt+G', 'Ctrl+Shift+G', 'Ctrl+Alt+G', 'F9', 'F13', 'off'];
   async function cycleGuideHotkey() {
@@ -2329,15 +2317,6 @@
           stateText: posShort[ov.position] || 'Sup. Esq',
           title: 'Alternar o canto da tela',
           onChoose: () => cycleFpsOverlayPosition()
-        },
-        {
-          id: 'perf-overlay-bg',
-          icon: 'fps',
-          label: 'Fundo',
-          stateText: ov.opaqueBg === false ? 'Transparente' : 'Cartão',
-          active: ov.opaqueBg === false,
-          title: 'Alternar entre fundo transparente com contorno ou cartão escuro',
-          onChoose: () => toggleFpsOverlayBg()
         }
       ], 2);
       if (guideDisplayPower) {
