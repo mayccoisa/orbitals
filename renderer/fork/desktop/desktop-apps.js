@@ -97,6 +97,19 @@
   }
 
   // ---- Camada de app web aberto por cima da janela ----
+  function webBarHtml(a) {
+    return `<div class="fkda-web-bar">
+      <div class="fkda-web-bar-left">
+        <button type="button" class="fkda-btn fkda-web-bar-btn" data-dweb="back">← ${t('Voltar')}</button>
+        <span class="fkda-web-bar-title">${esc(a.name)}</span>
+      </div>
+      <div class="fkda-web-bar-acts">
+        ${a.corner ? `<button type="button" class="fkda-btn fkda-web-bar-btn" data-dweb="corner">${t('Vídeo no canto')}</button>` : ''}
+        <button type="button" class="fkda-btn fkda-web-bar-btn" data-dweb="back">${t('Fechar')}</button>
+      </div>
+    </div>`;
+  }
+
   function webBoxHtml(a, state, msg) {
     const ico = ART[a.id] || ART.program;
     const acts = state === 'error'
@@ -104,7 +117,7 @@
       : state === 'note'
         ? `<div class="fkda-web-acts"><button type="button" class="fkda-btn primary" data-dweb="force">${t('Abrir assim mesmo')}</button><button type="button" class="fkda-btn" data-dweb="back">${t('Voltar')}</button></div>`
         : `<div class="fkda-web-acts">${a.corner ? `<button type="button" class="fkda-btn" data-dweb="corner">${t('Vídeo no canto')}</button>` : ''}<button type="button" class="fkda-btn" data-dweb="back">${t('Fechar (Esc)')}</button></div>`;
-    return `<div class="fkda-web-box"><div class="fkda-ico">${ico}</div><h2>${esc(a.name)}</h2><p role="status">${esc(msg || t('Abrindo…'))}</p>${acts}</div>`;
+    return `${webBarHtml(a)}<div class="fkda-web-stage"><div class="fkda-web-box"><div class="fkda-ico">${ico}</div><h2>${esc(a.name)}</h2><p role="status">${esc(msg || t('Abrindo…'))}</p>${acts}</div></div>`;
   }
 
   function leaveWeb() {
@@ -159,7 +172,7 @@
       me.el.innerHTML = webBoxHtml(me.app, 'error', t('Apps na tela indisponíveis neste ambiente.'));
       return;
     }
-    Promise.resolve(f.webOpen(me.app.id, !!force, me.url)).then(r => {
+    Promise.resolve(f.webOpen(me.app.id, !!force, me.url, true)).then(r => {
       if (web === me && !(r && r.ok) && !(r && r.closed)) {
         me.state = 'error';
         me.el.innerHTML = webBoxHtml(me.app, 'error', (r && r.error) || t('Não abriu. Confira a internet e tente de novo.'));
@@ -172,6 +185,25 @@
     });
   }
 
+  async function answerWeb(q) {
+    const me = web;
+    const f = api();
+    if (!me || !q) return;
+    if (typeof f.webVisible === 'function') Promise.resolve(f.webVisible(false)).catch(() => {});
+    let yes = false;
+    try {
+      if (root.FORK_CONFIRM && typeof root.FORK_CONFIRM.ask === 'function') {
+        const size = q.bytes && root.FORK_FILES_RULES ? root.FORK_FILES_RULES.fmtSize(q.bytes) : '';
+        yes = q.kind === 'baixar'
+          ? await root.FORK_CONFIRM.ask({ title: t('Baixar este arquivo?'), item: q.text, text: [q.from, size].filter(Boolean).join(' · '), note: t('Ele vai para a pasta Downloads. Baixe só de sites em que você confia.'), action: t('Baixar'), danger: false })
+          : await root.FORK_CONFIRM.ask({ title: t('A página pergunta'), text: q.text, action: t('Confirmar'), danger: false });
+      }
+    } finally {
+      if (web === me && typeof f.webVisible === 'function') Promise.resolve(f.webVisible(true)).catch(() => {});
+    }
+    if (web === me && typeof f.webAnswer === 'function') f.webAnswer(q.n, yes);
+  }
+
   function onWebChanged(p) {
     if (!web || !p || p.id !== web.app.id) return;
     if (p.state === 'closed' || p.state === 'corner') leaveWeb();
@@ -181,6 +213,8 @@
     } else if (p.state === 'note') {
       web.state = 'note';
       web.el.innerHTML = webBoxHtml(web.app, 'note', p.message);
+    } else if (p.state === 'ask') {
+      answerWeb(p.ask || {});
     } else if (p.state === 'ready') {
       web.state = 'ready';
     }
@@ -467,7 +501,8 @@
 
   function mount(host, ctx, opts = {}) {
     const prev = saved;
-    unmount(false);
+    const keepWeb = !!web;
+    unmount(keepWeb);
     const list = R() ? R().tiles(ctx && ctx.getShelves ? ctx.getShelves() : [], os()) : [];
     st = {
       host, ctx, opts,
@@ -496,7 +531,7 @@
   function unmount(keep = false) {
     if (keep && st) saved = { view: st.view, musicTab: st.musicTab || '', filter: st.filter || 'all', filesPath: st.filesPath || '' };
     else saved = null;
-    closeWeb();
+    if (!keep) closeWeb();
     if (offWeb) { try { offWeb(); } catch (e) { console.warn('[fork:desktop-apps] offWeb:', e.message); } offWeb = null; }
     if (st) {
       if (st.view === 'music' && root.FORK_MUSIC_HUB && root.FORK_MUSIC_HUB.unmount) {
@@ -511,5 +546,9 @@
     return !!(st && st.host === host && host && host.isConnected);
   }
 
-  root.FORK_DESKTOP_APPS = { mount, unmount, isMountedIn, categoryOf, fmtDur };
+  function hasActiveWeb() {
+    return !!web;
+  }
+
+  root.FORK_DESKTOP_APPS = { mount, unmount, isMountedIn, hasActiveWeb, categoryOf, fmtDur };
 })(typeof window !== 'undefined' ? window : globalThis);

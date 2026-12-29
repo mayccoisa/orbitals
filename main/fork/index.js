@@ -2429,7 +2429,7 @@ function registerIpc() {
   handle('fork:webgames:update', o => webGames.update({ id: str(obj(o).id, 24), ...(typeof obj(o).title === 'string' ? { title: str(o.title, 200) } : {}), ...(typeof obj(o).url === 'string' ? { url: str(o.url, 2001) } : {}) }));
   handle('fork:webgames:paste', o => webGames.paste(str(obj(o).id, 24)));
   handle('fork:webgames:remove', o => webGames.remove(str(obj(o).id, 24)));
-  handle('fork:web:open', o => webApps.open({ id: str(obj(o).id, 24), force: obj(o).force === true, url: str(obj(o).url, 2000) }));
+  handle('fork:web:open', o => webApps.open({ id: str(obj(o).id, 24), force: obj(o).force === true, url: str(obj(o).url, 2000), ...(obj(o).desktop === true ? { desktop: true } : {}) }));
   handle('fork:web:corner', () => webApps.toCorner());
   handle('guide:corner', o => { // sem página aberta, só carrega o módulo quando pedem para abrir direto no canto
     const { action, value } = obj(o);

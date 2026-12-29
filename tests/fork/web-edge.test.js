@@ -214,6 +214,19 @@ test('favoritos e últimas páginas: gravam, sobrevivem a arquivo ruim e guardam
   } finally { fs.rmSync(dataDir, { recursive: true, force: true }); }
 });
 
+test('modo Desktop: YouTube Music abre com foco/teclado nativo sem devolver foco ao clicar em campo de texto', async () => {
+  const b = bancada({ respostas: { pageTapped: true, pageField: { label: 'E-mail ou telefone', value: '', password: false, submit: true } } });
+  const p = await b.abre({ id: 'ytmusic', desktop: true });
+  assert.equal(p.args[5], 'desktop');
+  p.cmds.length = 0;
+  const evBefore = b.eventos.length;
+  p.diz('foco');
+  await new Promise(r => setTimeout(r, 320));
+  assert.ok(!p.cmds.some(c => c[0] === 'devolve'), 'no Modo Desktop não pode roubar o foco do teclado ao clicar no e-mail');
+  assert.equal(b.eventos.length, evBefore, 'no Modo Desktop não dispara overlay de edição virtual ao clicar');
+  b.web.close();
+});
+
 test('o auxiliar compila neste Windows com o pacote da Microsoft, uma vez só', { skip: process.platform !== 'win32' }, async () => {
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'fork-edge-'));
   try {

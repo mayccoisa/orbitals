@@ -18,13 +18,14 @@ static class Program {
     for (int i = 0; i < p.Length; i++) p[i] = (p[i] ?? "").Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ');
     lock (saida) { try { saida.Write(string.Join("\t", p) + "\n"); saida.Flush(); } catch (IOException) { Environment.Exit(0); } }
   }
-  // dono (HWND), pasta de dados, perfil, idioma, endereços aceitos ("*" = navegador)
+  // dono (HWND), pasta de dados, perfil, idioma, endereços aceitos ("*" = navegador), modo opcional ("desktop")
   [STAThread] static int Main(string[] a) {
     saida = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false));
     if (a.Length < 5) return 2;
     try { SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch (EntryPointNotFoundException) { }
     try { CoreWebView2Environment.GetAvailableBrowserVersionString(); } catch (Exception) { Diz("erro", "sem-webview2"); return 3; }
-    Application.Run(new Janela(new IntPtr(long.Parse(a[0])), a[1], a[2], a[3], a[4]));
+    bool desktop = a.Length >= 6 && a[5] == "desktop";
+    Application.Run(new Janela(new IntPtr(long.Parse(a[0])), a[1], a[2], a[3], a[4], desktop));
     return 0;
   }
 }
@@ -37,10 +38,12 @@ class Janela : Form {
   [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
   [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr dep, int x, int y, int w, int a, uint f);
+  [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr h);
 
   readonly IntPtr dono;
   readonly string pasta, perfil, idioma;
   readonly string[] hosts;
+  readonly bool modoDesktop;
   readonly Dictionary<string, Action<bool>> perguntas = new Dictionary<string, Action<bool>>();
   CoreWebView2Controller ctl;
   CoreWebView2 web;
@@ -48,19 +51,21 @@ class Janela : Form {
   int seq, baixando, confirmou;
   Rectangle atual;
 
-  public Janela(IntPtr dono, string pasta, string perfil, string idioma, string hosts) {
-    this.dono = dono; this.pasta = pasta; this.perfil = perfil; this.idioma = idioma; this.hosts = hosts.Split(',');
+  public Janela(IntPtr dono, string pasta, string perfil, string idioma, string hosts, bool modoDesktop) {
+    this.dono = dono; this.pasta = pasta; this.perfil = perfil; this.idioma = idioma; this.hosts = hosts.Split(','); this.modoDesktop = modoDesktop;
     FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual;
     BackColor = Color.FromArgb(13, 14, 17); Text = "Orbitals Game"; AutoScaleMode = AutoScaleMode.None;
   }
-  protected override bool ShowWithoutActivation { get { return true; } }
+  protected override bool ShowWithoutActivation { get { return !modoDesktop; } }
   protected override CreateParams CreateParams {
-    get { // popup com dono: fica sempre por cima do Orbitals, some com ele e nunca toma o foco sozinha
-      var p = base.CreateParams; p.Parent = dono; p.Style = unchecked((int)0x80000000); p.ExStyle |= 0x08000000 | 0x80; return p;
+    get { // popup com dono: fica sempre por cima do Orbitals, some com ele; no Console nunca toma foco, no Desktop aceita teclado físico
+      var p = base.CreateParams; p.Parent = dono; p.Style = unchecked((int)0x80000000);
+      p.ExStyle |= modoDesktop ? 0x80 : (0x08000000 | 0x80);
+      return p;
     }
   }
   protected override void WndProc(ref Message m) {
-    if (m.Msg == 0x21) { m.Result = new IntPtr(3); return; } // WM_MOUSEACTIVATE: MA_NOACTIVATE
+    if (!modoDesktop && m.Msg == 0x21) { m.Result = new IntPtr(3); return; } // WM_MOUSEACTIVATE: MA_NOACTIVATE (só no Console)
     base.WndProc(ref m);
   }
   protected override void SetVisibleCore(bool v) {
@@ -103,8 +108,8 @@ class Janela : Form {
     ctl.DefaultBackgroundColor = hosts[0] == "*" ? Color.White : BackColor; // site sem cor de fundo conta com o branco
     ctl.GotFocus += delegate { Program.Diz("foco"); };
     var s = web.Settings;
-    s.AreDevToolsEnabled = false; s.AreDefaultContextMenusEnabled = false; s.IsStatusBarEnabled = false; s.IsZoomControlEnabled = false;
-    s.AreBrowserAcceleratorKeysEnabled = false; s.AreHostObjectsAllowed = false; s.IsWebMessageEnabled = false; s.AreDefaultScriptDialogsEnabled = false;
+    s.AreDevToolsEnabled = false; s.AreDefaultContextMenusEnabled = modoDesktop; s.IsStatusBarEnabled = false; s.IsZoomControlEnabled = false;
+    s.AreBrowserAcceleratorKeysEnabled = modoDesktop; s.AreHostObjectsAllowed = false; s.IsWebMessageEnabled = false; s.AreDefaultScriptDialogsEnabled = false;
     s.IsPasswordAutosaveEnabled = false; s.IsGeneralAutofillEnabled = false; s.IsSwipeNavigationEnabled = false; s.IsPinchZoomEnabled = false;
     web.NavigationStarting += delegate(object o, CoreWebView2NavigationStartingEventArgs e) {
       if (!Aceita(e.Uri)) { e.Cancel = true; Program.Diz("barrado"); } else { confirmou = 0; Program.Diz("indo"); }
@@ -175,7 +180,14 @@ class Janela : Form {
     if (!IsWindow(dono)) { Close(); return; }
     RECT r; var p = new POINT();
     if (!GetClientRect(dono, out r) || !ClientToScreen(dono, ref p) || r.R < 2 || r.B < 2) return; // minimizada
-    var novo = new Rectangle(p.X, p.Y, r.R, r.B);
+    int topo = 0;
+    if (modoDesktop) {
+      uint dpi = 96;
+      try { dpi = GetDpiForWindow(dono); } catch (EntryPointNotFoundException) { }
+      if (dpi < 96) dpi = 96;
+      topo = (int)Math.Round(44.0 * dpi / 96.0);
+    }
+    var novo = new Rectangle(p.X, p.Y + topo, r.R, Math.Max(1, r.B - topo));
     if (novo == atual) return;
     atual = novo;
     SetWindowPos(Handle, IntPtr.Zero, novo.X, novo.Y, novo.Width, novo.Height, 0x0010 | 0x0004); // sem ativar, sem mudar a ordem
@@ -204,11 +216,12 @@ class Janela : Form {
           querVer = c[1] == "1";
           if (querVer) { atual = Rectangle.Empty; Encaixa(); }
           Visible = querVer;
+          if (querVer && modoDesktop) { Activate(); if (ctl != null) ctl.MoveFocus(CoreWebView2MoveFocusReason.Programmatic); }
           break;
         case "volta": web.GoBack(); break;
         case "avanca": web.GoForward(); break;
         case "recarrega": web.Reload(); break;
-        case "devolve": SetForegroundWindow(dono); break;
+        case "devolve": if (!modoDesktop) SetForegroundWindow(dono); break;
         case "responde": Action<bool> r; if (perguntas.TryGetValue(c[1], out r)) { perguntas.Remove(c[1]); r(c[2] == "1"); } break;
         case "limpa": await web.Profile.ClearBrowsingDataAsync(); Program.Diz("r", c[1], "{}"); break;
         case "sai": // download andando: a página some e a janela espera ele acabar

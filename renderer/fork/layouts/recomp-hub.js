@@ -2020,6 +2020,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
   }
   function drawAll() {
     if (!root || !ctx) return;
+    if (state.tab === 'apps' && window.FORK_DESKTOP_APPS && window.FORK_DESKTOP_APPS.hasActiveWeb && window.FORK_DESKTOP_APPS.hasActiveWeb()) return;
     const all = allGamesFlat();
     root.innerHTML = `
       <div class="rc-shell">

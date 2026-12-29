@@ -566,7 +566,7 @@ contextBridge.exposeInMainWorld('boxshelf', {
     filesCancel: id => call('fork:files:cancel', { id }),
     filesStatus: () => call('fork:files:status'),
     onFilesProgress: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:filesProgress', h); return () => ipcRenderer.removeListener('fork:filesProgress', h); },
-    webOpen: (id, force, url) => call('fork:web:open', { id, force: !!force, url: url || '' }),
+    webOpen: (id, force, url, desktop) => call('fork:web:open', desktop ? { id, force: !!force, url: url || '', desktop: true } : { id, force: !!force, url: url || '' }),
     webCorner: () => call('fork:web:corner'),
     webVisible: on => call('fork:web:visible', { on: !!on }),
     webKey: key => call('fork:web:key', { key }),
