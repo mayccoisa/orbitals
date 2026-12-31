@@ -1,14 +1,16 @@
 'use strict';
 // [FORK] Assistente IA local via Ollama (100% offline/local ou rede doméstica).
 // Recursos:
-// - Descoberta de modelos instalados (/api/tags) e uso atual de VRAM (/api/ps)
+// - Descoberta de modelos instalados (/api/tags), uso atual de VRAM (/api/ps) e auto-start local
 // - Recomendação automática de modelo pela VRAM da GPU do PC
 // - Download de modelos com barra de progresso (/api/pull) e cancelamento
 // - Guarda de VRAM para jogos: descarrega o modelo da GPU (keep_alive: 0) ao abrir jogo
-// - Chat gamer com streaming (/api/chat), contexto do jogo/biblioteca e modo rápido
+// - Chat gamer com streaming (/api/chat), ações reais do Orbitals (tool calling: Recomp, VRAM)
+// - Ditado por voz nativo do Windows (Win+H) e preferência de leitura em voz alta (TTS)
 
+const fs = require('fs');
 const path = require('path');
-const { execFile } = require('child_process');
+const { execFile, spawn } = require('child_process');
 const fsx = require('./util/fsx');
 
 const DEFAULT_HOST = 'http://127.0.0.1:11434';
@@ -19,10 +21,51 @@ const MAX_HISTORY_MSGS = 12;
 const MODEL_CATALOG = [
   { name: 'qwen3:1.7b', label: 'Qwen 3 1.7B', gb: 1.4, vramMb: 2400, note: 'Ultraleve — roda até só no processador ou 3 GB de VRAM.' },
   { name: 'qwen2.5:3b', label: 'Qwen 2.5 3B', gb: 1.9, vramMb: 3400, note: 'Leve e rápido — bom para GPUs de 4 GB.' },
-  { name: 'gemma3:4b', label: 'Gemma 3 4B', gb: 3.3, vramMb: 5200, note: 'Equilibrado e bom em português — ideal para 6 GB de VRAM.' },
-  { name: 'llama3.1:8b', label: 'Llama 3.1 8B', gb: 4.9, vramMb: 7400, note: 'Muito capaz em dicas de jogos — ideal para 8 GB de VRAM.' },
-  { name: 'gemma3:12b', label: 'Gemma 3 12B', gb: 8.1, vramMb: 10500, note: 'Excelente em português e contexto — ideal para 12 GB de VRAM.' },
-  { name: 'gemma3:27b', label: 'Gemma 3 27B', gb: 17.0, vramMb: 21000, note: 'Máxima qualidade local — para GPUs de 24 GB de VRAM.' }
+  { name: 'gemma4:e2b', label: 'Gemma 4 E2B', gb: 4.3, vramMb: 5400, note: 'Rápido e equilibrado — ideal para 6 GB de VRAM.' },
+  { name: 'gemma4:e4b', label: 'Gemma 4 E4B', gb: 6.1, vramMb: 7600, note: 'Ótimo em português e ferramentas — ideal para 8 GB de VRAM.' },
+  { name: 'gemma4:12b', label: 'Gemma 4 12B', gb: 8.1, vramMb: 10500, note: 'Excelente em português e ações — ideal para 12 GB de VRAM.' },
+  { name: 'gemma4:26b', label: 'Gemma 4 26B', gb: 16.0, vramMb: 20500, note: 'Máxima qualidade local — para GPUs de 24 GB de VRAM.' }
+];
+
+// Ferramentas nativas do Orbitals expostas para o Ollama via tool calling
+const ORBITALS_TOOLS = [
+  {
+    type: 'function',
+    function: {
+      name: 'recomp_list_updates',
+      description: 'Verifica e lista quais jogos de Recomp (recompilações) instalados no Orbitals têm atualização disponível no momento.',
+      parameters: { type: 'object', properties: {} }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'recomp_update',
+      description: 'Atualiza um jogo de Recomp no Orbitals. Use quando o usuário pedir para atualizar um jogo de recomp específico ou qualquer jogo de recomp pendente.',
+      parameters: {
+        type: 'object',
+        properties: {
+          query: { type: 'string', description: 'Nome aproximado ou ID do jogo de Recomp. Deixe vazio para atualizar o primeiro jogo de Recomp que tiver atualização pendente.' }
+        }
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'recomp_update_all',
+      description: 'Atualiza todos os jogos de Recomp que têm atualização pendente no Orbitals.',
+      parameters: { type: 'object', properties: {} }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'unload_vram',
+      description: 'Descarrega o modelo de IA da placa de vídeo para liberar VRAM.',
+      parameters: { type: 'object', properties: {} }
+    }
+  }
 ];
 
 function sanitizeHost(raw) {
@@ -92,8 +135,21 @@ function cleanConfig(raw = {}) {
     host: sanitizeHost(raw.host),
     model: String(raw.model || '').trim().slice(0, 120),
     gameMemoryPolicy: policy,
-    fastMode: raw.fastMode !== false
+    fastMode: raw.fastMode !== false,
+    voiceRead: raw.voiceRead === true
   };
+}
+
+function findLocalOllamaExe(env = process.env) {
+  if (process.platform !== 'win32') return 'ollama';
+  const candidates = [
+    env.LOCALAPPDATA ? path.join(env.LOCALAPPDATA, 'Programs', 'Ollama', 'ollama.exe') : '',
+    env.ProgramFiles ? path.join(env.ProgramFiles, 'Ollama', 'ollama.exe') : ''
+  ].filter(Boolean);
+  for (const c of candidates) {
+    try { if (fs.existsSync(c)) return c; } catch {}
+  }
+  return '';
 }
 
 function detectNvidiaVramMb() {
@@ -107,7 +163,32 @@ function detectNvidiaVramMb() {
   });
 }
 
-function buildSystemPrompt({ context = {}, fastMode = true, lang = 'pt' } = {}) {
+function triggerWindowsVoiceTyping() {
+  if (process.platform !== 'win32') return Promise.resolve({ ok: false, error: 'Ditado nativo disponível apenas no Windows.' });
+  const ps = [
+    'Add-Type -MemberDefinition "[DllImport(\\"user32.dll\\")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);" -Name WinKey -Namespace OrbitalsVoice -ErrorAction SilentlyContinue;',
+    '[OrbitalsVoice.WinKey]::keybd_event(0x5B, 0, 0, [UIntPtr]::Zero);',
+    '[OrbitalsVoice.WinKey]::keybd_event(0x48, 0, 0, [UIntPtr]::Zero);',
+    'Start-Sleep -Milliseconds 35;',
+    '[OrbitalsVoice.WinKey]::keybd_event(0x48, 0, 2, [UIntPtr]::Zero);',
+    '[OrbitalsVoice.WinKey]::keybd_event(0x5B, 0, 2, [UIntPtr]::Zero);'
+  ].join(' ');
+  return new Promise(resolve => {
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { windowsHide: true, timeout: 4000 }, err => {
+      resolve(err ? { ok: false, error: err.message } : { ok: true, mode: 'win-dictation' });
+    });
+  });
+}
+
+function parseFallbackActionTag(text) {
+  const m = /\[\[ACAO:([a-z0-9_]+)(?:\|([^\]]*))?\]\]/i.exec(String(text || ''));
+  if (!m) return null;
+  const name = m[1].toLowerCase();
+  const arg = (m[2] || '').trim();
+  return { name, args: arg ? { query: arg } : {} };
+}
+
+function buildSystemPrompt({ context = {}, fastMode = true, lang = 'pt', hasActions = false } = {}) {
   const en = String(lang || 'pt').toLowerCase().startsWith('en');
   const lines = en
     ? [
@@ -122,6 +203,12 @@ function buildSystemPrompt({ context = {}, fastMode = true, lang = 'pt' } = {}) 
           ? 'Responda sempre em português do Brasil, de forma curta e direta (2 a 6 linhas ou lista enxuta), sem spoilers a menos que peçam.'
           : 'Responda sempre em português do Brasil, de forma clara e útil, evitando spoilers não solicitados.'
       ];
+
+  if (hasActions) {
+    lines.push(en
+      ? 'You have tools to inspect and update Recomp games (recomp_list_updates, recomp_update, recomp_update_all) and free GPU VRAM (unload_vram). When the user asks to check or update a Recomp game, call the matching tool immediately.'
+      : 'Você tem ferramentas reais do Orbitals para ver e atualizar jogos de Recomp (recomp_list_updates, recomp_update, recomp_update_all) e liberar VRAM (unload_vram). Quando o usuário pedir para ver ou atualizar um jogo de Recomp, chame a ferramenta imediatamente.');
+  }
 
   if (context.inGame && context.gameTitle) {
     lines.push(en
@@ -149,6 +236,9 @@ function createOllamaAssistant({
   fetchImpl = globalThis.fetch,
   getVramMb = null,
   getContext = null,
+  runAction = null,
+  triggerVoice = triggerWindowsVoiceTyping,
+  spawnServer = null,
   getLang = () => 'pt',
   onChunk = () => {},
   onPullProgress = () => {},
@@ -241,6 +331,35 @@ function createOllamaAssistant({
     return { online: true, installed, loaded: loadedModels };
   }
 
+  async function startServer() {
+    await load();
+    const cur = await probeServer();
+    if (cur.online) return { ok: true, alreadyRunning: true, status: await getStatus() };
+    if (!isLocalHost(cfg.host)) return { ok: false, error: 'Só é possível iniciar automaticamente um Ollama neste PC.' };
+    try {
+      if (typeof spawnServer === 'function') {
+        await spawnServer();
+      } else {
+        const exe = findLocalOllamaExe();
+        if (!exe) return { ok: false, error: 'Ollama não encontrado neste PC. Instale em ollama.com.' };
+        const child = spawn(exe, ['serve'], { detached: true, windowsHide: true, stdio: 'ignore', env: process.env });
+        if (child && child.unref) child.unref();
+      }
+      for (let i = 0; i < 12; i++) {
+        await new Promise(r => setTimeout(r, 450));
+        const s = await probeServer();
+        if (s.online) return { ok: true, started: true, status: await getStatus() };
+      }
+      return { ok: false, error: 'O Ollama não respondeu a tempo.' };
+    } catch (e) {
+      return { ok: false, error: String((e && e.message) || 'Falha ao iniciar o Ollama.') };
+    }
+  }
+
+  async function triggerVoiceDictation() {
+    return triggerVoice();
+  }
+
   async function getStatus() {
     await load();
     const [server, vramMb] = await Promise.all([probeServer(), resolveVramMb()]);
@@ -253,6 +372,7 @@ function createOllamaAssistant({
       ok: true,
       online: server.online,
       localHost: isLocalHost(cfg.host),
+      localExeFound: isLocalHost(cfg.host) && !!findLocalOllamaExe(),
       config: { ...cfg },
       vramMb,
       loadedVramMb,
@@ -394,7 +514,7 @@ function createOllamaAssistant({
     } catch (e) {
       const aborted = e && (e.name === 'AbortError' || /abort/i.test(String(e.message)));
       progress.active = false;
-      progress.error = aborted ? 'Download cancelado.' : String(e && e.message || 'Falha ao baixar modelo.');
+      progress.error = aborted ? 'Download cancelado.' : String((e && e.message) || 'Falha ao baixar modelo.');
       progress.status = progress.error;
       onPullProgress({ ...progress });
       return { ok: false, error: progress.error };
@@ -439,16 +559,103 @@ function createOllamaAssistant({
     return (histories.get(String(scopeKey || 'hub')) || []).map(m => ({ ...m }));
   }
 
+  async function callOllamaChat({ model, messages, tools, keepAlive, controller, emitStream, reqId, scopeKey }) {
+    const body = {
+      model,
+      messages,
+      stream: true,
+      think: false,
+      keep_alive: keepAlive,
+      options: {
+        temperature: 0.5,
+        num_predict: cfg.fastMode ? 360 : 768
+      }
+    };
+    if (Array.isArray(tools) && tools.length) body.tools = tools;
+    const res = await fetchImpl(`${cfg.host}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: controller.signal
+    });
+    if (!res.ok) {
+      const errTxt = await res.text().catch(() => '');
+      // Modelos antigos que não aceitam `tools`: tenta novamente sem o campo tools
+      if (body.tools && /does not support tools|tool/i.test(errTxt)) {
+        return callOllamaChat({ model, messages, tools: null, keepAlive, controller, emitStream, reqId, scopeKey });
+      }
+      throw new Error(`HTTP ${res.status}${errTxt ? `: ${errTxt.slice(0, 140)}` : ''}`);
+    }
+    let answer = '';
+    let evalCount = 0;
+    let evalDurationNs = 0;
+    const toolCalls = [];
+
+    const handleLine = line => {
+      const t = String(line || '').trim();
+      if (!t) return;
+      let obj;
+      try { obj = JSON.parse(t); } catch { return; }
+      if (obj.error) throw new Error(String(obj.error));
+      const msg = obj.message || {};
+      if (Array.isArray(msg.tool_calls) && msg.tool_calls.length) {
+        for (const tc of msg.tool_calls) toolCalls.push(tc);
+      }
+      const delta = typeof msg.content === 'string' ? msg.content : '';
+      if (delta) {
+        answer += delta;
+        if (emitStream) onChunk({ requestId: reqId, scopeKey, delta, text: answer, done: false });
+      }
+      if (obj.done) {
+        evalCount = Number(obj.eval_count) || evalCount;
+        evalDurationNs = Number(obj.eval_duration) || evalDurationNs;
+      }
+    };
+
+    if (!res.body || typeof res.body.getReader !== 'function') {
+      const txt = await res.text();
+      for (const line of txt.split(/\r?\n/)) handleLine(line);
+    } else {
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = '';
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const lines = buf.split('\n');
+        buf = lines.pop() || '';
+        for (const line of lines) handleLine(line);
+      }
+      if (buf.trim()) handleLine(buf);
+    }
+    return { answer: answer.trim(), toolCalls, evalCount, evalDurationNs };
+  }
+
+  async function executeTool(name, args) {
+    if (name === 'unload_vram') return unloadModel('');
+    if (typeof runAction !== 'function') return { ok: false, error: 'Ações do Orbitals indisponíveis.' };
+    try {
+      return await runAction(name, args || {});
+    } catch (e) {
+      return { ok: false, error: String((e && e.message) || 'Falha ao executar ação.') };
+    }
+  }
+
   async function ask({ prompt, context = null, scopeKey = '', reset = false, requestId = '' } = {}) {
     await load();
     const userPrompt = String(prompt || '').trim();
-    if (!userPrompt) return { ok: false, error: 'Escreva uma pergunta.' };
+    if (!userPrompt) return { ok: false, error: 'Escreva ou fale uma pergunta.' };
     if (activeChat) {
       try { activeChat.controller.abort(); } catch {}
       activeChat = null;
     }
 
-    const server = await probeServer();
+    let server = await probeServer();
+    if (!server.online && isLocalHost(cfg.host) && findLocalOllamaExe()) {
+      const stStart = await startServer();
+      if (stStart.ok) server = await probeServer();
+    }
     if (!server.online) {
       return { ok: false, offline: true, error: 'Ollama não encontrado neste PC. Abra o Ollama (ollama.com) e tente de novo.' };
     }
@@ -466,7 +673,8 @@ function createOllamaAssistant({
     if (reset) histories.delete(key);
     const hist = histories.get(key) || [];
 
-    const sysPrompt = buildSystemPrompt({ context: mergedCtx, fastMode: cfg.fastMode, lang: getLang() });
+    const hasActions = typeof runAction === 'function';
+    const sysPrompt = buildSystemPrompt({ context: mergedCtx, fastMode: cfg.fastMode, lang: getLang(), hasActions });
     const messages = [
       { role: 'system', content: sysPrompt },
       ...hist.slice(-MAX_HISTORY_MSGS),
@@ -477,82 +685,81 @@ function createOllamaAssistant({
     const controller = new AbortController();
     activeChat = { requestId: reqId, controller };
     const startedAt = Date.now();
-    let answer = '';
-    let evalCount = 0;
-    let evalDurationNs = 0;
+    const keepAlive = mergedCtx.inGame || inGame ? '1m' : '5m';
+    const executedActions = [];
 
     try {
-      const body = {
+      const first = await callOllamaChat({
         model,
         messages,
-        stream: true,
-        think: false,
-        keep_alive: mergedCtx.inGame || inGame ? '1m' : '5m',
-        options: {
-          temperature: 0.6,
-          num_predict: cfg.fastMode ? 320 : 768
-        }
-      };
-      const res = await fetchImpl(`${cfg.host}/api/chat`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-        signal: controller.signal
+        tools: hasActions ? ORBITALS_TOOLS : null,
+        keepAlive,
+        controller,
+        emitStream: true,
+        reqId,
+        scopeKey: key
       });
-      if (!res.ok) {
-        const errTxt = await res.text().catch(() => '');
-        throw new Error(`HTTP ${res.status}${errTxt ? `: ${errTxt.slice(0, 140)}` : ''}`);
-      }
-      const handleLine = line => {
-        const t = String(line || '').trim();
-        if (!t) return;
-        let obj;
-        try { obj = JSON.parse(t); } catch { return; }
-        if (obj.error) throw new Error(String(obj.error));
-        const delta = (obj.message && typeof obj.message.content === 'string') ? obj.message.content : '';
-        if (delta) {
-          answer += delta;
-          onChunk({ requestId: reqId, scopeKey: key, delta, text: answer, done: false });
-        }
-        if (obj.done) {
-          evalCount = Number(obj.eval_count) || evalCount;
-          evalDurationNs = Number(obj.eval_duration) || evalDurationNs;
-        }
-      };
 
-      if (!res.body || typeof res.body.getReader !== 'function') {
-        const txt = await res.text();
-        for (const line of txt.split(/\r?\n/)) handleLine(line);
-      } else {
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        let buf = '';
-        while (true) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          buf += decoder.decode(value, { stream: true });
-          const lines = buf.split('\n');
-          buf = lines.pop() || '';
-          for (const line of lines) handleLine(line);
-        }
-        if (buf.trim()) handleLine(buf);
+      let finalAnswer = first.answer;
+      let evalCount = first.evalCount;
+      let evalDurationNs = first.evalDurationNs;
+
+      const pendingCalls = [];
+      for (const tc of first.toolCalls) {
+        const fn = tc && tc.function;
+        if (!fn || !fn.name) continue;
+        let args = fn.arguments || {};
+        if (typeof args === 'string') { try { args = JSON.parse(args); } catch { args = {}; } }
+        pendingCalls.push({ name: String(fn.name), args });
+      }
+      if (!pendingCalls.length && hasActions) {
+        const fb = parseFallbackActionTag(first.answer);
+        if (fb) pendingCalls.push(fb);
       }
 
-      answer = answer.trim();
-      onChunk({ requestId: reqId, scopeKey: key, delta: '', text: answer, done: true });
+      if (pendingCalls.length) {
+        const followMessages = [...messages];
+        if (first.toolCalls.length) {
+          followMessages.push({ role: 'assistant', content: first.answer || '', tool_calls: first.toolCalls });
+        }
+        for (const call of pendingCalls.slice(0, 3)) {
+          const result = await executeTool(call.name, call.args);
+          executedActions.push({ name: call.name, args: call.args, result });
+          followMessages.push({
+            role: 'tool',
+            name: call.name,
+            content: JSON.stringify(result || {})
+          });
+        }
+        const second = await callOllamaChat({
+          model,
+          messages: followMessages,
+          tools: null,
+          keepAlive,
+          controller,
+          emitStream: true,
+          reqId,
+          scopeKey: key
+        });
+        finalAnswer = second.answer || finalAnswer;
+        evalCount = second.evalCount || evalCount;
+        evalDurationNs = second.evalDurationNs || evalDurationNs;
+      }
 
-      const nextHist = [...hist, { role: 'user', content: userPrompt }, { role: 'assistant', content: answer }].slice(-MAX_HISTORY_MSGS);
+      onChunk({ requestId: reqId, scopeKey: key, delta: '', text: finalAnswer, done: true, executedActions });
+
+      const nextHist = [...hist, { role: 'user', content: userPrompt }, { role: 'assistant', content: finalAnswer }].slice(-MAX_HISTORY_MSGS);
       histories.set(key, nextHist);
 
       const durationMs = Date.now() - startedAt;
       const tokensPerSec = evalCount > 0 && evalDurationNs > 0
         ? Math.round((evalCount / (evalDurationNs / 1e9)) * 10) / 10
         : 0;
-      return { ok: true, requestId: reqId, scopeKey: key, model, answer, durationMs, tokensPerSec, history: nextHist };
+      return { ok: true, requestId: reqId, scopeKey: key, model, answer: finalAnswer, executedActions, durationMs, tokensPerSec, history: nextHist };
     } catch (e) {
       const aborted = e && (e.name === 'AbortError' || /abort/i.test(String(e.message)));
-      const error = aborted ? 'Resposta cancelada.' : String(e && e.message || 'Falha ao falar com o Ollama.');
-      onChunk({ requestId: reqId, scopeKey: key, delta: '', text: answer, done: true, error });
+      const error = aborted ? 'Resposta cancelada.' : String((e && e.message) || 'Falha ao falar com o Ollama.');
+      onChunk({ requestId: reqId, scopeKey: key, delta: '', text: '', done: true, error });
       return { ok: false, error };
     } finally {
       if (activeChat && activeChat.requestId === reqId) activeChat = null;
@@ -567,6 +774,8 @@ function createOllamaAssistant({
   return {
     getStatus,
     saveConfig,
+    startServer,
+    triggerVoiceDictation,
     ask,
     clearHistory,
     getHistory,
@@ -583,6 +792,7 @@ function createOllamaAssistant({
 module.exports = {
   DEFAULT_HOST,
   MODEL_CATALOG,
+  ORBITALS_TOOLS,
   sanitizeHost,
   isLocalHost,
   sameModelName,
@@ -590,6 +800,7 @@ module.exports = {
   recommendCatalog,
   pickBestInstalled,
   cleanConfig,
+  parseFallbackActionTag,
   buildSystemPrompt,
   createOllamaAssistant
 };

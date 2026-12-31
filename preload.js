@@ -626,6 +626,8 @@ contextBridge.exposeInMainWorld('boxshelf', {
     aiPull: model => call('fork:ai:pull', { model: String(model || '') }),
     aiCancelPull: () => call('fork:ai:cancelPull'),
     aiUnload: model => call('fork:ai:unload', { model: String(model || '') }),
+    aiStartServer: () => call('fork:ai:startServer'),
+    aiVoice: () => call('fork:ai:voice'),
     onAiChunk: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:aiChunk', h); return () => ipcRenderer.removeListener('fork:aiChunk', h); },
     onAiPullProgress: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:aiPullProgress', h); return () => ipcRenderer.removeListener('fork:aiPullProgress', h); }
   }

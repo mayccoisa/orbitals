@@ -10,6 +10,195 @@
   let st = null;
   let offChunk = null;
   let offPull = null;
+  let activeRec = null;
+
+  function cleanForSpeech(text) {
+    return String(text || '')
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/[*_`#>~]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 1200);
+  }
+
+  function hasTts() {
+    return !!(root.speechSynthesis && typeof root.SpeechSynthesisUtterance === 'function');
+  }
+
+  function stopSpeaking(redraw = false) {
+    if (hasTts()) {
+      try { root.speechSynthesis.cancel(); } catch {}
+    }
+    if (st && st.speakingIdx !== -1) {
+      st.speakingIdx = -1;
+      if (redraw) draw();
+    }
+  }
+
+  function speakText(text, idx) {
+    if (!hasTts()) return;
+    const clean = cleanForSpeech(text);
+    if (!clean) return;
+    if (st && st.speakingIdx === idx) {
+      stopSpeaking(true);
+      return;
+    }
+    stopSpeaking(false);
+    try {
+      const utt = new root.SpeechSynthesisUtterance(clean);
+      const voices = root.speechSynthesis.getVoices ? root.speechSynthesis.getVoices() : [];
+      const pt = voices.find(v => /pt[-_]?br/i.test(v.lang)) || voices.find(v => /^pt/i.test(v.lang));
+      if (pt) utt.voice = pt;
+      utt.lang = (pt && pt.lang) || 'pt-BR';
+      utt.rate = 1.06;
+      utt.onend = () => { if (st && st.speakingIdx === idx) { st.speakingIdx = -1; draw(); } };
+      utt.onerror = () => { if (st && st.speakingIdx === idx) { st.speakingIdx = -1; draw(); } };
+      if (st) st.speakingIdx = idx;
+      root.speechSynthesis.speak(utt);
+      draw();
+    } catch {}
+  }
+
+  function stopListening() {
+    if (activeRec) {
+      try { activeRec.stop(); } catch {}
+      activeRec = null;
+    }
+    if (st && st.listening) {
+      st.listening = false;
+      draw();
+    }
+  }
+
+  async function startVoiceInput() {
+    if (!st || st.asking) return;
+    if (st.listening) {
+      stopListening();
+      return;
+    }
+    const input = st.host && st.host.querySelector('#fkaiInput');
+    if (input) input.focus();
+
+    const triggerFallback = async () => {
+      const f = api();
+      if (input) input.focus();
+      if (typeof f.aiVoice === 'function') {
+        try {
+          const r = await f.aiVoice();
+          if (st) {
+            if (r && r.ok) st.notice = t('Ditado do Windows aberto — fale agora e aperte Enter para enviar.');
+            else st.error = (r && r.error) || t('Não foi possível abrir o ditado por voz.');
+            draw();
+          }
+          return;
+        } catch {}
+      }
+      if (st) {
+        st.error = t('Microfone indisponível neste dispositivo. Use Win+H para ditar.');
+        draw();
+      }
+    };
+
+    const SR = root.SpeechRecognition || root.webkitSpeechRecognition;
+    if (!SR) return triggerFallback();
+    try {
+      const rec = new SR();
+      activeRec = rec;
+      rec.lang = 'pt-BR';
+      rec.continuous = false;
+      rec.interimResults = true;
+      st.listening = true;
+      st.error = '';
+      st.notice = t('Ouvindo microfone… fale sua pergunta.');
+      draw();
+      let finalTxt = '';
+      rec.onresult = ev => {
+        let interim = '';
+        for (let i = ev.resultIndex; i < ev.results.length; i++) {
+          const chunk = ev.results[i][0] && ev.results[i][0].transcript ? ev.results[i][0].transcript : '';
+          if (ev.results[i].isFinal) finalTxt += chunk;
+          else interim += chunk;
+        }
+        const curInput = st && st.host && st.host.querySelector('#fkaiInput');
+        if (curInput) curInput.value = (finalTxt + interim).trim();
+      };
+      rec.onerror = () => {
+        activeRec = null;
+        if (st) {
+          st.listening = false;
+          st.notice = '';
+        }
+        triggerFallback();
+      };
+      rec.onend = () => {
+        const txt = finalTxt.trim();
+        activeRec = null;
+        if (!st) return;
+        st.listening = false;
+        st.notice = '';
+        draw();
+        if (txt) {
+          const curInput = st.host && st.host.querySelector('#fkaiInput');
+          if (curInput) curInput.value = '';
+          sendPrompt(txt);
+        }
+      };
+      rec.start();
+    } catch {
+      activeRec = null;
+      if (st) st.listening = false;
+      triggerFallback();
+    }
+  }
+
+  function actionSummary(act) {
+    if (!act) return '';
+    const r = act.result || {};
+    if (act.name === 'recomp_update') {
+      if (r.updated && r.game && r.game.title) return `${t('Recomp atualizado')}: ${r.game.title}${r.game.to ? ` (${r.game.to})` : ''}`;
+      return r.message || t('Recomp conferido');
+    }
+    if (act.name === 'recomp_list_updates') {
+      return `${t('Atualizações Recomp')}: ${Number(r.count) || 0}`;
+    }
+    if (act.name === 'recomp_update_all') {
+      return r.count ? `${t('Recomp atualizados')}: ${r.count}` : (r.message || t('Recomp conferido'));
+    }
+    if (act.name === 'unload_vram') return t('VRAM liberada');
+    return act.name;
+  }
+
+  async function startOllamaServer() {
+    if (!st || st.starting) return;
+    const f = api();
+    if (typeof f.aiStartServer !== 'function') return;
+    st.starting = true;
+    st.error = '';
+    st.notice = t('Iniciando Ollama local…');
+    draw();
+    try {
+      const r = await f.aiStartServer();
+      if (st) {
+        if (r && r.ok) {
+          st.status = r.status || st.status;
+          st.notice = t('Ollama iniciado e pronto.');
+        } else {
+          st.error = (r && r.error) || t('Não foi possível iniciar o Ollama.');
+          st.notice = '';
+        }
+      }
+    } catch (e) {
+      if (st) {
+        st.error = (e && e.message) || t('Não foi possível iniciar o Ollama.');
+        st.notice = '';
+      }
+    } finally {
+      if (st) {
+        st.starting = false;
+        await refreshStatus();
+      }
+    }
+  }
 
   function fmtGb(bytes) {
     const n = Number(bytes) || 0;
@@ -71,7 +260,10 @@
         if (last && last.role === 'assistant') {
           last.content = res.answer || last.content || '';
           last.pending = false;
+          last.actions = Array.isArray(res.executedActions) ? res.executedActions : [];
           last.meta = [res.model, res.tokensPerSec ? `${res.tokensPerSec} tok/s` : '', res.durationMs ? `${(res.durationMs / 1000).toFixed(1)}s` : ''].filter(Boolean).join(' · ');
+          const voiceOn = !!(st.status && st.status.config && st.status.config.voiceRead);
+          if (voiceOn && last.content) speakText(last.content, st.messages.length - 1);
         }
       } else {
         st.error = (res && res.error) || t('Não foi possível obter resposta do Ollama.');
@@ -174,6 +366,7 @@
     const usedVram = s.loadedVramMb ? `${(s.loadedVramMb / 1024).toFixed(1)} GB em uso` : t('GPU livre');
 
     const quick = [
+      t('Atualizar um jogo de Recomp'),
       t('O que jogar agora da minha biblioteca?'),
       t('Sugira 3 jogos curtos (até 30 min) da minha biblioteca'),
       t('Monte um plano para zerar meu backlog sem cansar')
@@ -189,6 +382,7 @@
           <div class="fkai-status-pill${online ? ' is-on' : ''}">
             <span class="fkai-dot"></span>
             <span>${st.loading && !st.status ? t('Verificando Ollama…') : (online ? `${t('Ollama online')} · ${esc(s.activeModel || t('sem modelo'))}` : t('Ollama offline'))}</span>
+            ${!online && s.localExeFound ? `<button type="button" class="fkai-btn-sm primary" data-ai-act="startServer"${st.starting ? ' disabled' : ''}>${st.starting ? t('Iniciando…') : t('Iniciar Ollama')}</button>` : ''}
             <button type="button" class="fkai-btn-sm" data-ai-act="refresh">${t('Atualizar')}</button>
           </div>
         </header>
@@ -207,11 +401,23 @@
             </div>
 
             <div class="fkai-messages" id="fkaiMessages">
-              ${st.messages.length ? st.messages.map(m => `
+              ${st.messages.length ? st.messages.map((m, idx) => `
                 <div class="fkai-msg ${m.role === 'user' ? 'is-user' : 'is-bot'}">
                   <div class="fkai-msg-role">${m.role === 'user' ? t('Você') : t('Assistente IA')}</div>
+                  ${Array.isArray(m.actions) && m.actions.length ? `
+                    <div class="fkai-msg-actions">
+                      ${m.actions.map(a => `<span class="fkai-act-pill">✓ ${esc(actionSummary(a))}</span>`).join('')}
+                    </div>
+                  ` : ''}
                   <div class="fkai-msg-body">${m.pending && !m.content ? t('Pensando localmente…') : esc(m.content)}</div>
-                  ${m.meta ? `<div class="fkai-msg-meta">${esc(m.meta)}</div>` : ''}
+                  ${(m.meta || (m.role === 'assistant' && m.content && !m.pending && hasTts())) ? `
+                    <div class="fkai-msg-foot">
+                      <span class="fkai-msg-meta">${esc(m.meta || '')}</span>
+                      ${m.role === 'assistant' && m.content && !m.pending && hasTts()
+                        ? `<button type="button" class="fkai-speak-btn${st.speakingIdx === idx ? ' is-on' : ''}" data-ai-speak="${idx}">${st.speakingIdx === idx ? t('Parar voz') : t('Ouvir')}</button>`
+                        : ''}
+                    </div>
+                  ` : ''}
                 </div>
               `).join('') : `
                 <div class="fkai-empty">
@@ -229,6 +435,7 @@
 
             <form class="fkai-compose" id="fkaiForm">
               <input type="text" class="fkai-input" id="fkaiInput" placeholder="${t('Pergunte sobre um jogo, conquista ou peça uma recomendação…')}" autocomplete="off" ${st.asking ? 'disabled' : ''}>
+              <button type="button" class="fkai-btn fkai-btn-voice${st.listening ? ' is-on' : ''}" data-ai-act="voice" ${st.asking ? 'disabled' : ''}>${st.listening ? t('Ouvindo…') : t('Falar')}</button>
               <button type="submit" class="fkai-btn primary" ${st.asking ? 'disabled' : ''}>${st.asking ? t('Respondendo…') : t('Enviar')}</button>
             </form>
           </section>
@@ -264,6 +471,11 @@
               <label class="fkai-toggle">
                 <input type="checkbox" id="fkaiFast"${cfg.fastMode !== false ? ' checked' : ''}>
                 <span>${t('Respostas rápidas (prompt curto e direto)')}</span>
+              </label>
+
+              <label class="fkai-toggle">
+                <input type="checkbox" id="fkaiVoiceRead"${cfg.voiceRead === true ? ' checked' : ''}>
+                <span>${t('Ler respostas em voz alta (voz local)')}</span>
               </label>
             </div>
 
@@ -333,6 +545,8 @@
       b.addEventListener('click', () => {
         const a = b.dataset.aiAct;
         if (a === 'refresh') refreshStatus();
+        else if (a === 'startServer') startOllamaServer();
+        else if (a === 'voice') startVoiceInput();
         else if (a === 'unload') unloadVram();
         else if (a === 'clear') clearChat();
         else if (a === 'cancelPull') cancelPull();
@@ -342,12 +556,21 @@
         }
       });
     });
+    st.host.querySelectorAll('[data-ai-speak]').forEach(b => {
+      b.addEventListener('click', () => {
+        const idx = Number(b.dataset.aiSpeak);
+        const msg = st && st.messages[idx];
+        if (msg && msg.content) speakText(msg.content, idx);
+      });
+    });
     const modelSel = st.host.querySelector('#fkaiModel');
     if (modelSel) modelSel.addEventListener('change', () => savePatch({ model: modelSel.value }));
     const polSel = st.host.querySelector('#fkaiPolicy');
     if (polSel) polSel.addEventListener('change', () => savePatch({ gameMemoryPolicy: polSel.value }));
     const fastChk = st.host.querySelector('#fkaiFast');
     if (fastChk) fastChk.addEventListener('change', () => savePatch({ fastMode: fastChk.checked }));
+    const voiceChk = st.host.querySelector('#fkaiVoiceRead');
+    if (voiceChk) voiceChk.addEventListener('change', () => savePatch({ voiceRead: voiceChk.checked }));
     st.host.querySelectorAll('[data-ai-pull]').forEach(b => {
       b.addEventListener('click', () => pullModel(b.dataset.aiPull));
     });
@@ -363,6 +586,9 @@
       status: null,
       loading: false,
       asking: false,
+      starting: false,
+      listening: false,
+      speakingIdx: -1,
       activeReqId: '',
       messages: [],
       pulling: null,
@@ -394,6 +620,8 @@
   }
 
   function unmount() {
+    stopListening();
+    stopSpeaking(false);
     if (offChunk) { try { offChunk(); } catch {} offChunk = null; }
     if (offPull) { try { offPull(); } catch {} offPull = null; }
     st = null;

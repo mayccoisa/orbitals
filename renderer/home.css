@@ -828,6 +828,57 @@ body.in-ach .blade-header {
   opacity: 0.55;
   cursor: default;
 }
+.g-ai-mic {
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.g-ai-mic.is-on {
+  border-color: rgba(248, 113, 113, 0.65);
+  background: rgba(248, 113, 113, 0.2);
+  color: #fecaca;
+}
+.g-ai-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.g-ai-act-pill {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(74, 222, 128, 0.14);
+  border: 1px solid rgba(74, 222, 128, 0.32);
+  color: #86efac;
+}
+.g-ai-reply-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 2px;
+}
+.g-ai-speak {
+  padding: 3px 9px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--ink);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.g-ai-speak.is-on {
+  background: #f3efe8;
+  color: #14151a;
+  border-color: #f3efe8;
+}
 .g-ai-reply {
   padding: 11px 13px;
   border-radius: 11px;

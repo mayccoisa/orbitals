@@ -19,8 +19,9 @@ function mkStreamResponse(lines, status = 200) {
 }
 
 test('ollama-ai: recomenda modelo certo pela VRAM e valida host local/remoto', () => {
-  assert.equal(ollama.recommendCatalog(12288).recommended, 'gemma3:12b');
-  assert.equal(ollama.recommendCatalog(8192).recommended, 'llama3.1:8b');
+  assert.equal(ollama.recommendCatalog(12288).recommended, 'gemma4:12b');
+  assert.equal(ollama.recommendCatalog(8192).recommended, 'gemma4:e4b');
+  assert.equal(ollama.recommendCatalog(6144).recommended, 'gemma4:e2b');
   assert.equal(ollama.recommendCatalog(4096).recommended, 'qwen2.5:3b');
   assert.equal(ollama.recommendCatalog(2048).recommended, 'qwen3:1.7b');
 
@@ -75,7 +76,7 @@ test('ollama-ai: chat com contexto do jogo, streaming, histórico e guarda de VR
     const st = await ai.getStatus();
     assert.equal(st.online, true);
     assert.equal(st.activeModel, 'gemma3:12b');
-    assert.equal(st.recommendedModel, 'gemma3:12b');
+    assert.equal(st.recommendedModel, 'gemma4:12b');
     assert.ok(st.loadedVramMb > 7000);
 
     // Pergunta durante um jogo: injeta contexto e pede keep_alive 1m
@@ -117,16 +118,98 @@ test('ollama-ai: chat com contexto do jogo, streaming, histórico e guarda de VR
   }
 });
 
+test('ollama-ai: tool calling atualiza jogo de Recomp, auto-start do Ollama e ditado por voz', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'orbitals-ollama-tools-'));
+  try {
+    let online = false;
+    let spawned = 0;
+    let chatTurn = 0;
+    let voiced = 0;
+    const ranActions = [];
+
+    const fetchMock = async (url) => {
+      if (!online) throw new Error('ECONNREFUSED');
+      if (url.endsWith('/api/tags')) {
+        return { ok: true, status: 200, async json() { return { models: [{ name: 'gemma4:12b', size: 8100000000 }] }; } };
+      }
+      if (url.endsWith('/api/ps')) {
+        return { ok: true, status: 200, async json() { return { models: [] }; } };
+      }
+      if (url.endsWith('/api/chat')) {
+        chatTurn++;
+        if (chatTurn === 1) {
+          return mkStreamResponse([
+            {
+              message: {
+                role: 'assistant',
+                content: '',
+                tool_calls: [{ function: { name: 'recomp_update', arguments: { query: 'Zelda' } } }]
+              },
+              done: true
+            }
+          ]);
+        }
+        return mkStreamResponse([
+          { message: { role: 'assistant', content: 'Pronto! Atualizei o Zelda 64 Recomp para a v1.2.2.' }, done: true }
+        ]);
+      }
+      return { ok: false, status: 404, async text() { return 'not found'; } };
+    };
+
+    const ai = ollama.createOllamaAssistant({
+      dataDir: tmp,
+      fetchImpl: fetchMock,
+      getVramMb: async () => 12288,
+      spawnServer: async () => { spawned++; online = true; },
+      triggerVoice: async () => { voiced++; return { ok: true, mode: 'win-dictation' }; },
+      runAction: async (name, args) => {
+        ranActions.push({ name, args });
+        return { ok: true, updated: true, game: { id: 'zelda64', title: 'Zelda 64 Recomp', from: '1.2.1', to: '1.2.2' } };
+      }
+    });
+
+    // Inicia servidor local quando offline
+    const stStart = await ai.startServer();
+    assert.equal(stStart.ok, true);
+    assert.equal(spawned, 1);
+
+    // Ditado por voz
+    const vr = await ai.triggerVoiceDictation();
+    assert.equal(vr.ok, true);
+    assert.equal(voiced, 1);
+
+    // Preferência de leitura em voz alta (TTS)
+    const cfgSt = await ai.saveConfig({ voiceRead: true });
+    assert.equal(cfgSt.config.voiceRead, true);
+
+    // Pergunta pedindo atualização de jogo Recomp dispara tool_calls -> runAction -> resposta final
+    const res = await ai.ask({ prompt: 'Atualiza o Zelda de recomp pra mim' });
+    assert.equal(res.ok, true);
+    assert.equal(ranActions.length, 1);
+    assert.equal(ranActions[0].name, 'recomp_update');
+    assert.equal(ranActions[0].args.query, 'Zelda');
+    assert.equal(res.executedActions.length, 1);
+    assert.match(res.answer, /Zelda 64 Recomp/);
+    ai.dispose();
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test('ollama-ai UI: Guia e Desktop montam atalhos rápidos, enviam perguntas e expõem botão na barra lateral', async () => {
   const guideAiMod = require('../../renderer/fork/guide/ai-assistant');
   const asked = [];
   let unloaded = 0;
+  let started = 0;
+  let voiced = 0;
   const ctrl = guideAiMod.create({
     api: {
-      aiStatus: async () => ({ online: true, activeModel: 'gemma3:12b', loadedVramMb: 6144 }),
+      aiStatus: async () => ({ online: true, activeModel: 'gemma4:12b', loadedVramMb: 6144 }),
       aiAsk: async o => { asked.push(o); return { ok: true, answer: 'Foque nos ataques carregados.' }; },
       aiClear: async () => ({ ok: true }),
-      aiUnload: async () => { unloaded++; return { ok: true, unloaded: ['gemma3:12b'] }; }
+      aiUnload: async () => { unloaded++; return { ok: true, unloaded: ['gemma4:12b'] }; },
+      aiStartServer: async () => { started++; return { ok: true }; },
+      aiVoice: async () => { voiced++; return { ok: true, mode: 'win-dictation' }; }
     },
     getInfo: () => ({ inGame: true, gameId: 'sw:metroid', title: 'Metroid Prime 4', system: 'Nintendo Switch' })
   });
@@ -148,6 +231,10 @@ test('ollama-ai UI: Guia e Desktop montam atalhos rápidos, enviam perguntas e e
   assert.equal(asked[0].context.gameTitle, 'Metroid Prime 4');
   await rows.find(r => r.id === 'ai-unload').onChoose();
   assert.equal(unloaded, 1);
+  await ctrl.startServer();
+  assert.equal(started, 1);
+  await ctrl.startVoice(null);
+  assert.equal(voiced, 1);
 
   const hub = fs.readFileSync(path.join(__dirname, '..', '..', 'renderer', 'fork', 'layouts', 'recomp-hub.js'), 'utf8');
   assert.ok(hub.includes("navBtn('ai', t('Assistente IA')"));

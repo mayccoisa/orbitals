@@ -2067,6 +2067,8 @@ function registerIpc() {
   handle('guide:aiAsk', o => ollamaAi.ask({ prompt: str(obj(o).prompt, 1500), context: obj(o).context && typeof obj(o).context === 'object' ? obj(o).context : null, scopeKey: str(obj(o).scopeKey, 120), reset: obj(o).reset === true, requestId: str(obj(o).requestId, 64) }));
   handle('guide:aiClear', o => ollamaAi.clearHistory(str(obj(o).scopeKey, 120)));
   handle('guide:aiUnload', o => ollamaAi.unloadModel(str(obj(o).model, 120)));
+  handle('guide:aiStartServer', () => ollamaAi.startServer());
+  handle('guide:aiVoice', () => ollamaAi.triggerVoiceDictation());
   handle('fork:ai:status', () => ollamaAi.getStatus());
   handle('fork:ai:config', o => ollamaAi.saveConfig(obj(o)));
   handle('fork:ai:ask', o => ollamaAi.ask({ prompt: str(obj(o).prompt, 1500), context: obj(o).context && typeof obj(o).context === 'object' ? obj(o).context : null, scopeKey: str(obj(o).scopeKey, 120), reset: obj(o).reset === true, requestId: str(obj(o).requestId, 64) }));
@@ -2074,6 +2076,8 @@ function registerIpc() {
   handle('fork:ai:pull', o => ollamaAi.pullModel(str(obj(o).model, 120)));
   handle('fork:ai:cancelPull', () => ollamaAi.cancelPull());
   handle('fork:ai:unload', o => ollamaAi.unloadModel(str(obj(o).model, 120)));
+  handle('fork:ai:startServer', () => ollamaAi.startServer());
+  handle('fork:ai:voice', () => ollamaAi.triggerVoiceDictation());
   handle('guide:fpsLegacyHotkey', () => homemenu.pulseGameForAction(() => guide.triggerFpsHotkey()));
   handle('guide:discordToggle', async () => {
     if (!discordHub) return { enabled: false };
@@ -3296,6 +3300,36 @@ function init(d) {
   ollamaAi = sobDemanda('ollama-ai', () => require('./ollama-ai').createOllamaAssistant({
     dataDir,
     getLang: () => ((d.getCfg && d.getCfg().ui && d.getCfg().ui.lang) || 'pt'),
+    runAction: async (name, args = {}) => {
+      const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+      if (name === 'recomp_list_updates') {
+        if (!recompUpdater) return { ok: false, error: 'Atualizador de Recomp indisponível.' };
+        if (recomp) await recomp.refresh().catch(() => {});
+        const pending = recompUpdater.pending().map(g => ({ id: g.id, title: g.title, version: g.version || g.tag || '', latest: g.latest || '' }));
+        return { ok: true, count: pending.length, pending };
+      }
+      if (name === 'recomp_update') {
+        if (!recompUpdater) return { ok: false, error: 'Atualizador de Recomp indisponível.' };
+        if (recomp) await recomp.refresh().catch(() => {});
+        const pending = recompUpdater.pending();
+        if (!pending.length) return { ok: true, updated: false, message: 'Todos os jogos de Recomp já estão atualizados.' };
+        const q = norm(args.query);
+        const chosen = q
+          ? (pending.find(g => norm(g.id) === q || norm(g.title).includes(q) || q.includes(norm(g.title))) || pending[0])
+          : pending[0];
+        const res = await recompUpdater.updateOne(chosen.id, {});
+        return { ok: true, updated: true, game: { id: chosen.id, title: chosen.title, from: chosen.version || chosen.tag || '', to: chosen.latest || '' }, result: res };
+      }
+      if (name === 'recomp_update_all') {
+        if (!recompUpdater) return { ok: false, error: 'Atualizador de Recomp indisponível.' };
+        if (recomp) await recomp.refresh().catch(() => {});
+        const pending = recompUpdater.pending();
+        if (!pending.length) return { ok: true, updated: 0, message: 'Nenhum jogo de Recomp tem atualização pendente.' };
+        const res = await recompUpdater.updateAll({});
+        return { ok: true, count: pending.length, games: pending.map(g => g.title), result: res };
+      }
+      return { ok: false, error: `Ação desconhecida: ${name}` };
+    },
     getContext: async reqCtx => {
       const ctxOut = {};
       if (reqCtx && reqCtx.inGame) {

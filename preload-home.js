@@ -56,6 +56,8 @@ contextBridge.exposeInMainWorld('home', {
     aiAsk: o => invoke('guide:aiAsk', o || {}),
     aiClear: scopeKey => invoke('guide:aiClear', { scopeKey: String(scopeKey || '') }),
     aiUnload: model => invoke('guide:aiUnload', { model: String(model || '') }),
+    aiStartServer: () => invoke('guide:aiStartServer'),
+    aiVoice: () => invoke('guide:aiVoice'),
     onAiChunk: fn => { const h = (e, d) => fn(d); ipcRenderer.on('guide:aiChunk', h); return () => ipcRenderer.removeListener('guide:aiChunk', h); },
     discordToggle: () => invoke('guide:discordToggle'),
     discordReconnect: () => invoke('guide:discordReconnect'),
