@@ -194,6 +194,7 @@ function batArgs(program, args) {
 function createRecompUpdater({
   recomp = null,
   recompManual = null,
+  quiver = null,
   dataDir = '',
   fetchFn = null,
   extract = null,
@@ -551,10 +552,92 @@ function createRecompUpdater({
 
   const wants = (game, opts) => (typeof opts.compile === 'boolean' ? opts.compile : !game.rebuild || game.rebuild.on);
 
+  async function updateQuiverGame(game) {
+    if (!fetchFn) throw new Error(t('Download indisponível.'));
+    if (!extract) throw new Error(t('Extração indisponível.'));
+    if (!quiver) throw new Error(t('Biblioteca de recompilações indisponível.'));
+
+    let releases = typeof quiver.releasesFor === 'function' ? quiver.releasesFor(game.id) : [];
+    if (!releases.length && typeof quiver.checkRemote === 'function') {
+      await quiver.checkRemote({ max: 10 }).catch(() => {});
+      releases = quiver.releasesFor(game.id);
+    }
+    const targetRel = releases.find(r => r.tag === game.latest) || releases[0];
+    if (!targetRel) throw new Error(t('Release não encontrada no cache.'));
+
+    const asset = pickAsset(targetRel.assets, game.asset);
+    if (!asset || !asset.url) throw new Error(t('A versão nova não veio em .zip para Windows, e o Orbitals só troca pacotes .zip.'));
+
+    const slug = game.id.replace(/[^a-z0-9_-]/gi, '').slice(0, 60) || 'quiver';
+    const zipTmp = path.join(dlDir || path.dirname(game.dir), `${slug}-${now()}.zip.tmp`);
+    const workDir = `${game.dir}.atualizando-${now()}`;
+    const backupDir = `${game.dir}.antes-${now()}`;
+    let swap = null;
+    let keepBackup = false;
+    activeAbort = new AbortController();
+
+    try {
+      emit({ phase: 'downloading', current: { id: game.id, title: game.title }, pct: 0, message: `Baixando ${asset.name}…` });
+      const t0 = now();
+      const dl = await downloadFile(fetchFn, asset.url, zipTmp, {
+        signal: activeAbort.signal,
+        onProgress: (pct, b) => emit({ phase: 'downloading', current: { id: game.id, title: game.title }, pct, bytesDone: b.done, bytesTotal: b.total, bytesPerSec: now() - t0 > 500 ? Math.round(b.done / ((now() - t0) / 1000)) : 0, message: `Baixando ${asset.name} (${pct}%)` })
+      });
+      activeAbort = null;
+
+      if (asset.digest && /^sha256:([a-f0-9]{64})$/i.test(asset.digest)) {
+        const expected = asset.digest.slice(7).toLowerCase();
+        if (dl.sha256.toLowerCase() !== expected) throw new Error(t('Falha na verificação SHA-256 do pacote baixado.'));
+      }
+      if (cancelFlag) throw new Error(t('Atualização cancelada.'));
+      if (typeof fsp.statfs === 'function') {
+        const disk = await fsp.statfs(path.dirname(game.dir));
+        if (disk.bavail * disk.bsize < dl.bytes * 3) throw new Error(t('Pouco espaço livre no disco para extrair a versão nova.'));
+      }
+
+      emit({ phase: 'extracting', current: { id: game.id, title: game.title }, pct: 0, message: 'Extraindo atualização…' });
+      const res = await extract(zipTmp, workDir, null, { maxBytes: MAX_UNPACKED_BYTES, maxEntries: 60000 });
+      const unpacked = res && res.root ? res.root : workDir;
+      if (cancelFlag) throw new Error(t('Atualização cancelada.'));
+      await checkFree(game);
+      if (cancelFlag) throw new Error(t('Atualização cancelada.'));
+
+      const protectedRels = new Set();
+      const newVersion = String(targetRel.tag || game.latest || '').replace(/^v/i, '') || game.latest;
+      swap = createSwap(game.dir, backupDir);
+      await overlayExtracted(unpacked, game.dir, protectedRels, swap);
+
+      if (game.exe && isInsideDir(game.exe, game.dir) && !(await fsx.isFile(game.exe))) {
+        throw new Error(t('A versão nova mudou o programa que abre o jogo; nada foi trocado.'));
+      }
+      await quiver.recordUpdate(game, { tag: targetRel.tag || game.latest, version: newVersion, asset: asset.name, sha256: dl.sha256 });
+      swap = null;
+      await quiver.refresh({ force: true });
+      return { id: game.id, title: game.title, ok: true, version: newVersion, compiled: false, skippedCompile: '' };
+    } catch (e) {
+      if (swap) {
+        const failed = await swap.undo();
+        if (failed.length) {
+          keepBackup = true;
+          throw Object.assign(new Error(`${e.message} ${t('Parte dos arquivos antigos ficou guardada em {pasta}.', { pasta: backupDir })}`), { broken: true });
+        }
+      }
+      throw e;
+    } finally {
+      activeAbort = null;
+      await fsp.rm(zipTmp, { force: true }).catch(() => {});
+      await fsp.rm(workDir, { recursive: true, force: true }).catch(() => {});
+      if (!keepBackup) await fsp.rm(backupDir, { recursive: true, force: true }).catch(() => {});
+    }
+  }
+
   // ---------- a fila: um por vez, na ordem dos pedidos (docs/DOWNLOADS-RECOMPS-PLAN.md) ----------
   const isManual = id => id.startsWith('rm-');
+  const isQuiver = id => id.startsWith('qv-');
   const titleOf = id => {
-    const g = isManual(id) ? recompManual && recompManual.entries().find(x => x.id === id) : recomp && recomp.info(id);
+    const g = isManual(id)
+      ? recompManual && recompManual.entries().find(x => x.id === id)
+      : (isQuiver(id) ? quiver && quiver.info(id) : recomp && recomp.info(id));
     return (g && g.title) || '';
   };
 
@@ -565,6 +648,15 @@ function createRecompUpdater({
       working = item.id;
       const r = await recompManual.apply(item.id);
       return { ...r, id: item.id, ok: true, compiled: false };
+    }
+    if (isQuiver(item.id)) {
+      if (!quiver) throw new Error(t('Biblioteca de recompilações indisponível.'));
+      await quiver.refresh({ force: true });
+      if (cancelFlag) throw new Error(t('Atualização cancelada.'));
+      const game = quiver.info(item.id);
+      if (!game) throw new Error(t('Este jogo não está mais na biblioteca do Quiver Launcher.'));
+      if (!game.update) return { id: game.id, title: game.title, ok: true, version: game.version || game.tag, alreadyLatest: true };
+      return updateQuiverGame(game);
     }
     // o RecompLauncher atualiza sozinho: lê a biblioteca dele agora, senão a tela oferece uma versão que já está instalada
     if (recomp) await recomp.refresh({ force: true });
@@ -654,10 +746,11 @@ function createRecompUpdater({
   async function updateOne(id, opts = {}) { const p = enqueue(id, { opts }); start(); return p; }
   async function rebuildOne(id) { const p = enqueue(id, { rebuild: true }); start(); return p; }
 
-  // O que dá para atualizar agora, do RecompLauncher e das pastas da pessoa
+  // O que dá para atualizar agora, do RecompLauncher, do Quiver Launcher e das pastas da pessoa
   function pending() {
     const rl = recomp ? recomp.entries() : [];
-    return [...rl, ...(recompManual ? recompManual.entries(rl) : [])].filter(g => g.update);
+    const qv = quiver ? quiver.entries(rl) : [];
+    return [...rl, ...qv, ...(recompManual ? recompManual.entries([...rl, ...qv]) : [])].filter(g => g.update && g.updatable !== false);
   }
 
   async function updateAll(opts = {}) {

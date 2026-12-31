@@ -10,10 +10,13 @@ const {
 const winUi = require('../../renderer/fork/guide/windows');
 const dpUi = require('../../renderer/fork/guide/display-power');
 
-test('windows-display: normaliza janelas, taxas de Hz e planos de energia', () => {
-  const w = parseWindowsOutput({ hwnd: '12345', pid: 42, processName: 'notepad', title: 'Notas', minimized: false });
+test('windows-display: normaliza janelas (com ícone base64 seguro), taxas de Hz e planos de energia', () => {
+  const sampleIcon = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const w = parseWindowsOutput({ hwnd: '12345', pid: 42, processName: 'notepad', title: 'Notas', minimized: false, icon: sampleIcon });
   assert.equal(w.length, 1);
   assert.equal(w[0].hwnd, '12345');
+  assert.equal(w[0].icon, sampleIcon);
+  assert.equal(parseWindowsOutput({ hwnd: '12346', title: 'X', icon: 'javascript:alert(1)' })[0].icon, '');
   assert.equal(parseWindowsOutput([{ hwnd: 'bad' }, { hwnd: '12345', title: 'A' }, { hwnd: '12345', title: 'Dup' }]).length, 1);
 
   const d = parseDisplayRates({ width: 1920, height: 1080, hz: 120, rates: [144, 60, 120, 60, 10] });
@@ -27,8 +30,9 @@ test('windows-display: normaliza janelas, taxas de Hz e planos de energia', () =
 
 test('guide UI: controllers de Janelas abertas e Tela e Energia montam linhas e acionam IPC', async () => {
   const calls = [];
+  const sampleIcon = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
   const api = {
-    listWindows: async () => ({ ok: true, windows: [{ hwnd: '900', pid: 7, processName: 'chrome', title: 'YouTube', minimized: false }] }),
+    listWindows: async () => ({ ok: true, windows: [{ hwnd: '900', pid: 7, processName: 'chrome', title: 'YouTube', minimized: false, icon: sampleIcon }] }),
     focusWindow: async h => { calls.push(['focus', h]); return { ok: true }; },
     closeWindow: async h => { calls.push(['close', h]); return { ok: true }; },
     getDisplayPower: async () => ({
@@ -52,6 +56,8 @@ test('guide UI: controllers de Janelas abertas e Tela e Energia montam linhas e 
   wCtrl.rows({ addRow: r => wRows.push(r), addSep: () => {}, addLabel: () => {}, htmlParts: [], leaveSubView: () => {} });
   const itemRow = wRows.find(r => r.id === 'win-item:900');
   assert.ok(itemRow, 'lista mostra 1 item por janela sem duplicar');
+  assert.equal(itemRow.thumb, sampleIcon, 'mostra o ícone real da janela');
+  assert.equal(itemRow.thumbSq, true);
   assert.equal(wRows.filter(r => r.id.includes('900')).length, 1);
   itemRow.onChoose(); // seleciona a janela para escolher Abrir ou Fechar
   const actRows = [];

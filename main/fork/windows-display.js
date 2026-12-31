@@ -21,6 +21,11 @@ function normalizePowerPlan(raw) {
   return 'equilibrado';
 }
 
+function sanitizeIconDataUrl(raw) {
+  const s = String(raw || '').trim();
+  return /^data:image\/png;base64,[A-Za-z0-9+/=]{16,40000}$/.test(s) ? s : '';
+}
+
 function parseWindowsOutput(raw) {
   const arr = Array.isArray(raw) ? raw : (raw && typeof raw === 'object' ? [raw] : []);
   const out = [];
@@ -35,7 +40,8 @@ function parseWindowsOutput(raw) {
       pid: Math.max(0, Math.round(Number(w.pid) || 0)),
       processName: String(w.processName || '').trim().slice(0, 64),
       title: String(w.title || '').trim().slice(0, 140),
-      minimized: !!w.minimized
+      minimized: !!w.minimized,
+      icon: sanitizeIconDataUrl(w.icon)
     });
   }
   return out;
@@ -72,6 +78,10 @@ const CS_HELPER = `
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -83,14 +93,19 @@ public static class OrbitalsWinDisp {
   [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hWnd);
   [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr hWnd, uint uCmd);
   [DllImport("user32.dll", EntryPoint="GetWindowLongPtrW")] static extern IntPtr GetWindowLongPtr(IntPtr hWnd, int nIndex);
+  [DllImport("user32.dll", EntryPoint="GetClassLongPtrW")] static extern IntPtr GetClassLongPtr(IntPtr hWnd, int nIndex);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowTextW(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
   [DllImport("user32.dll")] static extern int GetWindowTextLengthW(IntPtr hWnd);
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
   [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
   [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hWnd);
   [DllImport("user32.dll")] static extern bool PostMessageW(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
+  [DllImport("user32.dll")] static extern IntPtr SendMessageTimeoutW(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam, uint fuFlags, uint uTimeout, out IntPtr lpdwResult);
   [DllImport("user32.dll")] static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
   [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hwnd, int dwAttribute, out int pvAttribute, int cbAttribute);
+  [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint dwDesiredAccess, bool bInheritHandle, uint dwProcessId);
+  [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr hObject);
+  [DllImport("kernel32.dll", CharSet=CharSet.Unicode)] static extern bool QueryFullProcessImageNameW(IntPtr hProcess, int dwFlags, StringBuilder lpExeName, ref int lpdwSize);
 
   [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)]
   struct DEVMODE {
@@ -122,6 +137,64 @@ public static class OrbitalsWinDisp {
     "Orbitals Game", "electron", "TextInputHost", "SearchHost", "StartMenuExperienceHost", "ShellExperienceHost", "SystemSettings"
   };
 
+  static readonly Dictionary<string, string> IconCache = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+  static string GetProcessExePath(uint pid) {
+    IntPtr hp = IntPtr.Zero;
+    try {
+      hp = OpenProcess(0x1000, false, pid); // PROCESS_QUERY_LIMITED_INFORMATION
+      if (hp == IntPtr.Zero) return "";
+      var sb = new StringBuilder(1024);
+      int sz = sb.Capacity;
+      return QueryFullProcessImageNameW(hp, 0, sb, ref sz) ? sb.ToString() : "";
+    } catch { return ""; }
+    finally { if (hp != IntPtr.Zero) CloseHandle(hp); }
+  }
+
+  static string IconToDataUrl(Icon ico) {
+    if (ico == null) return "";
+    try {
+      using (var src = ico.ToBitmap())
+      using (var bmp = new Bitmap(32, 32, PixelFormat.Format32bppArgb))
+      using (var g = Graphics.FromImage(bmp))
+      using (var ms = new MemoryStream()) {
+        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        g.Clear(Color.Transparent);
+        g.DrawImage(src, 0, 0, 32, 32);
+        bmp.Save(ms, ImageFormat.Png);
+        return "data:image/png;base64," + Convert.ToBase64String(ms.ToArray());
+      }
+    } catch { return ""; }
+  }
+
+  static string ExtractWindowIcon(IntPtr h, uint pid) {
+    string exe = GetProcessExePath(pid);
+    if (!string.IsNullOrEmpty(exe) && IconCache.ContainsKey(exe)) return IconCache[exe];
+    string dataUrl = "";
+    try {
+      IntPtr hIcon = IntPtr.Zero;
+      IntPtr res;
+      if (SendMessageTimeoutW(h, 0x007F, new IntPtr(1), IntPtr.Zero, 2, 120, out res) != IntPtr.Zero && res != IntPtr.Zero) hIcon = res;
+      if (hIcon == IntPtr.Zero && SendMessageTimeoutW(h, 0x007F, new IntPtr(2), IntPtr.Zero, 2, 120, out res) != IntPtr.Zero && res != IntPtr.Zero) hIcon = res;
+      if (hIcon == IntPtr.Zero && SendMessageTimeoutW(h, 0x007F, IntPtr.Zero, IntPtr.Zero, 2, 120, out res) != IntPtr.Zero && res != IntPtr.Zero) hIcon = res;
+      if (hIcon == IntPtr.Zero) hIcon = GetClassLongPtr(h, -14);
+      if (hIcon == IntPtr.Zero) hIcon = GetClassLongPtr(h, -34);
+      if (hIcon != IntPtr.Zero) {
+        using (var ico = Icon.FromHandle(hIcon)) { dataUrl = IconToDataUrl(ico); }
+      }
+    } catch { }
+    if (string.IsNullOrEmpty(dataUrl) && !string.IsNullOrEmpty(exe) && File.Exists(exe)) {
+      try {
+        using (var ico = Icon.ExtractAssociatedIcon(exe)) { dataUrl = IconToDataUrl(ico); }
+      } catch { }
+    }
+    if (!string.IsNullOrEmpty(exe)) {
+      if (IconCache.Count > 128) IconCache.Clear();
+      IconCache[exe] = dataUrl;
+    }
+    return dataUrl;
+  }
+
   public static string[] ListWindows() {
     var list = new List<string>();
     EnumWindows((h, _) => {
@@ -152,7 +225,8 @@ public static class OrbitalsWinDisp {
           if (childPid != 0) { pid = childPid; try { pname = Process.GetProcessById((int)pid).ProcessName; } catch { } }
         }
         if (SkipProcs.Contains(pname)) return true;
-        list.Add(h.ToInt64() + "|" + pid + "|" + pname + "|" + (IsIconic(h) ? "1" : "0") + "|" + title.Replace("|", " "));
+        string icon = ExtractWindowIcon(h, pid);
+        list.Add(h.ToInt64() + "|" + pid + "|" + pname + "|" + (IsIconic(h) ? "1" : "0") + "|" + icon + "|" + title.Replace("|", " "));
       } catch { }
       return true;
     }, IntPtr.Zero);
@@ -243,7 +317,7 @@ public static class OrbitalsWinDisp {
 function buildWorkerScript() {
   return `
 $ErrorActionPreference = 'SilentlyContinue'
-Add-Type -TypeDefinition @"
+Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @"
 ${CS_HELPER}
 "@
 
@@ -292,9 +366,9 @@ while ($true) {
         $rows = [OrbitalsWinDisp]::ListWindows()
         $wins = @()
         foreach ($r in $rows) {
-          $p = ([string]$r).Split('|', 5)
-          if ($p.Length -ge 5) {
-            $wins += @{ hwnd = $p[0]; pid = [int]$p[1]; processName = $p[2]; minimized = ($p[3] -eq '1'); title = $p[4] }
+          $p = ([string]$r).Split('|', 6)
+          if ($p.Length -ge 6) {
+            $wins += @{ hwnd = $p[0]; pid = [int]$p[1]; processName = $p[2]; minimized = ($p[3] -eq '1'); icon = $p[4]; title = $p[5] }
           }
         }
         $res = @{ ok = $true; windows = $wins }

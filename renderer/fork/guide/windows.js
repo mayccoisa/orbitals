@@ -57,7 +57,16 @@
           addRow({ id: 'win-sel-back', icon: 'back', label: 'Voltar para a lista', style: 'boxed', onChoose: () => { selected = null; changed(); } });
           addSep();
           addLabel(title);
-          addRow({ id: 'win-focus:' + selected.hwnd, icon: 'desktop', label: 'Abrir / Trazer para frente', sub: selected.processName || 'Alternar para esta janela', style: 'boxed', onChoose: () => focus(selected) });
+          addRow({
+            id: 'win-focus:' + selected.hwnd,
+            icon: 'desktop',
+            thumb: selected.icon || '',
+            thumbSq: !!selected.icon,
+            label: 'Abrir / Trazer para frente',
+            sub: selected.processName || 'Alternar para esta janela',
+            style: 'boxed',
+            onChoose: () => focus(selected)
+          });
           addRow({ id: 'win-close:' + selected.hwnd, icon: 'quit', label: 'Fechar janela', sub: 'Envia pedido de encerramento para o aplicativo', style: 'boxed', onChoose: () => closeWin(selected) });
           return;
         }
@@ -75,6 +84,8 @@
           addRow({
             id: 'win-item:' + w.hwnd,
             icon: 'desktop',
+            thumb: w.icon || '',
+            thumbSq: !!w.icon,
             label: title,
             sub: sub || 'Abrir ou fechar',
             chevron: true,

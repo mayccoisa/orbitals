@@ -336,6 +336,7 @@ module.exports = {
   "Compilação terminou com código {n}.": "The compiler ended with code {n}.",
   "Download indisponível.": "Download unavailable.",
   "Este jogo não está mais na biblioteca do RecompLauncher.": "This game is no longer in the RecompLauncher library.",
+  "Este jogo não está mais na biblioteca do Quiver Launcher.": "This game is no longer in the Quiver Launcher library.",
   "Extração indisponível.": "Extraction unavailable.",
   "Falha ao baixar a versão nova (HTTP {n}).": "Could not download the new version (HTTP {n}).",
   "Falha na verificação SHA-256 do pacote baixado.": "The downloaded package failed the SHA-256 check.",
