@@ -161,6 +161,12 @@
       }
       if (act.name === 'recomp_list_updates') return `Recomp pendentes: ${Number(r.count) || 0}`;
       if (act.name === 'recomp_update_all') return r.count ? `Recomp atualizados: ${r.count}` : (r.message || 'Recomp conferido');
+      if (act.name === 'launch_game') return r.game && r.game.title ? `Jogo aberto: ${r.game.title}` : 'Abrir jogo';
+      if (act.name === 'set_volume') return typeof r.volume === 'number' ? `Volume: ${r.volume}%` : (r.muted ? 'Áudio mutado' : 'Volume ajustado');
+      if (act.name === 'capture_media') return r.kind === 'clip' ? 'Clipe salvo' : 'Print capturado';
+      if (act.name === 'game_achievements') return r.title ? `Conquistas: ${r.title} (${r.earned}/${r.total})` : 'Conquistas consultadas';
+      if (act.name === 'switch_mode') return r.mode === 'console' ? 'Modo Console ativado' : 'Modo Desktop ativado';
+      if (act.name === 'save_memory') return r.memory && r.memory.text ? `Lembrado: ${r.memory.text}` : 'Memória salva';
       if (act.name === 'unload_vram') return 'VRAM liberada';
       return act.name;
     }

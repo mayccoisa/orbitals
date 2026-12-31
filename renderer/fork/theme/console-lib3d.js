@@ -182,7 +182,7 @@
       } else {
         el.classList.remove('fkl-open', 'is-turning');
         const scale = Math.max(0.74, 0.94 - a * 0.025);
-        el.style.transform = `translateX(calc(-50% + ${sg * (158 + a * 88)} * var(--fkc-u))) translateZ(calc(${-a * 36} * var(--fkc-u))) scale(${scale.toFixed(3)}) rotateY(${-sg * 56}deg)`;
+        el.style.transform = `translateX(calc(-50% + ${sg * (184 + a * 96)} * var(--fkc-u))) translateZ(calc(${-a * 36} * var(--fkc-u))) scale(${scale.toFixed(3)}) rotateY(${-sg * 56}deg)`;
       }
       el.style.zIndex = String(100 - a);
       el.classList.toggle('is-front', d === 0);
@@ -211,9 +211,10 @@
     if (statTxt) statTxt.textContent = statParts.length ? statParts.join(' · ') : t('Ainda não jogado');
 
     box.querySelector('.fkl-flow-t').textContent = g ? g.title : '';
-    box.querySelector('.fkl-flow-m').textContent = [year, studio, genre].filter(Boolean).join(' · ') || [platName, hrs, t('{i} de {n}', { i: i + 1, n })].filter(Boolean).join(' · ');
+    const detailLine = [year, studio, genre].filter(Boolean).join(' · ');
+    box.querySelector('.fkl-flow-m').textContent = detailLine || platName;
     const subEl = box.querySelector('.fkl-flow-sub');
-    if (subEl) subEl.textContent = [year, studio, genre].some(Boolean) ? [platName, hrs].filter(Boolean).join(' · ') : '';
+    if (subEl) subEl.textContent = detailLine ? platName : '';
 
     const platBadge = box.querySelector('.fkl-flow-plat-badge');
     if (platBadge) {
