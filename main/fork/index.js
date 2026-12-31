@@ -199,6 +199,7 @@ let steamDownloads = null;
 let lojasContas = null;
 let downloadPower = null; // [FORK] powerSaveBlocker unificado dos downloads (Steam, Recomp, etc.)
 let windowsDisplay = null; // [FORK] janelas abertas + tela/energia/Lossless Scaling
+let ollamaAi = null; // [FORK] Assistente IA local via Ollama (com guarda de VRAM para jogos)
 let steamUninstall = null;
 let steamFriends = null;
 let musicHub = null;
@@ -581,6 +582,7 @@ function onGameStart(id) {
   } catch (e) { logf('discord start failed:', e.message); }
   try { if (consoleBoot) consoleBoot.onGameStart(id).catch(e => logf('consoleBoot start failed:', e.message)); } catch (e) { logf('consoleBoot start failed:', e.message); }
   try { if (perfOverlay) perfOverlay.onGameStarted(); } catch (e) { logf('perfOverlay start failed:', e.message); }
+  try { if (vivo(ollamaAi)) ollamaAi.onGameStart().catch(e => logf('ollama gameStart failed:', e.message)); } catch (e) { logf('ollama gameStart failed:', e.message); }
   try {
     if (videoRecorder && videoRecorder.getState().replayEnabled) {
       const m = metaLookup(id);
@@ -821,6 +823,7 @@ function onGameEnd() {
   try { if (captures) captures.onGameEnded(); } catch (e) { logf('captures end failed:', e.message); }
   try { if (discordHub) discordHub.onGameEnd(); } catch (e) { logf('discord end failed:', e.message); }
   try { if (consoleBoot) consoleBoot.onGameEnd().catch(e => logf('consoleBoot end failed:', e.message)); } catch (e) { logf('consoleBoot end failed:', e.message); }
+  try { if (vivo(ollamaAi)) ollamaAi.onGameEnd().catch(e => logf('ollama gameEnd failed:', e.message)); } catch (e) { logf('ollama gameEnd failed:', e.message); }
   try { if (videoRecorder) videoRecorder.stopReplayBuffer().catch(e => logf('replay end stop failed:', e.message)); } catch (e) { logf('replay end stop failed:', e.message); }
   let rec = null;
   try { rec = activity.onEnd(); } catch (e) { logf('activity end failed:', e.message); }
@@ -2060,6 +2063,21 @@ function registerIpc() {
   handle('guide:setHdr', o => windowsDisplay.setHdr(!!obj(o).enabled));
   handle('guide:setPowerPlan', o => windowsDisplay.setPowerPlan(str(obj(o).plan, 24)));
   handle('guide:toggleLossless', () => windowsDisplay.toggleLosslessScaling());
+  handle('guide:aiStatus', () => ollamaAi.getStatus());
+  handle('guide:aiAsk', o => ollamaAi.ask({ prompt: str(obj(o).prompt, 1500), context: obj(o).context && typeof obj(o).context === 'object' ? obj(o).context : null, scopeKey: str(obj(o).scopeKey, 120), reset: obj(o).reset === true, requestId: str(obj(o).requestId, 64) }));
+  handle('guide:aiClear', o => ollamaAi.clearHistory(str(obj(o).scopeKey, 120)));
+  handle('guide:aiUnload', o => ollamaAi.unloadModel(str(obj(o).model, 120)));
+  handle('guide:aiStartServer', () => ollamaAi.startServer());
+  handle('guide:aiVoice', () => ollamaAi.triggerVoiceDictation());
+  handle('fork:ai:status', () => ollamaAi.getStatus());
+  handle('fork:ai:config', o => ollamaAi.saveConfig(obj(o)));
+  handle('fork:ai:ask', o => ollamaAi.ask({ prompt: str(obj(o).prompt, 1500), context: obj(o).context && typeof obj(o).context === 'object' ? obj(o).context : null, scopeKey: str(obj(o).scopeKey, 120), reset: obj(o).reset === true, requestId: str(obj(o).requestId, 64) }));
+  handle('fork:ai:clear', o => ollamaAi.clearHistory(str(obj(o).scopeKey, 120)));
+  handle('fork:ai:pull', o => ollamaAi.pullModel(str(obj(o).model, 120)));
+  handle('fork:ai:cancelPull', () => ollamaAi.cancelPull());
+  handle('fork:ai:unload', o => ollamaAi.unloadModel(str(obj(o).model, 120)));
+  handle('fork:ai:startServer', () => ollamaAi.startServer());
+  handle('fork:ai:voice', () => ollamaAi.triggerVoiceDictation());
   handle('guide:fpsLegacyHotkey', () => homemenu.pulseGameForAction(() => guide.triggerFpsHotkey()));
   handle('guide:discordToggle', async () => {
     if (!discordHub) return { enabled: false };
@@ -2429,7 +2447,7 @@ function registerIpc() {
   handle('fork:webgames:update', o => webGames.update({ id: str(obj(o).id, 24), ...(typeof obj(o).title === 'string' ? { title: str(o.title, 200) } : {}), ...(typeof obj(o).url === 'string' ? { url: str(o.url, 2001) } : {}) }));
   handle('fork:webgames:paste', o => webGames.paste(str(obj(o).id, 24)));
   handle('fork:webgames:remove', o => webGames.remove(str(obj(o).id, 24)));
-  handle('fork:web:open', o => webApps.open({ id: str(obj(o).id, 24), force: obj(o).force === true, url: str(obj(o).url, 2000) }));
+  handle('fork:web:open', o => webApps.open({ id: str(obj(o).id, 24), force: obj(o).force === true, url: str(obj(o).url, 2000), ...(obj(o).desktop === true ? { desktop: true } : {}) }));
   handle('fork:web:corner', () => webApps.toCorner());
   handle('guide:corner', o => { // sem página aberta, só carrega o módulo quando pedem para abrir direto no canto
     const { action, value } = obj(o);
@@ -3279,6 +3297,88 @@ function init(d) {
   }));
   downloadPower = require('./download-power').createDownloadPowerLease({ powerSaveBlocker: require('electron').powerSaveBlocker, log: d.log });
   windowsDisplay = sobDemanda('windows-display', () => require('./windows-display').createWindowsDisplayManager({ log: d.log }));
+  ollamaAi = sobDemanda('ollama-ai', () => require('./ollama-ai').createOllamaAssistant({
+    dataDir,
+    getLang: () => ((d.getCfg && d.getCfg().ui && d.getCfg().ui.lang) || 'pt'),
+    runAction: async (name, args = {}) => {
+      const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+      if (name === 'recomp_list_updates') {
+        if (!recompUpdater) return { ok: false, error: 'Atualizador de Recomp indisponível.' };
+        if (recomp) await recomp.refresh().catch(() => {});
+        const pending = recompUpdater.pending().map(g => ({ id: g.id, title: g.title, version: g.version || g.tag || '', latest: g.latest || '' }));
+        return { ok: true, count: pending.length, pending };
+      }
+      if (name === 'recomp_update') {
+        if (!recompUpdater) return { ok: false, error: 'Atualizador de Recomp indisponível.' };
+        if (recomp) await recomp.refresh().catch(() => {});
+        const pending = recompUpdater.pending();
+        if (!pending.length) return { ok: true, updated: false, message: 'Todos os jogos de Recomp já estão atualizados.' };
+        const q = norm(args.query);
+        const chosen = q
+          ? (pending.find(g => norm(g.id) === q || norm(g.title).includes(q) || q.includes(norm(g.title))) || pending[0])
+          : pending[0];
+        const res = await recompUpdater.updateOne(chosen.id, {});
+        return { ok: true, updated: true, game: { id: chosen.id, title: chosen.title, from: chosen.version || chosen.tag || '', to: chosen.latest || '' }, result: res };
+      }
+      if (name === 'recomp_update_all') {
+        if (!recompUpdater) return { ok: false, error: 'Atualizador de Recomp indisponível.' };
+        if (recomp) await recomp.refresh().catch(() => {});
+        const pending = recompUpdater.pending();
+        if (!pending.length) return { ok: true, updated: 0, message: 'Nenhum jogo de Recomp tem atualização pendente.' };
+        const res = await recompUpdater.updateAll({});
+        return { ok: true, count: pending.length, games: pending.map(g => g.title), result: res };
+      }
+      return { ok: false, error: `Ação desconhecida: ${name}` };
+    },
+    getContext: async reqCtx => {
+      const ctxOut = {};
+      if (reqCtx && reqCtx.inGame) {
+        ctxOut.inGame = true;
+        if (achievements && reqCtx.gameId) {
+          try {
+            const g = await achievements.game(reqCtx.gameId);
+            if (g && g.total) {
+              ctxOut.achievementsSummary = `${g.earned} / ${g.total}`;
+              ctxOut.lockedAchievements = (g.achievements || []).filter(a => !a.unlocked).slice(0, 8).map(a => a.name || a.id);
+            }
+          } catch {}
+        }
+        return ctxOut;
+      }
+      const names = [];
+      for (const sh of lastShelves || []) {
+        if (!sh || sh.id === 'home') continue;
+        for (const it of (sh.games || [])) {
+          if (it && it.title && !it.uninstalled) names.push(it.title);
+          if (names.length >= 35) break;
+        }
+        if (names.length >= 35) break;
+      }
+      ctxOut.librarySample = names;
+      return ctxOut;
+    },
+    onChunk: chunk => {
+      try {
+        const w = d.getWin && d.getWin();
+        if (w && !w.isDestroyed()) w.webContents.send('fork:aiChunk', chunk);
+        const { BrowserWindow } = require('electron');
+        if (BrowserWindow && BrowserWindow.getAllWindows) {
+          for (const bw of BrowserWindow.getAllWindows()) {
+            if (bw && !bw.isDestroyed() && bw.webContents && /home\.html/i.test(bw.webContents.getURL())) {
+              bw.webContents.send('guide:aiChunk', chunk);
+            }
+          }
+        }
+      } catch {}
+    },
+    onPullProgress: prog => {
+      try {
+        const w = d.getWin && d.getWin();
+        if (w && !w.isDestroyed()) w.webContents.send('fork:aiPullProgress', prog);
+      } catch {}
+    },
+    log: d.log
+  }));
   steamDownloads = sobDemanda('steam-downloads', () => require('./steam-downloads').createSteamDownloadsManager({
     dataDir,
     safeStorage,
@@ -3706,7 +3806,7 @@ function stop() {
   quitStep('stop.discordHub', () => { if (vivo(discordHub)) discordHub.dispose(); });
   quitStep('stop.guide', () => { if (guide) guide.stop(); });
   quitStep('stop.fanGames', () => { clearInterval(fanTimer); if (fanGames) fanGames.cancel(); });
-  quitStep('stop.recomp', () => { if (recompUpdater) recompUpdater.cancel(); if (recomp) recomp.stop(); if (downloadPower) downloadPower.dispose(); if (vivo(windowsDisplay)) windowsDisplay.stop(); if (recompManualTimer) { clearInterval(recompManualTimer); recompManualTimer = null; } });
+  quitStep('stop.recomp', () => { if (recompUpdater) recompUpdater.cancel(); if (recomp) recomp.stop(); if (downloadPower) downloadPower.dispose(); if (vivo(windowsDisplay)) windowsDisplay.stop(); if (vivo(ollamaAi)) ollamaAi.dispose(); if (recompManualTimer) { clearInterval(recompManualTimer); recompManualTimer = null; } });
   quitStep('stop.saveVault', () => {
     if (saveVaultTimer) { clearInterval(saveVaultTimer); saveVaultTimer = null; }
     if (saveVaultInitTimer) { clearTimeout(saveVaultInitTimer); saveVaultInitTimer = null; }

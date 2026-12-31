@@ -27,7 +27,7 @@ function guardSession(ses, app, allowed) {
 }
 
 /** on: { load (a página já dá para usar), fail(código), gone, tap, closed }. */
-function createShellPage({ id, app, win, allowed, on, log, WebContentsView }) {
+function createShellPage({ id, app, win, allowed, on, log, WebContentsView, desktop = false }) {
   const View = WebContentsView || require('electron').WebContentsView;
   const view = new View({ webPreferences: { partition: 'persist:orbitals-' + id, nodeIntegration: false, contextIsolation: true, sandbox: true, backgroundThrottling: false, spellcheck: false } });
   const wc = view.webContents;
@@ -41,7 +41,7 @@ function createShellPage({ id, app, win, allowed, on, log, WebContentsView }) {
     const at = small || win;
     if (!alive() || at.isDestroyed()) return;
     const { width, height } = at.getContentBounds();
-    const top = (small && small._orbitalsChromeTop) || 0;
+    const top = small ? ((small._orbitalsChromeTop) || 0) : (desktop ? 44 : 0);
     view.setBounds({ x: 0, y: top, width, height: Math.max(1, height - top) });
   }
 
@@ -77,7 +77,7 @@ function createShellPage({ id, app, win, allowed, on, log, WebContentsView }) {
   wc.on('input-event', (_ev, i) => { if (/^(mouseUp|gestureTap|touchEnd)$/.test(i.type)) on.tap(); });
   // Todo carregamento toma o foco, e sem ele o Orbitals não lê o controle. A devolução espera o evento acabar: dentro
   // dele o Windows a ignora (medido em 25/12/2026).
-  wc.on('focus', () => setImmediate(() => { if (!small && alive() && !win.isDestroyed() && win.isFocused()) win.webContents.focus(); }));
+  wc.on('focus', () => setImmediate(() => { if (!desktop && !small && alive() && !win.isDestroyed() && win.isFocused()) win.webContents.focus(); }));
   wc.on('destroyed', () => on.closed()); // a própria página se fechou ("Sair do YouTube")
 
   return {

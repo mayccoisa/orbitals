@@ -19,7 +19,7 @@ const edge = { edge: true, site: true, spatial: true };
 const APPS = {
   youtube: { url: 'https://www.youtube.com/tv', ua: TV_UA, corner: /#\/(watch|shorts)/, hosts: ['www.youtube.com', 'youtube.com', 'consent.youtube.com', 'accounts.google.com', 'accounts.youtube.com'] },
   // googleLogin: o Google recusa a senha no motor do Orbitals ("navegador não seguro") e aceita no do Edge. Fora do Windows, fica no nosso.
-  ytmusic: { url: 'https://music.youtube.com/', site: true, spatial: true, googleLogin: true, hosts: ['music.youtube.com', 'www.youtube.com', 'youtube.com', 'consent.youtube.com', 'accounts.youtube.com', 'accounts.google.com', 'accounts.google.com.br', 'myaccount.google.com', 'gds.google.com'] },
+  ytmusic: { url: 'https://music.youtube.com/', site: true, spatial: true, googleLogin: true, hosts: ['music.youtube.com', 'www.youtube.com', 'youtube.com', 'consent.youtube.com', 'consent.google.com', 'accounts.youtube.com', 'accounts.google.com', 'accounts.google.com.br', 'myaccount.google.com', 'gds.google.com'] },
   stremio: { url: 'https://web.stremio.com/', site: true, spatial: true, server: true, corner: /#\/player\//, hosts: ['web.stremio.com'] },
   netflix: { ...edge, url: 'https://www.netflix.com/browse', hosts: ['.netflix.com'] },
   prime: { ...edge, url: 'https://www.primevideo.com/', hosts: ['.primevideo.com', '.amazon.com', '.amazon.com.br'] },
@@ -54,6 +54,7 @@ function createWebApps({ getWin, onChanged = () => {}, log = () => {}, WebConten
   // Toque ou clique na página leva o foco do Windows para ela, e aí o controle para de chegar ao Orbitals. O foco volta
   // logo depois do clique; se ele caiu num campo de texto, a tela abre o teclado.
   function tapped(me) {
+    if (me.desktop) return; // Modo Desktop: mouse e teclado físico interagem direto na página
     if (Date.now() - (me.clicked || 0) < 500) return; // clique do cursor do controle: quem pediu já recebe a resposta
     clearTimeout(me.tap);
     me.tap = setTimeout(async () => {
@@ -74,7 +75,7 @@ function createWebApps({ getWin, onChanged = () => {}, log = () => {}, WebConten
       load: mine(() => {
         if (me.corner) soft(me);
         if (me.mouse && me.pointer) place(me).catch(e => log('[fork:web] ponteiro', e.message)); // página nova: o ponteiro continua onde estava
-        if (me.state === 'ready') { if (me.shown) me.page.focusShell(); return; } // outra página do mesmo site (login)
+        if (me.state === 'ready') { if (me.shown && !me.desktop) me.page.focusShell(); return; } // outra página do mesmo site (login)
         me.state = 'ready';
         show(me);
         emit(me.id, 'ready');
@@ -91,19 +92,19 @@ function createWebApps({ getWin, onChanged = () => {}, log = () => {}, WebConten
     };
   }
 
-  async function open({ id, force, url } = {}) {
+  async function open({ id, force, url, desktop } = {}) {
     let app = own(APPS, id);
     if (app && app.googleLogin && engine) app = { ...app, edge: true };
     if (!app || (app.edge && !engine)) return { ok: false, error: t('App desconhecido.') };
     const target = app.browser ? toUrl(url) : app.url;
     if (!target) return { ok: false, error: t('Escreva um endereço ou uma busca.') };
     if (cur && cur.id === id && alive(cur) && cur.corner) return fromCorner();
-    if (cur && cur.id === id && alive(cur)) { if (app.browser) cur.page.load(target); visible({ on: true }); return { ok: true, state: cur.state }; }
+    if (cur && cur.id === id && alive(cur) && cur.desktop === !!desktop) { if (app.browser) cur.page.load(target); visible({ on: true }); return { ok: true, state: cur.state }; }
     close();
     const win = getWin();
     if (!win || win.isDestroyed()) return { ok: false, error: t('Janela indisponível.') };
-    const me = cur = { id, app, win, state: 'loading', shown: false, wanted: true, mouse: false, pointer: false, moved: false, turn: 0, asks: new Set(), dx: 0, dy: 0, sy: 0 };
-    me.page = app.edge ? engine.page({ id, app, win, on: listeners(me) }) : createShellPage({ id, app, win, allowed, log, WebContentsView, on: listeners(me) });
+    const me = cur = { id, app, win, desktop: !!desktop, state: 'loading', shown: false, wanted: true, mouse: false, pointer: false, moved: false, turn: 0, asks: new Set(), dx: 0, dy: 0, sy: 0 };
+    me.page = app.edge ? engine.page({ id, app, win, on: listeners(me), desktop: me.desktop }) : createShellPage({ id, app, win, allowed, log, WebContentsView, on: listeners(me), desktop: me.desktop });
     me.onReload = () => { if (cur === me) close(); }; // a tela recarregou ou caiu: ninguém mais fecharia a página
     win.webContents.on('did-navigate', me.onReload);
     win.webContents.on('render-process-gone', me.onReload);
@@ -135,7 +136,7 @@ function createWebApps({ getWin, onChanged = () => {}, log = () => {}, WebConten
     if (c.app.edge) { if (c.shown !== on) c.page.show(on); } else c.page.show(c.wanted); // a do Edge é uma janela: só aparece pronta
     c.shown = on;
     used(c, on);
-    if (on) c.page.focusShell();
+    if (on && !c.desktop) c.page.focusShell();
   }
   /** Janela do Orbitals por cima: a página some sem fechar e sem perder o ponto do vídeo. */
   function visible({ on } = {}) {

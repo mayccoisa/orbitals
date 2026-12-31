@@ -45,7 +45,7 @@ function createEdge({ binDir, userDir, lang = () => 'pt', onDownload = () => {},
   const exe = () => { if (!ready) ready = prepare().catch(e => { ready = null; throw e; }); return ready; };
 
   /** on: { load, fail(código), gone, tap, closed, nav, ask }. */
-  function page({ id, app, win, on }) {
+  function page({ id, app, win, on, desktop = false }) {
     let p = null, dead = false, closing = false, loading = false, focused = false, seq = 0, world = null, downloads = 0;
     let started = null, asking = ''; // asking: pergunta da página (confirmar) na tela; até a resposta ela fica parada de propósito
     const now = { back: false, forward: false, url: '', title: '' };
@@ -129,7 +129,9 @@ function createEdge({ binDir, userDir, lang = () => 'pt', onDownload = () => {},
         const file = await exe();
         if (closing) return;
         const h = win.getNativeWindowHandle();
-        p = open(file, [String(h.length >= 8 ? h.readBigUInt64LE() : h.readUInt32LE()), userDir, id, lang() === 'en' ? 'en-US' : 'pt-BR', (app.hosts || ['*']).join(',')]);
+        const args = [String(h.length >= 8 ? h.readBigUInt64LE() : h.readUInt32LE()), userDir, id, lang() === 'en' ? 'en-US' : 'pt-BR', (app.hosts || ['*']).join(',')];
+        if (desktop) args.push('desktop');
+        p = open(file, args);
         procs.add(p);
         let rest = '';
         p.stdout.setEncoding('utf8');

@@ -48,3 +48,12 @@ test('desktop-apps: categoryOf e fmtDur classificam apps e formatam tempos de se
   assert.equal(mod.fmtDur(300), '5 min');
   assert.equal(mod.fmtDur(7500), '2h 05m');
 });
+
+test('desktop-apps: abre web app em modo desktop interativo e preserva sessão aberta em redraws', () => {
+  const src = read('renderer/fork/desktop/desktop-apps.js');
+  assert.ok(src.includes('f.webOpen(me.app.id, !!force, me.url, true)'), 'desktop-apps deve pedir modo desktop interativo no webOpen');
+  assert.ok(src.includes('if (!keep) closeWeb();'), 'unmount(true) não deve fechar o app web aberto');
+  assert.ok(src.includes('hasActiveWeb'), 'desktop-apps deve expor hasActiveWeb para proteger contra redraw em segundo plano');
+  const hub = read('renderer/fork/layouts/recomp-hub.js');
+  assert.ok(hub.includes('FORK_DESKTOP_APPS.hasActiveWeb'), 'recomp-hub não deve destruir a tela enquanto um app web estiver aberto no Desktop');
+});

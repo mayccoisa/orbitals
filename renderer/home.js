@@ -224,6 +224,7 @@
   const corner = window.FORK_GUIDE_CORNER.create({ api: guideApi, changed: () => { if (open && (subView === 'corner' || (activeTab === 'home' && !subView))) renderSame(); }, failed: () => showToast('O vídeo não respondeu') });
   const guideWindows = window.FORK_GUIDE_WINDOWS ? window.FORK_GUIDE_WINDOWS.create({ api: guideApi, changed: () => { if (open && subView === 'windows') renderSame(); }, showToast, closeGuide: () => close('resume') }) : null;
   const guideDisplayPower = window.FORK_GUIDE_DISPLAY_POWER ? window.FORK_GUIDE_DISPLAY_POWER.create({ api: guideApi, changed: () => { if (open && subView === 'displayPower') renderSame(); }, showToast }) : null;
+  const guideAi = window.FORK_GUIDE_AI ? window.FORK_GUIDE_AI.create({ api: guideApi, getInfo: () => info, changed: () => { if (open && subView === 'ai') renderSame(); }, showToast }) : null;
   let guideFriends = null; // null: não pedido; 'load'; { show, label, friends }
   function loadGuideFriends() {
     if (guideFriends !== null || !guideApi || !guideApi.steamFriends) return;
@@ -1371,6 +1372,11 @@
       $('bladeTitle').textContent = t.title;
       $('bladeSub').textContent = t.sub;
       guideDisplayPower.rows({ addRow, addSep, addLabel, htmlParts, leaveSubView });
+    } else if (subView === 'ai' && guideAi) {
+      const t = guideAi.title();
+      $('bladeTitle').textContent = t.title;
+      $('bladeSub').textContent = t.sub;
+      guideAi.rows({ addRow, addSep, addLabel, htmlParts, leaveSubView });
     } else if (subView === 'mixer') {
       $('bladeTitle').textContent = 'Mídia e Mixer';
       $('bladeSub').textContent = sys.media && sys.media.active ? (sys.media.appName || 'Mídia ativa') : 'Volume por aplicativo';
@@ -1496,6 +1502,16 @@
             sub: 'Alternar ou fechar apps',
             chevron: true,
             onChoose: () => { openSubView('windows'); guideWindows.load(); }
+          });
+        }
+        if (guideAi) {
+          addRow({
+            id: 'ai-ingame',
+            icon: 'note',
+            label: 'Assistente IA',
+            sub: 'Dicas do jogo via Ollama local',
+            chevron: true,
+            onChoose: () => { openSubView('ai'); guideAi.load(); }
           });
         }
 
@@ -1668,6 +1684,13 @@
             label: 'Tela e Energia',
             sub: 'Brilho, Hz, HDR, Lossless',
             onChoose: () => { openSubView('displayPower'); guideDisplayPower.load(); }
+          }] : []),
+          ...(guideAi ? [{
+            id: 'ai-home',
+            icon: 'note',
+            label: 'Assistente IA',
+            sub: 'Ollama local',
+            onChoose: () => { openSubView('ai'); guideAi.load(); }
           }] : [])
         ], 2);
 
@@ -2406,6 +2429,7 @@
     if (sel >= rows.length) sel = Math.max(0, rows.length - 1);
     body.innerHTML = htmlParts.join('');
     if (subView === 'controller') pads.mount(document, sys.pads);
+    if (subView === 'ai' && guideAi) guideAi.bind(body);
     syncSelectionDom(false);
     renderFooter();
   }
@@ -3044,6 +3068,7 @@
 
   addEventListener('keydown', e => {
     if (!open) return;
+    if (e.target && e.target.matches && e.target.matches('input, textarea') && e.key !== 'Escape') return;
     if (e.ctrlKey && (e.key === 'g' || e.key === 'G')) {
       e.preventDefault();
       if (!e.repeat && performance.now() - openedAt > 450) dispatchGuideButton('home', true);

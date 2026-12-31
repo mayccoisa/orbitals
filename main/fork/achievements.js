@@ -10,6 +10,7 @@ const { isInside } = require('./util/safe-path');
 const { createCoverResolver } = require('./achievement-covers');
 const { createIconCache, createFileWatcher, fetchRarity, statsFiles } = require('./steam-achievement-watch');
 const { hunterLevel, uniqueGames, betterGame, steamTwinId, createEnricher } = require('./achievement-extras');
+const localAch = require('./local-achievements');
 
 const text = (v, max = 512) => String(v == null ? '' : v).slice(0, max);
 const normKey = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
@@ -139,7 +140,7 @@ function worker(task) {
   });
 }
 
-function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPath = () => '', getSteamCredentials = null, getEmulatorProgress = null, getRaShelfProgress = null, getRaConta = () => '', getCoverOptions = null, fileUrl = p => p, syncSaveMs = 5000, diagnostics = null, log = () => {}, onEvent = () => {}, fetchImpl = globalThis.fetch, watchMs = undefined, enrichDelayMs = 0 }) {
+function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPath = () => '', getSteamCredentials = null, getEmulatorProgress = null, getRaShelfProgress = null, getRaConta = () => '', getCoverOptions = null, fileUrl = p => p, syncSaveMs = 5000, diagnostics = null, log = () => {}, onEvent = () => {}, fetchImpl = globalThis.fetch, watchMs = undefined, enrichDelayMs = 0, localPlaces = localAch.systemPlaces() }) {
   const stateFile = path.join(dataDir, 'achievements.json');
   // [FORK] As do RetroAchievements têm arquivo próprio: são centenas de jogos, e a conquista da Steam no meio da partida não os regrava.
   const raFile = path.join(dataDir, 'achievements-ra.json');
@@ -424,6 +425,56 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
       if (held.length) await enqueueUnlocks(active, held, 'catalog', { held: true });
       await commit(batch); return game(key);
     }
+    // [FORK] Conquistas locais de jogos PC / DRM-free (GSE Saves, Goldberg, OnlineFix, RUNE, CODEX, steam_settings)
+    if (match && match.item && match.item.exe && match.item.kind !== 'rom') {
+      const gameDir = path.dirname(String(match.item.exe));
+      const found = localAch.findLocalAchievements(gameDir, localPlaces);
+      if (found.found) {
+        let schema = localAch.readLocalSchema(found);
+        if (!schema.length && found.appId && getSteamPath()) {
+          try {
+            const cat = await worker({ task: 'catalog', root: getSteamPath(), appId: found.appId });
+            if (cat && Array.isArray(cat.achievements) && cat.achievements.length) {
+              schema = cat.achievements.map(a => ({ ...normalizeAchievement(a), unlocked: false, unlockedAt: null }));
+            }
+          } catch {}
+        }
+        const unlocks = await localAch.readLocalUnlocks(found);
+        const merged = localAch.mergeLocalAchievements(schema, unlocks).map(normalizeAchievement);
+        const key = `Local:${found.appId || match.item.id}`;
+        g = games.get(key) || (g && g.provider === 'Local' ? g : null);
+        const previous = new Map((g && g.achievements || []).map(a => [a.id, a]));
+        const active = session;
+        const inSession = !!active && settings.tracking && (active.id === rawId || active.key === key);
+        const held = [];
+        for (const achievement of merged) {
+          const old = previous.get(achievement.id);
+          if (old && old.rarity != null && achievement.rarity == null) achievement.rarity = old.rarity;
+          if (old && old.icon && !achievement.icon) achievement.icon = old.icon;
+          if (old && old.unlocked) { achievement.unlocked = true; achievement.unlockedAt = old.unlockedAt || achievement.unlockedAt; }
+          else if (inSession && achievement.unlocked && (active.ready ? !!old : isRecent(active, achievement.unlockedAt))) {
+            held.push({ id: achievement.id, unlockedAt: achievement.unlockedAt });
+            achievement.unlocked = false; achievement.unlockedAt = null;
+          }
+        }
+        games.set(key, {
+          ...(g || {}),
+          key,
+          provider: 'Local',
+          providerGameId: String(found.appId || match.item.id),
+          libraryId: match.item.id,
+          title: match.item.title || (g && g.title) || key,
+          localStateFile: found.stateFile || '',
+          localFormat: found.format || 'json',
+          achievements: merged,
+          total: merged.length,
+          updatedAt: Date.now()
+        });
+        if (held.length) await enqueueUnlocks(active, held, 'local-drmfree', { held: true });
+        await commit(batch);
+        return game(key);
+      }
+    }
     if (!match || match.item.kind !== 'rom' || !getEmulatorProgress) return game(rawId);
     const daConta = raConta(); // de quem é a pergunta: o perfil pode trocar enquanto o site responde
     const raw = await getEmulatorProgress({ systemId: match.shelf.id, title: match.item.title, titleId: match.item.titleId, file: match.item.file, force: true });
@@ -472,6 +523,10 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
             if (steamApp) seenSteamAppIds.add(String(steamApp));
           } else if (item.kind === 'rom' && (shelf.id === 'ps3' || shelf.id === 'x360')) {
             targets.add(item.id);
+          } else if (item.exe && item.kind !== 'rom') {
+            if (localAch.findLocalAchievements(path.dirname(String(item.exe)), localPlaces).found) {
+              targets.add(item.id);
+            }
           }
         }
       }
@@ -604,6 +659,7 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
   // Sem a lista de conquistas (primeira vez que o jogo abre), vigia o esquema; com ela, as estatísticas da conta.
   function watchedFile(active) {
     if (session !== active || !settings.tracking) return '';
+    if (active.isLocal) return (active.localFound && active.localFound.stateFile) || '';
     const g = sessionGame(active);
     const files = statsFiles(getSteamPath(), g && g.accountId, g ? g.providerGameId : steamAppIdOf(active.id));
     if (!files) return '';
@@ -615,6 +671,11 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
     if (g) icons.preload(g.achievements.filter(a => !a.unlocked && a.icon).map(a => a.icon)).catch(error => log('[fork:achievements] Icons:', error.message));
   }
   async function readWatched(active, file) {
+    if (active.isLocal) {
+      const unlocks = await localAch.readLocalUnlocks(active.localFound);
+      await enqueueUnlocks(active, unlocks.filter(u => u.unlocked), 'local-drmfree');
+      return true;
+    }
     const g = sessionGame(active);
     if (!g || /Schema_\d+\.bin$/i.test(file)) { await refreshGame(active.id); preloadIcons(active); return true; }
     let unlocks;
@@ -661,6 +722,16 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
     if (session !== active || !settings.tracking) return;
     const shown = findGame(id);
     const g = (shown && games.get(`Steam:${steamTwinId(shown)}`)) || shown; // o vigia lê a Steam, mesmo se o importado tem mais conquistas
+    if (g && g.provider === 'Local' && g.localStateFile) {
+      active.key = g.key;
+      active.isLocal = true;
+      active.localFound = { format: g.localFormat || 'json', stateFile: g.localStateFile };
+      active.watcher = createFileWatcher({ getFile: () => watchedFile(active), onChange: file => readWatched(active, file), everyMs: watchMs, log });
+      await active.watcher.check();
+      if (session !== active) return;
+      active.watcher.start();
+      return;
+    }
     active.key = g ? (g.provider === 'Steam' ? g.key : '') : (steamAppIdOf(id) ? `Steam:${steamAppIdOf(id)}` : '');
     if (!active.key) {
       if (diagnostics) diagnostics.warn('achievement.session.no_steam_game', { id, found: !!g, provider: g && g.provider });
@@ -683,7 +754,7 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
       active.watcher.stop();
       await active.watcher.check(); // a que já estava no meio
       await active.watcher.check(); // e o que foi gravado depois dela
-      await pollWeb(active);
+      if (!active.isLocal) await pollWeb(active);
     }
     const g = active ? findGame(active.id) : null;
     const st = g ? stats(g) : null;

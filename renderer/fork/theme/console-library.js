@@ -1080,7 +1080,7 @@
       if (!st || !st.ctx.lib3dOn || !st.ctx.lib3dOn() || !st.groups.length) return false;
       if (!(st.view === 'grid' || st.view === 'favorites' || (st.view === 'spines' && f && f.hasAttribute('data-plat')))) return false;
       l3Load = l3Load || new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'fork/theme/console-lib3d.js'; sc.onload = ok; sc.onerror = () => { l3Load = null; no(new Error('console-lib3d.js não carregou')); }; document.head.appendChild(sc); });
-      l3Load.then(() => { if (st) L3().toggle(st, { render, openPlatform, openGame, realArtOf, fmtHours, tile: i => (st.vg ? st.vg.tile(i) : st.host.querySelector(`[data-gi="${i}"]`)) }); }).catch(e => console.warn('[fork:lib3d]', e.message));
+      l3Load.then(() => { if (st) L3().toggle(st, { render, openPlatform, openGame, realArtOf, fmtHours, platLogoOf, coverOf, tile: i => (st.vg ? st.vg.tile(i) : st.host.querySelector(`[data-gi="${i}"]`)) }); }).catch(e => console.warn('[fork:lib3d]', e.message));
       return true;
     },
     isMounted: () => !!st,
