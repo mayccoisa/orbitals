@@ -2,6 +2,15 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.44.0-nightling.6] - 2026-12-31
+
+## Orbitals Game v1.44.0-nightling.6
+
+### Novidades desta versão
+- Merge branch 'fix/video-audio-e-seek' into nightling
+- ui(lib3d): palco full-bleed em tela inteira sem barras intermediárias no modo 3D
+- feat(ai): memória pessoal local e novas ações do Orbitals (abrir jogo, volume, captura, conquistas, modo)
+
 ## [1.44.0-nightling.5] - 2026-12-31
 
 ## Orbitals Game v1.44.0-nightling.5
