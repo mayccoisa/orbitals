@@ -1,0 +1,407 @@
+'use strict';
+// [FORK] Página dedicada do Assistente IA local (Ollama) no Modo Desktop.
+// Permite conversar com a IA sabendo sua biblioteca, baixar modelos recomendados pela VRAM
+// da placa de vídeo, configurar a liberação automática de VRAM ao abrir jogos e ativar modo rápido.
+(function (root) {
+  const t = (k, p) => (root.FORK_I18N ? root.FORK_I18N.t(k, p) : k);
+  const esc = v => (root.FORK_ESC ? root.FORK_ESC(v) : String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+  const api = () => (root.boxshelf && root.boxshelf.fork) || {};
+
+  let st = null;
+  let offChunk = null;
+  let offPull = null;
+
+  function fmtGb(bytes) {
+    const n = Number(bytes) || 0;
+    if (!n) return '';
+    return `${(n / (1024 * 1024 * 1024)).toFixed(1)} GB`;
+  }
+
+  function policyLabel(id) {
+    if (id === 'unload_and_restore') return t('Liberar no jogo e recarregar ao sair');
+    if (id === 'keep') return t('Manter carregado na VRAM');
+    return t('Liberar no jogo e voltar só ao conversar');
+  }
+
+  function fitBadge(fit) {
+    if (fit === 'good') return { cls: 'is-ok', txt: t('Ideal para sua GPU') };
+    if (fit === 'tight') return { cls: 'is-warn', txt: t('Apertado (usa RAM)') };
+    return { cls: 'is-err', txt: t('Pesado para esta GPU') };
+  }
+
+  async function refreshStatus() {
+    if (!st) return;
+    const f = api();
+    if (typeof f.aiStatus !== 'function') return;
+    st.loading = true;
+    draw();
+    try {
+      st.status = await f.aiStatus();
+    } catch (e) {
+      st.status = { online: false, error: (e && e.message) || t('Ollama indisponível') };
+    } finally {
+      if (st) {
+        st.loading = false;
+        draw();
+      }
+    }
+  }
+
+  async function sendPrompt(prompt) {
+    if (!st || st.asking) return;
+    const p = String(prompt || '').trim();
+    if (!p) return;
+    const f = api();
+    if (typeof f.aiAsk !== 'function') return;
+
+    const reqId = `desk-${Date.now()}`;
+    st.activeReqId = reqId;
+    st.asking = true;
+    st.error = '';
+    st.messages.push({ role: 'user', content: p });
+    st.messages.push({ role: 'assistant', content: '', pending: true });
+    draw();
+    scrollChatToEnd();
+
+    try {
+      const res = await f.aiAsk({ prompt: p, scopeKey: 'hub', requestId: reqId });
+      if (!st) return;
+      const last = st.messages[st.messages.length - 1];
+      if (res && res.ok) {
+        if (last && last.role === 'assistant') {
+          last.content = res.answer || last.content || '';
+          last.pending = false;
+          last.meta = [res.model, res.tokensPerSec ? `${res.tokensPerSec} tok/s` : '', res.durationMs ? `${(res.durationMs / 1000).toFixed(1)}s` : ''].filter(Boolean).join(' · ');
+        }
+      } else {
+        st.error = (res && res.error) || t('Não foi possível obter resposta do Ollama.');
+        if (last && last.pending && !last.content) st.messages.pop();
+      }
+    } catch (e) {
+      if (!st) return;
+      st.error = String((e && e.message) || t('Falha ao falar com o Ollama.')).replace(/^Error:\s*/, '');
+      const last = st.messages[st.messages.length - 1];
+      if (last && last.pending && !last.content) st.messages.pop();
+    } finally {
+      if (st) {
+        st.asking = false;
+        draw();
+        scrollChatToEnd();
+        refreshStatus();
+      }
+    }
+  }
+
+  function scrollChatToEnd() {
+    if (!st || !st.host) return;
+    const box = st.host.querySelector('#fkaiMessages');
+    if (box) box.scrollTop = box.scrollHeight;
+  }
+
+  async function savePatch(patch) {
+    if (!st) return;
+    const f = api();
+    if (typeof f.aiConfig !== 'function') return;
+    try {
+      st.status = await f.aiConfig(patch);
+      st.notice = t('Configuração salva.');
+    } catch (e) {
+      st.error = (e && e.message) || t('Não foi possível salvar a configuração.');
+    }
+    if (st) draw();
+  }
+
+  async function pullModel(name) {
+    if (!st || !name) return;
+    const f = api();
+    if (typeof f.aiPull !== 'function') return;
+    st.error = '';
+    st.notice = '';
+    st.pulling = { model: name, active: true, percent: 0, status: t('Iniciando download…') };
+    draw();
+    try {
+      const r = await f.aiPull(name);
+      if (st && r && !r.ok && r.error) st.error = r.error;
+    } catch (e) {
+      if (st) st.error = (e && e.message) || t('Falha ao baixar modelo.');
+    } finally {
+      if (st) {
+        st.pulling = null;
+        await refreshStatus();
+      }
+    }
+  }
+
+  async function cancelPull() {
+    const f = api();
+    if (typeof f.aiCancelPull === 'function') {
+      try { await f.aiCancelPull(); } catch {}
+    }
+  }
+
+  async function unloadVram() {
+    const f = api();
+    if (typeof f.aiUnload !== 'function') return;
+    try {
+      const r = await f.aiUnload('');
+      if (st) st.notice = r && r.unloaded && r.unloaded.length ? t('VRAM da IA liberada.') : t('Nenhum modelo carregado na GPU.');
+    } catch {
+      if (st) st.error = t('Não foi possível liberar a VRAM.');
+    }
+    await refreshStatus();
+  }
+
+  async function clearChat() {
+    if (!st) return;
+    st.messages = [];
+    st.error = '';
+    const f = api();
+    if (typeof f.aiClear === 'function') {
+      try { await f.aiClear('hub'); } catch {}
+    }
+    draw();
+  }
+
+  function draw() {
+    if (!st || !st.host || !st.host.isConnected) return;
+    const s = st.status || {};
+    const cfg = s.config || {};
+    const online = !!s.online;
+    const installed = Array.isArray(s.installed) ? s.installed : [];
+    const catalog = Array.isArray(s.catalog) ? s.catalog : [];
+    const pull = st.pulling || s.pulling || null;
+    const vramTxt = s.vramMb ? `${(s.vramMb / 1024).toFixed(0)} GB GPU` : t('GPU não detectada');
+    const usedVram = s.loadedVramMb ? `${(s.loadedVramMb / 1024).toFixed(1)} GB em uso` : t('GPU livre');
+
+    const quick = [
+      t('O que jogar agora da minha biblioteca?'),
+      t('Sugira 3 jogos curtos (até 30 min) da minha biblioteca'),
+      t('Monte um plano para zerar meu backlog sem cansar')
+    ];
+
+    st.host.innerHTML = `
+      <div class="fkai-wrap">
+        <header class="fkai-head">
+          <div class="fkai-head-copy">
+            <h1>${t('Assistente IA')}</h1>
+            <p>${t('Assistente gamer local via Ollama — roda no seu PC e libera a VRAM automaticamente quando um jogo abre.')}</p>
+          </div>
+          <div class="fkai-status-pill${online ? ' is-on' : ''}">
+            <span class="fkai-dot"></span>
+            <span>${st.loading && !st.status ? t('Verificando Ollama…') : (online ? `${t('Ollama online')} · ${esc(s.activeModel || t('sem modelo'))}` : t('Ollama offline'))}</span>
+            <button type="button" class="fkai-btn-sm" data-ai-act="refresh">${t('Atualizar')}</button>
+          </div>
+        </header>
+
+        <div class="fkai-grid">
+          <section class="fkai-chat-card">
+            <div class="fkai-chat-head">
+              <div>
+                <h2>${t('Conversa')}</h2>
+                <span class="fkai-sub">${online ? `${esc(vramTxt)} · ${esc(usedVram)}` : t('Instale ou abra o Ollama (ollama.com) para conversar offline.')}</span>
+              </div>
+              <div class="fkai-chat-tools">
+                ${online && s.loadedVramMb > 0 ? `<button type="button" class="fkai-btn-sm" data-ai-act="unload">${t('Liberar VRAM')}</button>` : ''}
+                ${st.messages.length ? `<button type="button" class="fkai-btn-sm" data-ai-act="clear">${t('Limpar')}</button>` : ''}
+              </div>
+            </div>
+
+            <div class="fkai-messages" id="fkaiMessages">
+              ${st.messages.length ? st.messages.map(m => `
+                <div class="fkai-msg ${m.role === 'user' ? 'is-user' : 'is-bot'}">
+                  <div class="fkai-msg-role">${m.role === 'user' ? t('Você') : t('Assistente IA')}</div>
+                  <div class="fkai-msg-body">${m.pending && !m.content ? t('Pensando localmente…') : esc(m.content)}</div>
+                  ${m.meta ? `<div class="fkai-msg-meta">${esc(m.meta)}</div>` : ''}
+                </div>
+              `).join('') : `
+                <div class="fkai-empty">
+                  <h3>${t('Pergunte qualquer coisa sobre seus jogos')}</h3>
+                  <p>${t('Você também pode chamar o Assistente IA direto no Guia enquanto estiver jogando para pedir dicas sem spoiler.')}</p>
+                  <div class="fkai-chips">
+                    ${quick.map(q => `<button type="button" class="fkai-chip" data-ai-quick="${esc(q)}">${esc(q)}</button>`).join('')}
+                  </div>
+                </div>
+              `}
+            </div>
+
+            ${st.error ? `<div class="fkai-banner is-err">${esc(st.error)}</div>` : ''}
+            ${st.notice ? `<div class="fkai-banner is-ok">${esc(st.notice)}</div>` : ''}
+
+            <form class="fkai-compose" id="fkaiForm">
+              <input type="text" class="fkai-input" id="fkaiInput" placeholder="${t('Pergunte sobre um jogo, conquista ou peça uma recomendação…')}" autocomplete="off" ${st.asking ? 'disabled' : ''}>
+              <button type="submit" class="fkai-btn primary" ${st.asking ? 'disabled' : ''}>${st.asking ? t('Respondendo…') : t('Enviar')}</button>
+            </form>
+          </section>
+
+          <aside class="fkai-side">
+            <div class="fkai-card">
+              <h3>${t('Conexão e memória em jogos')}</h3>
+              <label class="fkai-field">
+                <span>${t('Endereço do Ollama')}</span>
+                <div class="fkai-row">
+                  <input type="text" class="fkai-input" id="fkaiHost" value="${esc(cfg.host || 'http://127.0.0.1:11434')}">
+                  <button type="button" class="fkai-btn" data-ai-act="saveHost">${t('Salvar')}</button>
+                </div>
+              </label>
+
+              ${installed.length ? `
+                <label class="fkai-field">
+                  <span>${t('Modelo ativo')}</span>
+                  <select class="fkai-select" id="fkaiModel">
+                    <option value="">${t('Automático (melhor para sua GPU)')}</option>
+                    ${installed.map(m => `<option value="${esc(m.name)}"${cfg.model === m.name ? ' selected' : ''}>${esc(m.name)}${m.sizeBytes ? ` (${fmtGb(m.sizeBytes)})` : ''}</option>`).join('')}
+                  </select>
+                </label>
+              ` : ''}
+
+              <label class="fkai-field">
+                <span>${t('Quando um jogo abrir')}</span>
+                <select class="fkai-select" id="fkaiPolicy">
+                  ${['unload_and_chat', 'unload_and_restore', 'keep'].map(p => `<option value="${p}"${(cfg.gameMemoryPolicy || 'unload_and_chat') === p ? ' selected' : ''}>${esc(policyLabel(p))}</option>`).join('')}
+                </select>
+              </label>
+
+              <label class="fkai-toggle">
+                <input type="checkbox" id="fkaiFast"${cfg.fastMode !== false ? ' checked' : ''}>
+                <span>${t('Respostas rápidas (prompt curto e direto)')}</span>
+              </label>
+            </div>
+
+            <div class="fkai-card">
+              <div class="fkai-card-head">
+                <h3>${t('Modelos recomendados')}</h3>
+                <span class="fkai-sub">${esc(vramTxt)}</span>
+              </div>
+
+              ${pull && pull.active ? `
+                <div class="fkai-pull">
+                  <div class="fkai-pull-top">
+                    <strong>${t('Baixando')} ${esc(pull.model)}</strong>
+                    <span>${Number(pull.percent) || 0}%</span>
+                  </div>
+                  <div class="fkai-pull-bar"><div style="width:${Math.max(2, Number(pull.percent) || 0)}%"></div></div>
+                  <div class="fkai-pull-foot">
+                    <span>${esc(pull.status || '')}</span>
+                    <button type="button" class="fkai-btn-sm" data-ai-act="cancelPull">${t('Cancelar')}</button>
+                  </div>
+                </div>
+              ` : ''}
+
+              <div class="fkai-models">
+                ${catalog.map(m => {
+                  const has = installed.some(x => x.name === m.name || x.name === `${m.name}:latest`);
+                  const isRec = s.recommendedModel === m.name;
+                  const fb = fitBadge(m.fit);
+                  return `
+                    <div class="fkai-model-row${isRec ? ' is-rec' : ''}">
+                      <div class="fkai-model-copy">
+                        <div class="fkai-model-title">
+                          <strong>${esc(m.label)}</strong>
+                          ${isRec ? `<span class="fkai-tag is-rec">${t('Recomendado')}</span>` : ''}
+                          <span class="fkai-tag ${fb.cls}">${esc(fb.txt)}</span>
+                        </div>
+                        <small>${esc(m.name)} · ${m.gb} GB</small>
+                      </div>
+                      ${has
+                        ? `<button type="button" class="fkai-btn-sm" data-ai-use="${esc(m.name)}">${s.activeModel === m.name ? t('Em uso') : t('Usar')}</button>`
+                        : `<button type="button" class="fkai-btn-sm primary" data-ai-pull="${esc(m.name)}"${!online || (pull && pull.active) ? ' disabled' : ''}>${t('Baixar')}</button>`}
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    `;
+
+    const form = st.host.querySelector('#fkaiForm');
+    const input = st.host.querySelector('#fkaiInput');
+    if (form && input) {
+      form.addEventListener('submit', ev => {
+        ev.preventDefault();
+        const val = (input.value || '').trim();
+        if (!val) return;
+        input.value = '';
+        sendPrompt(val);
+      });
+    }
+    st.host.querySelectorAll('[data-ai-quick]').forEach(b => {
+      b.addEventListener('click', () => sendPrompt(b.dataset.aiQuick));
+    });
+    st.host.querySelectorAll('[data-ai-act]').forEach(b => {
+      b.addEventListener('click', () => {
+        const a = b.dataset.aiAct;
+        if (a === 'refresh') refreshStatus();
+        else if (a === 'unload') unloadVram();
+        else if (a === 'clear') clearChat();
+        else if (a === 'cancelPull') cancelPull();
+        else if (a === 'saveHost') {
+          const hInput = st.host.querySelector('#fkaiHost');
+          if (hInput) savePatch({ host: hInput.value });
+        }
+      });
+    });
+    const modelSel = st.host.querySelector('#fkaiModel');
+    if (modelSel) modelSel.addEventListener('change', () => savePatch({ model: modelSel.value }));
+    const polSel = st.host.querySelector('#fkaiPolicy');
+    if (polSel) polSel.addEventListener('change', () => savePatch({ gameMemoryPolicy: polSel.value }));
+    const fastChk = st.host.querySelector('#fkaiFast');
+    if (fastChk) fastChk.addEventListener('change', () => savePatch({ fastMode: fastChk.checked }));
+    st.host.querySelectorAll('[data-ai-pull]').forEach(b => {
+      b.addEventListener('click', () => pullModel(b.dataset.aiPull));
+    });
+    st.host.querySelectorAll('[data-ai-use]').forEach(b => {
+      b.addEventListener('click', () => savePatch({ model: b.dataset.aiUse }));
+    });
+  }
+
+  function mount(host) {
+    unmount();
+    st = {
+      host,
+      status: null,
+      loading: false,
+      asking: false,
+      activeReqId: '',
+      messages: [],
+      pulling: null,
+      error: '',
+      notice: ''
+    };
+    const f = api();
+    if (typeof f.onAiChunk === 'function') {
+      offChunk = f.onAiChunk(ch => {
+        if (!st || !ch || ch.requestId !== st.activeReqId) return;
+        const last = st.messages[st.messages.length - 1];
+        if (last && last.role === 'assistant' && typeof ch.text === 'string') {
+          last.content = ch.text;
+          const bodyEl = st.host && st.host.querySelector('#fkaiMessages .fkai-msg:last-child .fkai-msg-body');
+          if (bodyEl) bodyEl.textContent = ch.text;
+          scrollChatToEnd();
+        }
+      });
+    }
+    if (typeof f.onAiPullProgress === 'function') {
+      offPull = f.onAiPullProgress(p => {
+        if (!st) return;
+        st.pulling = p && p.active ? p : null;
+        draw();
+      });
+    }
+    draw();
+    refreshStatus();
+  }
+
+  function unmount() {
+    if (offChunk) { try { offChunk(); } catch {} offChunk = null; }
+    if (offPull) { try { offPull(); } catch {} offPull = null; }
+    st = null;
+  }
+
+  function isMountedIn(host) {
+    return !!(st && st.host === host && host && host.isConnected);
+  }
+
+  root.FORK_DESKTOP_AI = { mount, unmount, isMountedIn };
+})(typeof window !== 'undefined' ? window : globalThis);

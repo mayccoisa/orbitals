@@ -618,6 +618,15 @@ contextBridge.exposeInMainWorld('boxshelf', {
     modsImportScan: gameId => call('fork:mods:importScan', { gameId: String(gameId || '') }),
     modsImportPickRoot: gameId => call('fork:mods:importPickRoot', { gameId: String(gameId || '') }),
     modsImportRun: o => call('fork:mods:importRun', o || {}),
-    onModsProgress: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:modsProgress', h); return () => ipcRenderer.removeListener('fork:modsProgress', h); }
+    onModsProgress: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:modsProgress', h); return () => ipcRenderer.removeListener('fork:modsProgress', h); },
+    aiStatus: () => call('fork:ai:status'),
+    aiConfig: patch => call('fork:ai:config', patch || {}),
+    aiAsk: o => call('fork:ai:ask', o || {}),
+    aiClear: scopeKey => call('fork:ai:clear', { scopeKey: String(scopeKey || '') }),
+    aiPull: model => call('fork:ai:pull', { model: String(model || '') }),
+    aiCancelPull: () => call('fork:ai:cancelPull'),
+    aiUnload: model => call('fork:ai:unload', { model: String(model || '') }),
+    onAiChunk: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:aiChunk', h); return () => ipcRenderer.removeListener('fork:aiChunk', h); },
+    onAiPullProgress: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:aiPullProgress', h); return () => ipcRenderer.removeListener('fork:aiPullProgress', h); }
   }
 });

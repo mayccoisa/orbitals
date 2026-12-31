@@ -233,6 +233,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
           ${navBtn('home', t('Início'), '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>')}
           ${navBtn('platforms', t('Biblioteca'), '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="2" y="6" width="20" height="12" rx="3"/><path d="M7 12h4M9 10v4"/><circle cx="15.5" cy="11" r="1"/><circle cx="17.5" cy="13" r="1"/></svg>')}
           ${navBtn('apps', t('Apps'), '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>')}
+          ${navBtn('ai', t('Assistente IA'), '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M12 3l2.2 5.4L20 10.5l-5.8 2.1L12 18l-2.2-5.4L4 10.5l5.8-2.1L12 3z"/><path d="M19 16l.9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16z"/></svg>')}
           ${navBtn('captures', t('Capturas'), '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 7h3l2-2h6l2 2h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>')}
           ${navBtn('activity', t('Atividade'), '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 19V5M4 19h16M8 15v-4M13 15V8M18 15v-6"/></svg>')}
           ${navBtn('achievements', t('Conquistas'), '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h10v6a5 5 0 0 1-10 0V3ZM7 5H3v3a4 4 0 0 0 4 4m10-7h4v3a4 4 0 0 1-4 4M12 14v6m-4 1h8"/></svg>')}
@@ -1606,6 +1607,26 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     return cloudStorageLoad;
   }
 
+  let desktopAiLoad = null;
+  function ensureDesktopAi() {
+    if (window.FORK_DESKTOP_AI) return Promise.resolve(window.FORK_DESKTOP_AI);
+    if (desktopAiLoad) return desktopAiLoad;
+    const add = (tag, attrs) => new Promise((resolve, reject) => {
+      const n = Object.assign(document.createElement(tag), attrs);
+      n.onload = resolve;
+      n.onerror = reject;
+      document.head.appendChild(n);
+    });
+    const cssJob = document.querySelector('link[href="fork/desktop/desktop-ai.css"]')
+      ? Promise.resolve()
+      : add('link', { rel: 'stylesheet', href: 'fork/desktop/desktop-ai.css' });
+    desktopAiLoad = cssJob
+      .then(() => add('script', { src: 'fork/desktop/desktop-ai.js' }))
+      .then(() => window.FORK_DESKTOP_AI)
+      .catch(e => { desktopAiLoad = null; throw e; });
+    return desktopAiLoad;
+  }
+
   let desktopAppsLoad = null;
   function ensureDesktopApps() {
     if (window.FORK_DESKTOP_APPS && window.FORK_APPS_RULES) return Promise.resolve(window.FORK_DESKTOP_APPS);
@@ -1633,7 +1654,19 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     if (window.FORK_DESKTOP_LIBRARY) window.FORK_DESKTOP_LIBRARY.unmount();
     if (tabName === 'apps' && window.FORK_DESKTOP_APPS && window.FORK_DESKTOP_APPS.isMountedIn && window.FORK_DESKTOP_APPS.isMountedIn(mainEl)) return;
     if (window.FORK_DESKTOP_APPS) window.FORK_DESKTOP_APPS.unmount(tabName === 'apps');
+    if (tabName === 'ai' && window.FORK_DESKTOP_AI && window.FORK_DESKTOP_AI.isMountedIn && window.FORK_DESKTOP_AI.isMountedIn(mainEl)) return;
+    if (window.FORK_DESKTOP_AI) window.FORK_DESKTOP_AI.unmount();
     if (window.FORK_CLOUD_STORAGE) window.FORK_CLOUD_STORAGE.unmount();
+    if (tabName === 'ai') {
+      mainEl.innerHTML = `<div style="padding:32px;color:#94a3b8;font-size:14px">${t('Carregando Assistente IA…')}</div>`;
+      ensureDesktopAi().then(mod => {
+        if (state.tab === 'ai' && mainEl.isConnected && mod) mod.mount(mainEl);
+      }).catch(e => {
+        console.warn('[fork:desktop-ai]', e);
+        if (state.tab === 'ai' && mainEl.isConnected) mainEl.innerHTML = `<div style="padding:32px;color:#f87171;font-size:14px">${t('Não foi possível carregar o Assistente IA.')}</div>`;
+      });
+      return;
+    }
     if (tabName === 'apps') {
       mainEl.innerHTML = `<div style="padding:32px;color:#94a3b8;font-size:14px">${t('Carregando Apps…')}</div>`;
       ensureDesktopApps().then(mod => {
@@ -2006,6 +2039,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     if (window.FORK_DESKTOP_SETTINGS) window.FORK_DESKTOP_SETTINGS.unmount();
     if (window.FORK_DESKTOP_LIBRARY) window.FORK_DESKTOP_LIBRARY.unmount();
     if (window.FORK_DESKTOP_APPS) window.FORK_DESKTOP_APPS.unmount();
+    if (window.FORK_DESKTOP_AI) window.FORK_DESKTOP_AI.unmount();
     clearInterval(heroTimer);
     heroTimer = 0;
     activeHostEl = null;
