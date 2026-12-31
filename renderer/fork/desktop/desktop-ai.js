@@ -158,14 +158,57 @@
       if (r.updated && r.game && r.game.title) return `${t('Recomp atualizado')}: ${r.game.title}${r.game.to ? ` (${r.game.to})` : ''}`;
       return r.message || t('Recomp conferido');
     }
-    if (act.name === 'recomp_list_updates') {
-      return `${t('Atualizações Recomp')}: ${Number(r.count) || 0}`;
+    if (act.name === 'recomp_list_updates') return `${t('Atualizações Recomp')}: ${Number(r.count) || 0}`;
+    if (act.name === 'recomp_update_all') return r.count ? `${t('Recomp atualizados')}: ${r.count}` : (r.message || t('Recomp conferido'));
+    if (act.name === 'launch_game') return r.game && r.game.title ? `${t('Jogo aberto')}: ${r.game.title}` : (r.error || t('Abrir jogo'));
+    if (act.name === 'set_volume') {
+      if (typeof r.volume === 'number') return `${t('Volume')}: ${r.volume}%`;
+      if (typeof r.muted === 'boolean') return r.muted ? t('Áudio mutado') : t('Áudio reativado');
+      return t('Volume ajustado');
     }
-    if (act.name === 'recomp_update_all') {
-      return r.count ? `${t('Recomp atualizados')}: ${r.count}` : (r.message || t('Recomp conferido'));
-    }
+    if (act.name === 'capture_media') return r.kind === 'clip' ? t('Clipe salvo') : t('Print capturado');
+    if (act.name === 'game_achievements') return r.title ? `${t('Conquistas')}: ${r.title} (${r.earned}/${r.total})` : t('Conquistas consultadas');
+    if (act.name === 'switch_mode') return r.mode === 'console' ? t('Modo Console ativado') : t('Modo Desktop ativado');
+    if (act.name === 'save_memory') return r.memory && r.memory.text ? `${t('Lembrado')}: ${r.memory.text}` : t('Memória salva');
     if (act.name === 'unload_vram') return t('VRAM liberada');
     return act.name;
+  }
+
+  async function addMemoryItem(text) {
+    const f = api();
+    const val = String(text || '').trim();
+    if (!st || !val || typeof f.aiAddMemory !== 'function') return;
+    try {
+      const r = await f.aiAddMemory(val);
+      if (st && r && r.ok) {
+        st.notice = t('Preferência salva na memória da IA.');
+        await refreshStatus();
+      } else if (st && r && r.error) {
+        st.error = r.error;
+        draw();
+      }
+    } catch {
+      if (st) { st.error = t('Não foi possível salvar a memória.'); draw(); }
+    }
+  }
+
+  async function removeMemoryItem(id) {
+    const f = api();
+    if (!st || !id || typeof f.aiRemoveMemory !== 'function') return;
+    try {
+      await f.aiRemoveMemory(id);
+      await refreshStatus();
+    } catch {}
+  }
+
+  async function clearAllMemories() {
+    const f = api();
+    if (!st || typeof f.aiClearMemories !== 'function') return;
+    try {
+      await f.aiClearMemories();
+      if (st) st.notice = t('Memória da IA limpa.');
+      await refreshStatus();
+    } catch {}
   }
 
   async function startOllamaServer() {
@@ -361,15 +404,16 @@
     const online = !!s.online;
     const installed = Array.isArray(s.installed) ? s.installed : [];
     const catalog = Array.isArray(s.catalog) ? s.catalog : [];
+    const memories = Array.isArray(s.memories) ? s.memories : (Array.isArray(cfg.memories) ? cfg.memories : []);
     const pull = st.pulling || s.pulling || null;
     const vramTxt = s.vramMb ? `${(s.vramMb / 1024).toFixed(0)} GB GPU` : t('GPU não detectada');
     const usedVram = s.loadedVramMb ? `${(s.loadedVramMb / 1024).toFixed(1)} GB em uso` : t('GPU livre');
 
     const quick = [
       t('Atualizar um jogo de Recomp'),
-      t('O que jogar agora da minha biblioteca?'),
-      t('Sugira 3 jogos curtos (até 30 min) da minha biblioteca'),
-      t('Monte um plano para zerar meu backlog sem cansar')
+      t('Quais conquistas faltam nos meus jogos?'),
+      t('Coloque o volume em 50%'),
+      t('O que jogar agora da minha biblioteca?')
     ];
 
     st.host.innerHTML = `
@@ -481,6 +525,28 @@
 
             <div class="fkai-card">
               <div class="fkai-card-head">
+                <h3>${t('Memória pessoal')}</h3>
+                ${memories.length ? `<button type="button" class="fkai-btn-sm" data-ai-act="clearMem">${t('Limpar')}</button>` : `<span class="fkai-sub">${t('Salvo no seu PC')}</span>`}
+              </div>
+              <p class="fkai-sub">${t('A IA lembra suas preferências nas conversas. Você também pode pedir no chat ("lembra que…").')}</p>
+              <form class="fkai-row" id="fkaiMemForm">
+                <input type="text" class="fkai-input" id="fkaiMemInput" maxlength="180" placeholder="${t('Ex.: prefiro jogos curtos e sem spoilers')}" autocomplete="off">
+                <button type="submit" class="fkai-btn">${t('Salvar')}</button>
+              </form>
+              ${memories.length ? `
+                <div class="fkai-mem-list">
+                  ${memories.map(m => `
+                    <div class="fkai-mem-item">
+                      <span>${esc(m.text)}</span>
+                      <button type="button" class="fkai-mem-del" data-ai-del-mem="${esc(m.id)}" title="${t('Remover')}">×</button>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : `<div class="fkai-mem-empty">${t('Nenhuma preferência salva ainda.')}</div>`}
+            </div>
+
+            <div class="fkai-card">
+              <div class="fkai-card-head">
                 <h3>${t('Modelos recomendados')}</h3>
                 <span class="fkai-sub">${esc(vramTxt)}</span>
               </div>
@@ -549,6 +615,7 @@
         else if (a === 'voice') startVoiceInput();
         else if (a === 'unload') unloadVram();
         else if (a === 'clear') clearChat();
+        else if (a === 'clearMem') clearAllMemories();
         else if (a === 'cancelPull') cancelPull();
         else if (a === 'saveHost') {
           const hInput = st.host.querySelector('#fkaiHost');
@@ -571,6 +638,20 @@
     if (fastChk) fastChk.addEventListener('change', () => savePatch({ fastMode: fastChk.checked }));
     const voiceChk = st.host.querySelector('#fkaiVoiceRead');
     if (voiceChk) voiceChk.addEventListener('change', () => savePatch({ voiceRead: voiceChk.checked }));
+    const memForm = st.host.querySelector('#fkaiMemForm');
+    const memInput = st.host.querySelector('#fkaiMemInput');
+    if (memForm && memInput) {
+      memForm.addEventListener('submit', ev => {
+        ev.preventDefault();
+        const v = (memInput.value || '').trim();
+        if (!v) return;
+        memInput.value = '';
+        addMemoryItem(v);
+      });
+    }
+    st.host.querySelectorAll('[data-ai-del-mem]').forEach(b => {
+      b.addEventListener('click', () => removeMemoryItem(b.dataset.aiDelMem));
+    });
     st.host.querySelectorAll('[data-ai-pull]').forEach(b => {
       b.addEventListener('click', () => pullModel(b.dataset.aiPull));
     });

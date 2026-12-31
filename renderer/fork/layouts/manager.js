@@ -1546,6 +1546,13 @@ window.FORK_HUB = (() => {
     }
     if (api && api.onSteamDownloadsChanged) api.onSteamDownloadsChanged(setLojasNI);
     if (api && api.onLojasChanged) api.onLojasChanged(setLojasContas);
+    if (api && api.onAiAction) {
+      api.onAiAction(ev => {
+        if (!ev || typeof ev !== 'object') return;
+        if (ev.type === 'launchGame' && ev.gameId) launchById(ev.gameId);
+        else if (ev.type === 'switchMode' && ev.mode) setTheme(ev.mode === 'console' ? 'console' : 'padrao');
+      });
+    }
     if (window.FORK_NOTIFICATIONS) window.FORK_NOTIFICATIONS.mount();
     refreshData();
     coverReady = true;

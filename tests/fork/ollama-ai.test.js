@@ -190,6 +190,72 @@ test('ollama-ai: tool calling atualiza jogo de Recomp, auto-start do Ollama e di
     assert.equal(ranActions[0].args.query, 'Zelda');
     assert.equal(res.executedActions.length, 1);
     assert.match(res.answer, /Zelda 64 Recomp/);
+
+    // Memória pessoal: adicionar, deduplicar, remover e limpar
+    const m1 = await ai.addMemory('Prefiro jogos curtos durante a semana');
+    assert.equal(m1.ok, true);
+    assert.equal(m1.added, true);
+    const mDup = await ai.addMemory('prefiro jogos curtos durante a semana');
+    assert.equal(mDup.added, false);
+    assert.equal((await ai.getStatus()).memories.length, 1);
+    const m2 = await ai.addMemory('Odeio spoilers de chefes');
+    assert.equal(m2.memories.length, 2);
+    const rm = await ai.removeMemory(m1.memory.id);
+    assert.equal(rm.removed, 1);
+    assert.equal(rm.memories.length, 1);
+    const cl = await ai.clearMemories();
+    assert.deepEqual(cl.memories, []);
+    ai.dispose();
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('ollama-ai: ferramenta save_memory e ações launch_game / set_volume injetam memória no prompt', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'orbitals-ollama-mem-'));
+  try {
+    const sentSys = [];
+    const ran = [];
+    let turn = 0;
+    const fetchMock = async (url, opts = {}) => {
+      const body = opts.body ? JSON.parse(opts.body) : null;
+      if (url.endsWith('/api/tags')) return { ok: true, status: 200, async json() { return { models: [{ name: 'gemma4:12b', size: 8100000000 }] }; } };
+      if (url.endsWith('/api/ps')) return { ok: true, status: 200, async json() { return { models: [] }; } };
+      if (url.endsWith('/api/chat')) {
+        turn++;
+        sentSys.push(body.messages[0].content);
+        if (turn === 1) {
+          return mkStreamResponse([{
+            message: {
+              role: 'assistant',
+              content: '',
+              tool_calls: [
+                { function: { name: 'save_memory', arguments: { fact: 'Gosta de jogar Metroidvania no portátil' } } },
+                { function: { name: 'set_volume', arguments: { level: 50 } } }
+              ]
+            },
+            done: true
+          }]);
+        }
+        return mkStreamResponse([{ message: { role: 'assistant', content: 'Anotado e volume em 50%!' }, done: true }]);
+      }
+      return { ok: false, status: 404, async text() { return 'not found'; } };
+    };
+    const ai = ollama.createOllamaAssistant({
+      dataDir: tmp,
+      fetchImpl: fetchMock,
+      getVramMb: async () => 12288,
+      runAction: async (name, args) => { ran.push({ name, args }); return { ok: true, volume: args.level }; }
+    });
+    const r1 = await ai.ask({ prompt: 'Lembra que eu gosto de Metroidvania no portátil e bota o volume em 50%' });
+    assert.equal(r1.ok, true);
+    assert.equal(r1.executedActions.length, 2);
+    assert.equal(ran[0].name, 'set_volume');
+    assert.equal((await ai.getStatus()).memories[0].text, 'Gosta de jogar Metroidvania no portátil');
+
+    // Na próxima pergunta a memória salva entra automaticamente no system prompt
+    await ai.ask({ prompt: 'O que jogar hoje?' });
+    assert.match(sentSys.at(-1), /Gosta de jogar Metroidvania no portátil/);
     ai.dispose();
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });

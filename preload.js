@@ -628,6 +628,10 @@ contextBridge.exposeInMainWorld('boxshelf', {
     aiUnload: model => call('fork:ai:unload', { model: String(model || '') }),
     aiStartServer: () => call('fork:ai:startServer'),
     aiVoice: () => call('fork:ai:voice'),
+    aiAddMemory: text => call('fork:ai:addMemory', { text: String(text || '') }),
+    aiRemoveMemory: id => call('fork:ai:removeMemory', { id: String(id || '') }),
+    aiClearMemories: () => call('fork:ai:clearMemories'),
+    onAiAction: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:aiAction', h); return () => ipcRenderer.removeListener('fork:aiAction', h); },
     onAiChunk: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:aiChunk', h); return () => ipcRenderer.removeListener('fork:aiChunk', h); },
     onAiPullProgress: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:aiPullProgress', h); return () => ipcRenderer.removeListener('fork:aiPullProgress', h); }
   }

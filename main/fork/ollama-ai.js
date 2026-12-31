@@ -16,6 +16,7 @@ const fsx = require('./util/fsx');
 const DEFAULT_HOST = 'http://127.0.0.1:11434';
 const POLICIES = ['unload_and_chat', 'unload_and_restore', 'keep'];
 const MAX_HISTORY_MSGS = 12;
+const MAX_MEMORIES = 30;
 
 // Catálogo curado de modelos quantizados bons para assistente gamer em PT-BR/EN
 const MODEL_CATALOG = [
@@ -64,6 +65,88 @@ const ORBITALS_TOOLS = [
       name: 'unload_vram',
       description: 'Descarrega o modelo de IA da placa de vídeo para liberar VRAM.',
       parameters: { type: 'object', properties: {} }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'launch_game',
+      description: 'Abre/inicia um jogo instalado na biblioteca do Orbitals pelo nome.',
+      parameters: {
+        type: 'object',
+        properties: {
+          query: { type: 'string', description: 'Nome aproximado do jogo que o usuário quer abrir.' }
+        },
+        required: ['query']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'set_volume',
+      description: 'Ajusta o volume geral do Windows (0 a 100) ou ativa/desativa o mudo.',
+      parameters: {
+        type: 'object',
+        properties: {
+          level: { type: 'number', description: 'Novo volume de 0 a 100 (opcional).' },
+          muted: { type: 'boolean', description: 'True para mutar, false para desmutar (opcional).' }
+        }
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'capture_media',
+      description: 'Tira uma captura de tela (screenshot) agora ou salva um clipe de vídeo do Replay Buffer.',
+      parameters: {
+        type: 'object',
+        properties: {
+          kind: { type: 'string', enum: ['screenshot', 'clip'], description: 'Use screenshot para print e clip para clipe de vídeo.' }
+        }
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'game_achievements',
+      description: 'Consulta conquistas ganhas e pendentes do jogo aberto ou de um jogo específico da biblioteca.',
+      parameters: {
+        type: 'object',
+        properties: {
+          query: { type: 'string', description: 'Nome do jogo (opcional; deixe vazio para o jogo atual ou resumo geral).' }
+        }
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'switch_mode',
+      description: 'Troca a interface do Orbitals entre o Modo Console e o Modo Desktop.',
+      parameters: {
+        type: 'object',
+        properties: {
+          mode: { type: 'string', enum: ['console', 'desktop'], description: 'Modo desejado: console ou desktop.' }
+        },
+        required: ['mode']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'save_memory',
+      description: 'Salva uma preferência pessoal ou fato duradouro do jogador (ex.: gosta de jogos curtos, odeia spoilers, plataforma favorita) para lembrar em futuras conversas.',
+      parameters: {
+        type: 'object',
+        properties: {
+          fact: { type: 'string', description: 'Frase curta (até 180 caracteres) descrevendo a preferência do jogador.' }
+        },
+        required: ['fact']
+      }
     }
   }
 ];
@@ -128,6 +211,26 @@ function pickBestInstalled(installed, gpuVramMb) {
   return (chat && chat.name) || installed[0].name;
 }
 
+function cleanMemories(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  const seen = new Set();
+  for (const item of list) {
+    const text = String(typeof item === 'string' ? item : (item && item.text) || '').replace(/\s+/g, ' ').trim().slice(0, 180);
+    if (!text) continue;
+    const key = text.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({
+      id: String((item && item.id) || `m-${out.length + 1}`),
+      text,
+      createdAt: Number(item && item.createdAt) || Date.now()
+    });
+    if (out.length >= MAX_MEMORIES) break;
+  }
+  return out;
+}
+
 function cleanConfig(raw = {}) {
   const policy = POLICIES.includes(raw.gameMemoryPolicy) ? raw.gameMemoryPolicy : 'unload_and_chat';
   return {
@@ -136,7 +239,8 @@ function cleanConfig(raw = {}) {
     model: String(raw.model || '').trim().slice(0, 120),
     gameMemoryPolicy: policy,
     fastMode: raw.fastMode !== false,
-    voiceRead: raw.voiceRead === true
+    voiceRead: raw.voiceRead === true,
+    memories: cleanMemories(raw.memories)
   };
 }
 
@@ -188,7 +292,7 @@ function parseFallbackActionTag(text) {
   return { name, args: arg ? { query: arg } : {} };
 }
 
-function buildSystemPrompt({ context = {}, fastMode = true, lang = 'pt', hasActions = false } = {}) {
+function buildSystemPrompt({ context = {}, fastMode = true, lang = 'pt', hasActions = false, memories = [] } = {}) {
   const en = String(lang || 'pt').toLowerCase().startsWith('en');
   const lines = en
     ? [
@@ -206,8 +310,15 @@ function buildSystemPrompt({ context = {}, fastMode = true, lang = 'pt', hasActi
 
   if (hasActions) {
     lines.push(en
-      ? 'You have tools to inspect and update Recomp games (recomp_list_updates, recomp_update, recomp_update_all) and free GPU VRAM (unload_vram). When the user asks to check or update a Recomp game, call the matching tool immediately.'
-      : 'Você tem ferramentas reais do Orbitals para ver e atualizar jogos de Recomp (recomp_list_updates, recomp_update, recomp_update_all) e liberar VRAM (unload_vram). Quando o usuário pedir para ver ou atualizar um jogo de Recomp, chame a ferramenta imediatamente.');
+      ? 'You have real Orbitals tools: recomp_list_updates, recomp_update, recomp_update_all, launch_game, set_volume, capture_media, game_achievements, switch_mode, unload_vram and save_memory. Whenever the user asks to perform one of these actions or asks you to remember a personal preference, call the matching tool immediately.'
+      : 'Você tem ferramentas reais do Orbitals: recomp_list_updates, recomp_update, recomp_update_all, launch_game, set_volume, capture_media, game_achievements, switch_mode, unload_vram e save_memory. Sempre que o usuário pedir uma dessas ações ou pedir para lembrar uma preferência dele, chame a ferramenta imediatamente.');
+  }
+
+  if (Array.isArray(memories) && memories.length) {
+    const items = memories.slice(-15).map(m => (typeof m === 'string' ? m : m.text)).filter(Boolean);
+    if (items.length) {
+      lines.push((en ? 'Remembered player preferences: ' : 'Preferências lembradas do jogador: ') + items.join(' | ') + '.');
+    }
   }
 
   if (context.inGame && context.gameTitle) {
@@ -268,13 +379,46 @@ function createOllamaAssistant({
     return cfg;
   }
 
-  async function saveConfig(patch = {}) {
-    await load();
-    cfg = cleanConfig({ ...cfg, ...patch });
+  async function persistConfig() {
     if (configFile) {
       await fsx.writeJsonAtomic(configFile, cfg, true).catch(e => log('[fork:ai] save:', e.message));
     }
+  }
+
+  async function saveConfig(patch = {}) {
+    await load();
+    cfg = cleanConfig({ ...cfg, ...patch });
+    await persistConfig();
     return getStatus();
+  }
+
+  async function addMemory(text) {
+    await load();
+    const clean = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 180);
+    if (!clean) return { ok: false, error: 'Escreva uma preferência para salvar.' };
+    const key = clean.toLowerCase();
+    const existing = (cfg.memories || []).find(m => m.text.toLowerCase() === key);
+    if (existing) return { ok: true, added: false, memory: existing, memories: cfg.memories.slice() };
+    const entry = { id: `m-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, text: clean, createdAt: Date.now() };
+    cfg.memories = [...(cfg.memories || []), entry].slice(-MAX_MEMORIES);
+    await persistConfig();
+    return { ok: true, added: true, memory: entry, memories: cfg.memories.slice() };
+  }
+
+  async function removeMemory(id) {
+    await load();
+    const target = String(id || '').trim();
+    const before = (cfg.memories || []).length;
+    cfg.memories = (cfg.memories || []).filter(m => m.id !== target);
+    if (cfg.memories.length !== before) await persistConfig();
+    return { ok: true, removed: before - cfg.memories.length, memories: cfg.memories.slice() };
+  }
+
+  async function clearMemories() {
+    await load();
+    cfg.memories = [];
+    await persistConfig();
+    return { ok: true, memories: [] };
   }
 
   async function resolveVramMb() {
@@ -374,6 +518,7 @@ function createOllamaAssistant({
       localHost: isLocalHost(cfg.host),
       localExeFound: isLocalHost(cfg.host) && !!findLocalOllamaExe(),
       config: { ...cfg },
+      memories: (cfg.memories || []).slice(),
       vramMb,
       loadedVramMb,
       activeModel,
@@ -634,6 +779,7 @@ function createOllamaAssistant({
 
   async function executeTool(name, args) {
     if (name === 'unload_vram') return unloadModel('');
+    if (name === 'save_memory') return addMemory((args && (args.fact || args.text || args.query)) || '');
     if (typeof runAction !== 'function') return { ok: false, error: 'Ações do Orbitals indisponíveis.' };
     try {
       return await runAction(name, args || {});
@@ -674,7 +820,7 @@ function createOllamaAssistant({
     const hist = histories.get(key) || [];
 
     const hasActions = typeof runAction === 'function';
-    const sysPrompt = buildSystemPrompt({ context: mergedCtx, fastMode: cfg.fastMode, lang: getLang(), hasActions });
+    const sysPrompt = buildSystemPrompt({ context: mergedCtx, fastMode: cfg.fastMode, lang: getLang(), hasActions, memories: cfg.memories });
     const messages = [
       { role: 'system', content: sysPrompt },
       ...hist.slice(-MAX_HISTORY_MSGS),
@@ -774,6 +920,9 @@ function createOllamaAssistant({
   return {
     getStatus,
     saveConfig,
+    addMemory,
+    removeMemory,
+    clearMemories,
     startServer,
     triggerVoiceDictation,
     ask,

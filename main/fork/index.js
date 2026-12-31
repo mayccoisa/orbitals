@@ -2078,6 +2078,9 @@ function registerIpc() {
   handle('fork:ai:unload', o => ollamaAi.unloadModel(str(obj(o).model, 120)));
   handle('fork:ai:startServer', () => ollamaAi.startServer());
   handle('fork:ai:voice', () => ollamaAi.triggerVoiceDictation());
+  handle('fork:ai:addMemory', o => ollamaAi.addMemory(str(obj(o).text, 180)));
+  handle('fork:ai:removeMemory', o => ollamaAi.removeMemory(str(obj(o).id, 64)));
+  handle('fork:ai:clearMemories', () => ollamaAi.clearMemories());
   handle('guide:fpsLegacyHotkey', () => homemenu.pulseGameForAction(() => guide.triggerFpsHotkey()));
   handle('guide:discordToggle', async () => {
     if (!discordHub) return { enabled: false };
@@ -3327,6 +3330,82 @@ function init(d) {
         if (!pending.length) return { ok: true, updated: 0, message: 'Nenhum jogo de Recomp tem atualização pendente.' };
         const res = await recompUpdater.updateAll({});
         return { ok: true, count: pending.length, games: pending.map(g => g.title), result: res };
+      }
+      if (name === 'launch_game') {
+        const q = norm(args.query);
+        if (!q) return { ok: false, error: 'Informe o nome do jogo para abrir.' };
+        const shelves = lastShelves.length ? lastShelves : (d.getLastLib ? d.getLastLib() : []);
+        const games = [];
+        for (const sh of shelves || []) {
+          if (!sh || sh.id === 'home') continue;
+          for (const g of (sh.games || [])) {
+            if (g && g.id && g.title && !g.uninstalled) games.push(g);
+          }
+        }
+        const match = games.find(g => norm(g.title) === q)
+          || games.find(g => norm(g.title).startsWith(q))
+          || games.find(g => norm(g.title).includes(q))
+          || games.find(g => q.includes(norm(g.title)) && norm(g.title).length >= 3);
+        if (!match) return { ok: false, error: `Não encontrei "${args.query}" instalado na biblioteca.` };
+        send('fork:aiAction', { type: 'launchGame', gameId: match.id, title: match.title });
+        return { ok: true, launched: true, game: { id: match.id, title: match.title } };
+      }
+      if (name === 'set_volume') {
+        const out = { ok: true };
+        if (typeof args.muted === 'boolean') {
+          await guide.setMute(args.muted, false);
+          out.muted = args.muted;
+        }
+        if (args.level != null && Number.isFinite(Number(args.level))) {
+          const level = Math.max(0, Math.min(100, Math.round(Number(args.level))));
+          if (volumeOsd) volumeOsd.quiet();
+          await guide.setVolume(level);
+          out.volume = level;
+        }
+        return out;
+      }
+      if (name === 'capture_media') {
+        const kind = String(args.kind || 'screenshot').toLowerCase() === 'clip' ? 'clip' : 'screenshot';
+        if (kind === 'clip') {
+          const r = await triggerSaveReplayClip({ viaHotkey: false });
+          return { ok: !!(r && r.ok !== false), kind: 'clip', file: (r && r.file) || '', error: (r && r.error) || '' };
+        }
+        if (!captures) return { ok: false, kind: 'screenshot', error: 'Capturas indisponíveis.' };
+        const r = await captures.captureNow('manual');
+        return { ok: !!(r && r.ok !== false), kind: 'screenshot', file: (r && r.file) || '', error: (r && r.error) || '' };
+      }
+      if (name === 'game_achievements') {
+        if (!achievements) return { ok: false, error: 'Sistema de conquistas indisponível.' };
+        const q = norm(args.query);
+        const sess = d.homemenu && d.homemenu.getSession ? d.homemenu.getSession() : null;
+        let gameId = !q && sess && sess.meta ? sess.meta.id : '';
+        if (!gameId && q) {
+          const shelves = lastShelves.length ? lastShelves : (d.getLastLib ? d.getLastLib() : []);
+          for (const sh of shelves || []) {
+            const g = ((sh && sh.games) || []).find(x => x && x.title && (norm(x.title).includes(q) || q.includes(norm(x.title))));
+            if (g) { gameId = g.id; break; }
+          }
+        }
+        if (gameId) {
+          const g = await achievements.game(gameId);
+          if (g && g.total) {
+            const locked = (g.achievements || []).filter(a => !a.unlocked).slice(0, 6).map(a => a.name || a.id);
+            return { ok: true, gameId, title: g.title || gameId, earned: g.earned, total: g.total, percent: Math.round((g.earned / g.total) * 100), lockedSample: locked };
+          }
+        }
+        const all = await achievements.list().catch(() => null);
+        const list = Array.isArray(all && all.games) ? all.games : [];
+        if (q) {
+          const hit = list.find(g => norm(g.title).includes(q));
+          if (hit) return { ok: true, title: hit.title, earned: hit.earned, total: hit.total, percent: hit.total ? Math.round((hit.earned / hit.total) * 100) : 0 };
+        }
+        const top = list.slice(0, 5).map(g => ({ title: g.title, earned: g.earned, total: g.total }));
+        return { ok: true, totalGames: list.length, summary: top };
+      }
+      if (name === 'switch_mode') {
+        const mode = String(args.mode || '').toLowerCase() === 'console' ? 'console' : 'desktop';
+        send('fork:aiAction', { type: 'switchMode', mode });
+        return { ok: true, mode };
       }
       return { ok: false, error: `Ação desconhecida: ${name}` };
     },
