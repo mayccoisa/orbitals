@@ -32,6 +32,7 @@ const { createWeeklyCheck } = require('./local-check');
 const { createLibraryChecks } = require('./library-checks');
 const { createLibraryScan, cleanEvery, everyMs } = require('./library-scan');
 const { createRecompLauncher, defaultRoot: recompRoot } = require('./recomp-launcher');
+const { createQuiverLauncher, defaultRoot: quiverRoot } = require('./quiver-launcher');
 const { createProfiles } = require('./profiles');
 const { createOnboarding } = require('./onboarding');
 const { createSystemGuideManager, usaBotoesDoAlly } = require('./system-guide');
@@ -86,6 +87,7 @@ let libChecks = null; // [FORK] Logs da biblioteca (fatias 5–7): um registro p
 let libScan = null; // [FORK] varredura da biblioteca
 let gameInstallDir = async () => ''; // pasta de instalação de um jogo de PC (mods e Abrir pasta local)
 let recomp = null; // RecompLauncher's games on the Recompilações shelf (docs/RECOMP-LAUNCHER-PLAN.md)
+let quiver = null; // Quiver Launcher's games on the Recompilações shelf (quiver-launcher.js)
 let recompManual = null; // recomps kept by hand in folders the owner chose (slice 3)
 let webGames = null; // Jogos Web (docs/PLATAFORMA-WEB-PLAN.md)
 let recompUpdater = null; // [FORK] atualização + compilação em segundo plano das recompilações
@@ -973,6 +975,7 @@ function extraRoots() {
   if (autoArt && autoArt.dir) out.push(autoArt.dir);
   if (exeIcons && exeIcons.dir) out.push(exeIcons.dir);
   if (recomp && recomp.coverDir) out.push(recomp.coverDir); // the RecompLauncher catalog covers
+  if (quiver && quiver.coverDir) out.push(quiver.coverDir); // the Quiver Launcher catalog covers
   if (repackHub && repackHub.imageDir) out.push(repackHub.imageDir); // cached FitGirl/SkidRow covers via bsfile://
   return out;
 }
@@ -1029,11 +1032,12 @@ const localShelfEntries = () => (localLib ? localLib.getShelfEntries() : []);
 const localShelfIcon = g => (exeIcons ? exeIcons.shelfIcon(g) : null);
 const recompShelfEntries = (existing = []) => {
   const fromLauncher = recomp ? recomp.entries(existing) : [];
-  return fromLauncher.concat(recompManual ? recompManual.entries([...existing, ...fromLauncher]) : []);
+  const fromQuiver = quiver ? quiver.entries([...existing, ...fromLauncher]) : [];
+  return fromLauncher.concat(fromQuiver, recompManual ? recompManual.entries([...existing, ...fromLauncher, ...fromQuiver]) : []);
 };
-// the cover from RecompLauncher's catalog (P5), from memory: buildLibrary asks game by game
+// the cover from RecompLauncher / Quiver catalog (P5), from memory: buildLibrary asks game by game
 let musicUserAt = 0; // última vez que a pessoa usou os botões de música do Orbitals
-const recompCover = id => (recomp ? recomp.coverFor(id) : null);
+const recompCover = id => (recomp && recomp.coverFor(id)) || (quiver && quiver.coverFor(id)) || null;
 // capa automática de um jogo de PC (pc-auto-art), da memória: o buildLibrary chama jogo a jogo
 const autoCover = id => (autoArt ? autoArt.coverFor(id) : null);
 const autoHero = id => (autoArt ? autoArt.heroFor(id) : null);
@@ -1667,17 +1671,27 @@ function registerIpc() {
   handle('fork:recomp:state', async () => {
     if (recompManual) await recompManual.scan();
     if (recomp) await recomp.refresh(); // aberta logo depois do app, a tela não pode sair vazia (só um stat quando nada mudou)
+    if (quiver) await quiver.refresh();
     const launcher = recomp ? { found: !!(await recomp.findLauncher()), libraryDir: recomp.libraryDir(), games: recomp.entries().length, updates: recomp.entries().filter(g => g.update).length, pending: recomp.pending().map(g => g.title) } : null;
+    const qEnt = quiver ? quiver.entries() : [];
+    const qList = Array.isArray(qEnt) ? qEnt : [];
+    const quiverState = quiver ? { found: !!(await quiver.findLauncher()), libraryDir: quiver.libraryDir(), games: qList.length, updates: qList.filter(g => g.update).length } : null;
     const manual = recompManual ? recompManual.entries() : [];
     const updater = recompUpdater ? { status: recompUpdater.getStatus() } : null;
     const rebuild = recomp ? recomp.entries().filter(g => g.rebuild).map(g => ({ id: g.id, title: g.title, ...g.rebuild })) : [];
-    return { launcher, dirs: recompManual ? recompManual.dirs() : [], manual: manual.map(g => ({ id: g.id, title: g.title, version: g.version, latest: g.latest, update: g.update, root: g.root })), swaps: recompManual ? recompManual.swaps() : [], updater, rebuild };
+    return { launcher, quiver: quiverState, dirs: recompManual ? recompManual.dirs() : [], manual: manual.map(g => ({ id: g.id, title: g.title, version: g.version, latest: g.latest, update: g.update, root: g.root })), swaps: recompManual ? recompManual.swaps() : [], updater, rebuild };
   });
   // a página do jogo confere na hora se o aviso de versão nova ainda vale (só um stat quando nada mudou)
   handle('fork:recomp:check', async o => {
+    const id = str(obj(o).id, 200);
+    if (id.startsWith('qv-') && quiver) {
+      await quiver.refresh();
+      const g = quiver.info(id);
+      return g ? { version: g.version || g.tag, latest: g.latest, update: !!g.update } : null;
+    }
     if (!recomp) return null;
     await recomp.refresh();
-    const g = recomp.info(str(obj(o).id, 200));
+    const g = recomp.info(id);
     return g ? { version: g.version || g.tag, latest: g.latest, update: !!g.update } : null;
   });
   handle('fork:recomp:updateOne', o => {
@@ -1698,6 +1712,7 @@ function registerIpc() {
     const check = obj(o).check === true;
     if (check && recompManual) await recompManual.scan();
     if (recomp) { await recomp.refresh(); if (check) await recomp.checkRemote(); }
+    if (quiver) { await quiver.refresh(); if (check) await quiver.checkRemote(); }
     const pending = recompUpdater.pending().map(g => ({ id: g.id, title: g.title, version: g.version || g.tag || '', latest: g.latest, manual: g.id.startsWith('rm-'), compiles: !!(g.rebuild && g.rebuild.on), missing: ((g.rebuild && g.rebuild.on && (g.rebuild.missing || [])[0]) || {}).label || '' }));
     return { pending, status: recompUpdater.getStatus() };
   });
@@ -2858,6 +2873,7 @@ function init(d) {
     scanLibrary: async () => {
       // as recompilações só são lidas alguns segundos depois do boot: sem isto, a primeira varredura não as contaria
       if (recomp) await recomp.refresh().catch(e => logf('library scan, recomp:', e.message));
+      if (quiver) await quiver.refresh().catch(e => logf('library scan, quiver:', e.message));
       if (recompManual) await recompManual.scan().catch(e => logf('library scan, recomp folders:', e.message));
       return d.scanLibrary ? d.scanLibrary() : lastShelves;
     },
@@ -2974,6 +2990,21 @@ function init(d) {
     },
     notify: recompNotify
   });
+  if (quiver) quiver.stop();
+  quiver = createQuiverLauncher({
+    root: quiverRoot(d.app.getPath('appData')),
+    dataDir,
+    log: d.log,
+    fetchFn: (() => { try { return require('electron').net.fetch; } catch (e) { return typeof fetch === 'function' ? fetch : null; } })(),
+    isGameRunning: () => sessionActive || !!(d.isGameRunning && d.isGameRunning()),
+    launch: exe => {
+      const p = require('child_process').spawn(exe, [], { cwd: path.dirname(exe), detached: true, stdio: 'ignore' });
+      p.on('error', e => logf('Quiver Launcher não abriu:', e.message));
+      p.unref();
+    },
+    onChanged: () => { d.onLocalLibraryChanged(); send('library:changed', { localLib: 1, recomp: 1 }); },
+    notify: recompNotify
+  });
   let perfilVisto = '', escaneioVisto = ''; // onChanged vem a cada favorito e jogo aberto, não só na troca de conta
   profiles = createProfiles({
     dataDir,
@@ -3053,6 +3084,7 @@ function init(d) {
   recompUpdater = require('./recomp-updater').createRecompUpdater({
     recomp,
     recompManual,
+    quiver,
     dataDir,
     fetchFn: typeof fetch === 'function' ? fetch : null,
     extract: require('./auto-updater').extractZipSafe,
@@ -3087,7 +3119,7 @@ function init(d) {
       const loc = localLib.getShelfEntries().find(g => g.id === id || g.id === rawId);
       if (loc && loc.dir) return loc.dir;
     }
-    const rList = [...(recomp ? recomp.entries() : []), ...(recompManual ? recompManual.entries() : [])];
+    const rList = [...(recomp ? recomp.entries() : []), ...(quiver ? quiver.entries() : []), ...(recompManual ? recompManual.entries() : [])];
     const rc = rList.find(g => g.id === id || g.id === rawId);
     if (rc && (rc.dir || rc.exe)) return rc.dir || path.dirname(rc.exe);
     if (d.pcgames && d.pcgames.byId) {
@@ -3308,12 +3340,14 @@ function init(d) {
       if (name === 'recomp_list_updates') {
         if (!recompUpdater) return { ok: false, error: 'Atualizador de Recomp indisponível.' };
         if (recomp) await recomp.refresh().catch(() => {});
+        if (quiver) await quiver.refresh().catch(() => {});
         const pending = recompUpdater.pending().map(g => ({ id: g.id, title: g.title, version: g.version || g.tag || '', latest: g.latest || '' }));
         return { ok: true, count: pending.length, pending };
       }
       if (name === 'recomp_update') {
         if (!recompUpdater) return { ok: false, error: 'Atualizador de Recomp indisponível.' };
         if (recomp) await recomp.refresh().catch(() => {});
+        if (quiver) await quiver.refresh().catch(() => {});
         const pending = recompUpdater.pending();
         if (!pending.length) return { ok: true, updated: false, message: 'Todos os jogos de Recomp já estão atualizados.' };
         const q = norm(args.query);
@@ -3326,6 +3360,7 @@ function init(d) {
       if (name === 'recomp_update_all') {
         if (!recompUpdater) return { ok: false, error: 'Atualizador de Recomp indisponível.' };
         if (recomp) await recomp.refresh().catch(() => {});
+        if (quiver) await quiver.refresh().catch(() => {});
         const pending = recompUpdater.pending();
         if (!pending.length) return { ok: true, updated: 0, message: 'Nenhum jogo de Recomp tem atualização pendente.' };
         const res = await recompUpdater.updateAll({});
@@ -3681,9 +3716,10 @@ function startup(globalShortcut) {
     if (bootCoord) bootCoord.enqueue(name, fn);
     else Promise.resolve().then(fn).catch(e => logf(name, 'failed:', e.message));
   };
-  if (recomp) {
+  if (recomp || quiver) {
     runStage3('recomp-start', async () => {
-      await recomp.start().catch(e => logf('recomp start failed:', e.message));
+      if (recomp) await recomp.start().catch(e => logf('recomp start failed:', e.message));
+      if (quiver) await quiver.start().catch(e => logf('quiver start failed:', e.message));
       if (recompManual) {
         await recompManual.scan().catch(e => logf('recomp manual scan failed:', e.message));
         if (!recompManualTimer) recompManualTimer = setInterval(() => { recompManual.scan().catch(e => logf('recomp manual scan failed:', e.message)); }, 30 * 60 * 1000);
@@ -3885,7 +3921,7 @@ function stop() {
   quitStep('stop.discordHub', () => { if (vivo(discordHub)) discordHub.dispose(); });
   quitStep('stop.guide', () => { if (guide) guide.stop(); });
   quitStep('stop.fanGames', () => { clearInterval(fanTimer); if (fanGames) fanGames.cancel(); });
-  quitStep('stop.recomp', () => { if (recompUpdater) recompUpdater.cancel(); if (recomp) recomp.stop(); if (downloadPower) downloadPower.dispose(); if (vivo(windowsDisplay)) windowsDisplay.stop(); if (vivo(ollamaAi)) ollamaAi.dispose(); if (recompManualTimer) { clearInterval(recompManualTimer); recompManualTimer = null; } });
+  quitStep('stop.recomp', () => { if (recompUpdater) recompUpdater.cancel(); if (recomp) recomp.stop(); if (quiver) quiver.stop(); if (downloadPower) downloadPower.dispose(); if (vivo(windowsDisplay)) windowsDisplay.stop(); if (vivo(ollamaAi)) ollamaAi.dispose(); if (recompManualTimer) { clearInterval(recompManualTimer); recompManualTimer = null; } });
   quitStep('stop.saveVault', () => {
     if (saveVaultTimer) { clearInterval(saveVaultTimer); saveVaultTimer = null; }
     if (saveVaultInitTimer) { clearTimeout(saveVaultInitTimer); saveVaultInitTimer = null; }
