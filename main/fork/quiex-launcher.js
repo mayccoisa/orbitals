@@ -53,6 +53,8 @@ function resolveWildcardDir(rawPath, env = process.env) {
 function defaultRoots(appDataDir = '', env = process.env) {
   const out = [];
   if (env && env.ORBITALS_QUIEX_DIR) out.push(path.resolve(env.ORBITALS_QUIEX_DIR));
+  // Em ambiente de teste isolado (ORBITALS_DATA_DIR), não vazar a pasta real do host
+  if (env && env.ORBITALS_DATA_DIR && !env.ORBITALS_QUIEX_DIR) return out;
   out.push('C:\\Game Developer\\Launcher');
   if (env && env.LOCALAPPDATA) {
     out.push(path.join(env.LOCALAPPDATA, 'Programs', 'Quiex Launcher'));
@@ -209,7 +211,7 @@ async function readQuiexLibrary({ customDir = '', appDataDir = '', env = process
       info: {
         summary: str(cat.descricao || cat.frase, 600),
         tagline: str(cat.frase, 200),
-        genres,
+        genres: genres.join(', '),
         developer: 'Quiex',
         publisher: str(cat.ficha, 140) || (etapa === 'movimento' ? 'Beta de movimentação' : etapa === 'beta' ? 'Beta' : 'Em desenvolvimento'),
         shots: art.shots || []

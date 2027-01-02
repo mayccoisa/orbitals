@@ -23,7 +23,7 @@ const suspicious = (gone, before) => gone > Math.max(10, before * 0.4);
 const titleKey = t => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 const ORDEM = ['local', 'emulador', 'loja', 'steam'];
-const LOJAS = { epic: 'Epic Games', gog: 'GOG Galaxy', ubisoft: 'Ubisoft Connect', ea: 'EA app', xbox: 'Xbox', battlenet: 'Battle.net', recomp: 'Recompilações' };
+const LOJAS = { epic: 'Epic Games', gog: 'GOG Galaxy', ubisoft: 'Ubisoft Connect', ea: 'EA app', xbox: 'Xbox', battlenet: 'Battle.net', recomp: 'Recompilações', quiex: 'Quiex Launcher' };
 
 // Só o que pode ser conferido: prateleiras de emulador (kind 'console'), a Steam (jogos com source steam ou sem source) e
 // as lojas de PC. Jogos Locais têm conferência própria; o que foi adicionado à mão não se varre.

@@ -55,6 +55,8 @@ test('quiex-launcher: lê catalogo.json, deste-pc.json (com curinga * e %VAR%), 
     assert.equal(a.artFiles.front, path.join(art1, 'capa.jpg'));
     assert.equal(a.artFiles.hero, path.join(art1, 'fundo.jpg'));
     assert.equal(a.artFiles.icon, path.join(art1, 'icone.png'));
+    assert.equal(typeof a.info.genres, 'string');
+    assert.equal(a.info.genres, 'Luta');
     assert.equal(b.openUrl, 'http://localhost:3210');
     assert.equal(b.args, 'server.mjs');
     assert.equal(q.getState().games, 2);
