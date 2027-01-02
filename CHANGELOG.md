@@ -2,6 +2,14 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.44.0-nightling.7] - 2027-01-02
+
+## Orbitals Game v1.44.0-nightling.7
+
+### Novidades desta versão
+- Merge branch 'fix/video-audio-e-seek' into nightling
+- feat(quiver,guide): biblioteca e atualizações do Quiver Launcher + ícones reais nas janelas abertas
+
 ## [1.44.0-nightling.6] - 2026-12-31
 
 ## Orbitals Game v1.44.0-nightling.6
