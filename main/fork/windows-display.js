@@ -26,6 +26,11 @@ function sanitizeIconDataUrl(raw) {
   return /^data:image\/png;base64,[A-Za-z0-9+/=]{16,40000}$/.test(s) ? s : '';
 }
 
+function sanitizeThumbDataUrl(raw) {
+  const s = String(raw || '').trim();
+  return /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]{32,500000}$/.test(s) ? s : '';
+}
+
 function parseWindowsOutput(raw) {
   const arr = Array.isArray(raw) ? raw : (raw && typeof raw === 'object' ? [raw] : []);
   const out = [];
@@ -41,10 +46,31 @@ function parseWindowsOutput(raw) {
       processName: String(w.processName || '').trim().slice(0, 64),
       title: String(w.title || '').trim().slice(0, 140),
       minimized: !!w.minimized,
-      icon: sanitizeIconDataUrl(w.icon)
+      icon: sanitizeIconDataUrl(w.icon),
+      thumbnail: sanitizeThumbDataUrl(w.thumbnail)
     });
   }
   return out;
+}
+
+function mergeWindowThumbnails(windows, sources) {
+  if (!Array.isArray(windows) || !windows.length || !Array.isArray(sources) || !sources.length) return windows;
+  const byHwnd = new Map();
+  const byTitle = new Map();
+  for (const s of sources) {
+    if (!s || typeof s !== 'object') continue;
+    const thumb = sanitizeThumbDataUrl(s.thumbnail);
+    if (!thumb) continue;
+    const m = /^window:(\d+):/i.exec(String(s.id || ''));
+    if (m) byHwnd.set(m[1], thumb);
+    const name = String(s.name || '').trim().toLowerCase();
+    if (name && !byTitle.has(name)) byTitle.set(name, thumb);
+  }
+  return windows.map(w => {
+    if (w.thumbnail) return w;
+    const hit = byHwnd.get(w.hwnd) || (w.title ? byTitle.get(w.title.toLowerCase()) : '') || '';
+    return hit ? { ...w, thumbnail: hit } : w;
+  });
 }
 
 function parseDisplayRates(raw) {
@@ -435,7 +461,7 @@ while ($true) {
 `;
 }
 
-function createWindowsDisplayManager({ log = () => {}, callFn = null, findLossless = findLosslessScalingExe } = {}) {
+function createWindowsDisplayManager({ log = () => {}, callFn = null, findLossless = findLosslessScalingExe, captureWindows = null } = {}) {
   let proc = null;
   let ps1Path = '';
   let readyPromise = null;
@@ -513,9 +539,30 @@ function createWindowsDisplayManager({ log = () => {}, callFn = null, findLossle
     });
   }
 
+  async function captureWindowThumbs() {
+    if (typeof captureWindows !== 'function') return [];
+    let tmr = null;
+    try {
+      const list = await Promise.race([
+        Promise.resolve(captureWindows()),
+        new Promise(res => { tmr = setTimeout(() => res([]), 2500); if (tmr.unref) tmr.unref(); })
+      ]);
+      return Array.isArray(list) ? list : [];
+    } catch (e) {
+      log('[fork:windisp] thumb capture:', e && e.message);
+      return [];
+    } finally {
+      if (tmr) clearTimeout(tmr);
+    }
+  }
+
   async function listOpenWindows() {
-    const r = await call('listWindows', {}, 5000);
-    return { ok: !!(r && r.ok), windows: parseWindowsOutput(r && r.windows) };
+    const [r, thumbs] = await Promise.all([
+      call('listWindows', {}, 5000),
+      captureWindowThumbs()
+    ]);
+    const parsed = parseWindowsOutput(r && r.windows);
+    return { ok: !!(r && r.ok), windows: mergeWindowThumbnails(parsed, thumbs) };
   }
 
   async function focusWindow(hwnd) {
@@ -608,6 +655,7 @@ module.exports = {
   POWER_PLANS,
   normalizePowerPlan,
   parseWindowsOutput,
+  mergeWindowThumbnails,
   parseDisplayRates,
   findLosslessScalingExe
 };

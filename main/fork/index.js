@@ -3361,7 +3361,21 @@ function init(d) {
     onChanged: st => send('fork:lojasChanged', st)
   }));
   downloadPower = require('./download-power').createDownloadPowerLease({ powerSaveBlocker: require('electron').powerSaveBlocker, log: d.log });
-  windowsDisplay = sobDemanda('windows-display', () => require('./windows-display').createWindowsDisplayManager({ log: d.log }));
+  windowsDisplay = sobDemanda('windows-display', () => require('./windows-display').createWindowsDisplayManager({
+    log: d.log,
+    captureWindows: async () => {
+      const { desktopCapturer } = require('electron');
+      if (!desktopCapturer || typeof desktopCapturer.getSources !== 'function') return [];
+      const sources = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 640, height: 360 }, fetchWindowIcons: false });
+      return (sources || []).map(s => {
+        if (!s || !s.thumbnail || s.thumbnail.isEmpty()) return null;
+        const sz = s.thumbnail.getSize();
+        if (!sz || sz.width < 16 || sz.height < 16) return null;
+        const buf = typeof s.thumbnail.toJPEG === 'function' ? s.thumbnail.toJPEG(78) : null;
+        return buf && buf.length ? { id: s.id, name: s.name, thumbnail: 'data:image/jpeg;base64,' + buf.toString('base64') } : null;
+      }).filter(Boolean);
+    }
+  }));
   ollamaAi = sobDemanda('ollama-ai', () => require('./ollama-ai').createOllamaAssistant({
     dataDir,
     getLang: () => ((d.getCfg && d.getCfg().ui && d.getCfg().ui.lang) || 'pt'),
