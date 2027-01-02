@@ -2,6 +2,17 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.44.0-nightling.8] - 2027-01-02
+
+## Orbitals Game v1.44.0-nightling.8
+
+### Novidades desta versão
+- merge: correção genres/varredura Quiex Launcher
+- fix(quiex): genres em string, registro na varredura e isolamento em testes
+- merge: Quiex Launcher e carrossel tela cheia de janelas para nightling.8
+- feat(guide): alternador de janelas em carrossel tela cheia com miniaturas reais
+- feat(library): integra Quiex Launcher como biblioteca conhecida com abertura direta
+
 ## [1.44.0-nightling.7] - 2027-01-02
 
 ## Orbitals Game v1.44.0-nightling.7
