@@ -96,5 +96,10 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   'Salvo no seu PC': 'Saved on your PC',
   'A IA lembra suas preferências nas conversas. Você também pode pedir no chat ("lembra que…").': 'The AI remembers your preferences across chats. You can also ask in chat ("remember that…").',
   'Ex.: prefiro jogos curtos e sem spoilers': 'e.g. I prefer short games and no spoilers',
-  'Nenhuma preferência salva ainda.': 'No preferences saved yet.'
+  'Nenhuma preferência salva ainda.': 'No preferences saved yet.',
+  'Desativado': 'Disabled',
+  'Jogos em desenvolvimento do seu Quiex Launcher, com capas e abertura direta.': 'Games in development from your Quiex Launcher, with covers and direct launch.',
+  'Pasta do Quiex Launcher salva.': 'Quiex Launcher folder saved.',
+  'Quiex Launcher atualizado.': 'Quiex Launcher refreshed.',
+  'Quiex Launcher removido da biblioteca.': 'Quiex Launcher removed from library.'
 });

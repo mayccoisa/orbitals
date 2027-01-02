@@ -447,5 +447,6 @@ module.exports = {
   'Preencha usuário e chave primeiro': 'Fill in the username and key first',
   "Jogo não encontrado.": "Game not found.",
   "Novo jogo Web disponível": "New Web game available",
-  "{n} novos jogos Web disponíveis": "{n} new Web games available"
+  "{n} novos jogos Web disponíveis": "{n} new Web games available",
+  "Escolha a pasta do Quiex Launcher": "Choose the Quiex Launcher folder"
 };

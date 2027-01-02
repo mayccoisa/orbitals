@@ -864,9 +864,10 @@ async function buildLibrary() {
   mine.push(...pcFound.quiver, ...pcFound.custom); // [FORK]
   const localRaw = fork.localShelfEntries(); // [FORK] Jogos Locais platform
   const recompRaw = fork.recompShelfEntries(mine); // [FORK] RecompLauncher's games: the Recompilações shelf
+  const quiexRaw = fork.quiexShelfEntries(); // [FORK] Quiex Launcher: jogos em desenvolvimento do usuário
   const webRaw = fork.webShelfEntries(); // [FORK] jogos que rodam no navegador: a estante Web
-  for (const g of [...epic, ...mine, ...localRaw, ...recompRaw, ...webRaw]) { const t = ownTitle(g.id); if (t) { g.fileTitle = g.title; g.title = t; } } // (beta.5: renamed in Details)
-  pcgames.remember([...epic, ...mine, ...localRaw, ...recompRaw, ...webRaw]); // [FORK] recompRaw, webRaw
+  for (const g of [...epic, ...mine, ...localRaw, ...recompRaw, ...quiexRaw, ...webRaw]) { const t = ownTitle(g.id); if (t) { g.fileTitle = g.title; g.title = t; } } // (beta.5: renamed in Details)
+  pcgames.remember([...epic, ...mine, ...localRaw, ...recompRaw, ...quiexRaw, ...webRaw]); // [FORK] recompRaw, quiexRaw, webRaw
   // (Steam art by title only for Epic's store games: a recomp or a program added by hand often shares its name with an
   // unrelated Steam game, "Quarantine" got a puzzle game's cover; they keep the made-up case)
   const pcGame = g => { const sid = STORE_SRC.has(g.source) ? pcgames.steamIdOf(g.title) : null, l = sid ? capas.local(sid) : {};
@@ -915,6 +916,21 @@ async function buildLibrary() {
   const recompGame = g => { const x = pcGame(g), c = !capas.cover(g.id) && fork.recompCover(g.id); if (c) x.art.front = fileUrl(c);
     x.recomp = { version: g.version || g.tag || '', latest: g.latest || '', update: !!g.update, repo: g.repo || '', manual: !!g.manual, rebuild: g.rebuild || null, ...(g.catalog ? { platforms: g.catalog.platforms, genres: g.catalog.genres, released: g.catalog.released, blurb: g.catalog.blurb } : {}) }; return x; };
   if (recompRaw.length) shelves.push({ id: 'recomp', kind: 'steam', name: 'Recompilações', games: recompRaw.map(recompGame).sort((a, b) => String(a.title).localeCompare(String(b.title), undefined, { sensitivity: 'base' })) }); // [FORK]
+  const quiexGame = g => {
+    const a = g.artFiles || {};
+    const inf = g.info || {};
+    const shots = Array.isArray(inf.shots) ? inf.shots.map(fileUrl).filter(Boolean) : [];
+    return {
+      kind: 'steam', source: 'quiex', id: g.id, title: g.title, platform: 'quiex',
+      info: { ...inf, shots },
+      art: {
+        front: fileUrl(capas.cover(g.id) || a.front || a.hero || fork.autoCover(g.id)),
+        hero: fileUrl(fork.gameArt(g.id, 'hero') || a.hero || fork.autoHero(g.id)),
+        icon: fileUrl(fork.gameArt(g.id, 'icon') || a.icon) || undefined
+      }
+    };
+  };
+  if (quiexRaw.length) shelves.push({ id: 'quiex', kind: 'steam', name: 'Quiex Launcher', games: quiexRaw.map(quiexGame).sort((a, b) => String(a.title).localeCompare(String(b.title), undefined, { sensitivity: 'base' })) }); // [FORK]
   if (webRaw.length) shelves.push({ id: 'web', kind: 'steam', name: 'Web', games: webRaw.map(g => ({ ...pcGame(g), platform: 'web', added: g.added })).sort((a, b) => String(a.title).localeCompare(String(b.title), undefined, { sensitivity: 'base' })) }); // [FORK]
   if (onCustom.length) shelves.push({ id: 'custom', kind: 'steam', name: 'Custom', games: onCustom.map(pcGame).sort((a, b) => String(a.title).localeCompare(String(b.title), undefined, { sensitivity: 'base' })) });
   const apps = [];
@@ -2204,10 +2220,10 @@ handle('launch:pc', async ({ id }) => { fork.recompBusyCheck(id); /* [FORK] */ c
   // (beta.7) an Xbox / Game Pass game is a Windows app: started as one (its package family and app id, from pcgames.xboxGames)
   if (g.shellApp) { if (!/^[\w.-]+_[a-z0-9]+![\w.-]+$/i.test(g.shellApp)) throw new Error("Couldn't start that Xbox game."); busyCheck(); log('PC launch: Xbox,', g.title);
     const p = spawn('explorer.exe', ['shell:AppsFolder\\' + g.shellApp], { detached: true, stdio: 'ignore' }); p.on('error', e => log('Xbox launch', e.message)); p.unref(); return { external: true }; }
-  if (!paths.isFile(g.exe)) throw new Error(`${g.title} isn't at ${g.exe} any more. ${g.source === 'quiver' ? 'Check it in Quiver Launcher.' : g.source === 'gog' ? 'Check it in GOG Galaxy.' : g.source === 'local' ? 'Abra Jogos Locais → Verificar integridade / Relinkar.' : g.source === 'recomp' ? 'Confira no RecompLauncher.' /* [FORK] */ : 'Remove it in Settings → Custom games and add it again.'}`);
+  if (!paths.isFile(g.exe)) throw new Error(`${g.title} isn't at ${g.exe} any more. ${g.source === 'quiver' ? 'Check it in Quiver Launcher.' : g.source === 'quiex' ? 'Confira a pasta do Quiex Launcher em Configurações → Biblioteca.' : g.source === 'gog' ? 'Check it in GOG Galaxy.' : g.source === 'local' ? 'Abra Jogos Locais → Verificar integridade / Relinkar.' : g.source === 'recomp' ? 'Confira no RecompLauncher.' /* [FORK] */ : 'Remove it in Settings → Custom games and add it again.'}`);
   busyCheck();
   launching = true; try { await taskbarHide(); } finally { launching = false; } // (beta.6)
-  const gameDir = (g.source === 'local' || g.source === 'gog' || g.source === 'recomp' /* [FORK] a recomp's Launcher.exe hands over to the game */) ? (g.dir || path.dirname(g.exe || '')) : '';
+  const gameDir = (g.source === 'local' || g.source === 'gog' || g.source === 'recomp' || g.source === 'quiex' /* [FORK] a recomp/quiex launcher hands over to the game */) ? (g.dir || path.dirname(g.exe || '')) : '';
   const startedAt = Date.now();
   const handleAppExit = async info => {
     // [FORK] If a Local / GOG bootstrapper .exe spawns a child (e.g. Unreal *-Win64-Shipping.exe) inside gameDir and exits early, keep watching gameDir!
@@ -2232,8 +2248,24 @@ handle('launch:pc', async ({ id }) => { fork.recompBusyCheck(id); /* [FORK] */ c
     }
     onExit(info);
   };
-  let r; try { r = launcher.launchApp(g.exe, handleAppExit, launcher.buildArgs((g.source === 'web' ? fork.webArgs(g.id) : '') /* [FORK] com o perfil de agora, não o de quando a lista foi montada */ || g.args || '', '')); } catch (e) { taskbarShow('the game did not start'); throw e; } runKind = 'app'; pendingPower = null; launcher.setRunningName(g.title); log('PC launch:', g.source, g.title);
-  if (cfg.ui.homeMenu !== false) homemenu.begin({ systemId: 'pc', exe: g.exe, systemName: g.source === 'local' ? 'Jogos Locais' : g.source === 'recomp' ? 'Recompilações' /* [FORK] */ : g.source === 'web' ? 'Web' /* [FORK] */ : g.source === 'quiver' ? 'Quiver' : g.source === 'gog' ? 'GOG' : 'Custom', title: g.title, hotkeys: {} });
+  const launchOpts = g.source === 'quiex' ? { cwd: g.dir || path.dirname(g.exe || ''), windowsHide: !!g.openUrl } : null;
+  let r; try { r = launcher.launchApp(g.exe, handleAppExit, launcher.buildArgs((g.source === 'web' ? fork.webArgs(g.id) : '') /* [FORK] com o perfil de agora, não o de quando a lista foi montada */ || g.args || '', ''), ...(launchOpts ? [launchOpts] : [])); } catch (e) { taskbarShow('the game did not start'); throw e; } runKind = 'app'; pendingPower = null; launcher.setRunningName(g.title); log('PC launch:', g.source, g.title);
+  if (g.source === 'quiex' && g.openUrl && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(g.openUrl)) {
+    const targetUrl = g.openUrl;
+    (async () => {
+      const deadline = Date.now() + 10000;
+      while (Date.now() < deadline && launcher.isRunning()) {
+        try {
+          const ac = new AbortController();
+          const tmr = setTimeout(() => ac.abort(), 500);
+          try { await fetch(targetUrl, { signal: ac.signal }); break; } finally { clearTimeout(tmr); }
+        } catch {}
+        await new Promise(ok => setTimeout(ok, 250));
+      }
+      if (launcher.isRunning()) shell.openExternal(targetUrl).catch(e => log('Quiex openUrl:', e.message));
+    })();
+  }
+  if (cfg.ui.homeMenu !== false) homemenu.begin({ systemId: 'pc', exe: g.exe, systemName: g.source === 'local' ? 'Jogos Locais' : g.source === 'recomp' ? 'Recompilações' /* [FORK] */ : g.source === 'quiex' ? 'Quiex Launcher' /* [FORK] */ : g.source === 'web' ? 'Web' /* [FORK] */ : g.source === 'quiver' ? 'Quiver' : g.source === 'gog' ? 'GOG' : 'Custom', title: g.title, hotkeys: {} });
   if (seamless.on()) historyTrack(g.id); // (beta.12, Seamless play: its playtime too)
   watchPad({ mouse: false, appPid: r.pid, fullscreenKey: null, home: true, gameDir });
   return { ...r, cover: coverWhileStarting(10) };

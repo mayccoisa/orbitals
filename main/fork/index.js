@@ -33,6 +33,7 @@ const { createLibraryChecks } = require('./library-checks');
 const { createLibraryScan, cleanEvery, everyMs } = require('./library-scan');
 const { createRecompLauncher, defaultRoot: recompRoot } = require('./recomp-launcher');
 const { createQuiverLauncher, defaultRoot: quiverRoot } = require('./quiver-launcher');
+const { createQuiexLauncher } = require('./quiex-launcher');
 const { createProfiles } = require('./profiles');
 const { createOnboarding } = require('./onboarding');
 const { createSystemGuideManager, usaBotoesDoAlly } = require('./system-guide');
@@ -88,6 +89,7 @@ let libScan = null; // [FORK] varredura da biblioteca
 let gameInstallDir = async () => ''; // pasta de instalação de um jogo de PC (mods e Abrir pasta local)
 let recomp = null; // RecompLauncher's games on the Recompilações shelf (docs/RECOMP-LAUNCHER-PLAN.md)
 let quiver = null; // Quiver Launcher's games on the Recompilações shelf (quiver-launcher.js)
+let quiex = null; // Quiex Launcher's games on the Quiex Launcher shelf (quiex-launcher.js)
 let recompManual = null; // recomps kept by hand in folders the owner chose (slice 3)
 let webGames = null; // Jogos Web (docs/PLATAFORMA-WEB-PLAN.md)
 let recompUpdater = null; // [FORK] atualização + compilação em segundo plano das recompilações
@@ -976,6 +978,7 @@ function extraRoots() {
   if (exeIcons && exeIcons.dir) out.push(exeIcons.dir);
   if (recomp && recomp.coverDir) out.push(recomp.coverDir); // the RecompLauncher catalog covers
   if (quiver && quiver.coverDir) out.push(quiver.coverDir); // the Quiver Launcher catalog covers
+  if (quiex && typeof quiex.artRoots === 'function') out.push(...quiex.artRoots()); // the Quiex Launcher artwork folders
   if (repackHub && repackHub.imageDir) out.push(repackHub.imageDir); // cached FitGirl/SkidRow covers via bsfile://
   return out;
 }
@@ -1026,6 +1029,7 @@ async function probeCovers() {
 // [FORK] chamado por buildLibrary (main.js) antes e depois de ler cada console
 const libraryScanStep = (def, shelf) => { if (libScan) libScan.step(def, shelf); };
 const webShelfEntries = () => (webGames ? webGames.entries() : []);
+const quiexShelfEntries = () => (quiex ? quiex.entries() : []);
 const localShelfEntries = () => (localLib ? localLib.getShelfEntries() : []);
 // RecompLauncher's games, minus the ones another source (Quiver, added by hand) already shows: the program is the key
 // o ícone de um jogo local, da memória: o buildLibrary chama jogo a jogo e nunca espera o disco
@@ -1755,6 +1759,24 @@ function registerIpc() {
   // "Extrair e trocar" / "Desfazer": the game by id and the swap by index; every path comes from main's own scan
   handle('fork:recomp:applyManual', o => (recompUpdater || { updateOne: recompManual.apply }).updateOne(str(obj(o).id, 200)));
   handle('fork:recomp:undoManual', o => recompManual.undo(Number(obj(o).index)));
+  // [FORK] Quiex Launcher: biblioteca dos jogos em desenvolvimento
+  handle('fork:quiex:state', async () => {
+    if (!quiex) return { ok: false, enabled: false, found: false, games: 0, titles: [] };
+    await quiex.refresh();
+    return quiex.getState();
+  });
+  handle('fork:quiex:pickDir', async () => {
+    if (!quiex) return { ok: false, canceled: true };
+    const dir = await pickFolder(t('Escolha a pasta do Quiex Launcher'));
+    if (!dir) return { canceled: true };
+    return quiex.setDir(dir);
+  });
+  handle('fork:quiex:removeDir', () => (quiex ? quiex.removeDir() : { ok: false }));
+  handle('fork:quiex:refresh', async () => {
+    if (!quiex) return { ok: false };
+    await quiex.refresh();
+    return quiex.getState();
+  });
   // [FORK] Multi conta: accounts and switching (slice 1). Ids and names are checked again in profiles.js.
   handle('fork:profiles:list', () => profiles.list());
   handle('fork:profiles:add', o => profiles.add({ name: str(obj(o).name, 60), avatar: str(obj(o).avatar, 500) }));
@@ -2874,6 +2896,7 @@ function init(d) {
       // as recompilações só são lidas alguns segundos depois do boot: sem isto, a primeira varredura não as contaria
       if (recomp) await recomp.refresh().catch(e => logf('library scan, recomp:', e.message));
       if (quiver) await quiver.refresh().catch(e => logf('library scan, quiver:', e.message));
+      if (quiex) await quiex.refresh().catch(e => logf('library scan, quiex:', e.message));
       if (recompManual) await recompManual.scan().catch(e => logf('library scan, recomp folders:', e.message));
       return d.scanLibrary ? d.scanLibrary() : lastShelves;
     },
@@ -3005,6 +3028,13 @@ function init(d) {
     onChanged: () => { d.onLocalLibraryChanged(); send('library:changed', { localLib: 1, recomp: 1 }); },
     notify: recompNotify
   });
+  if (quiex) quiex.stop();
+  quiex = createQuiexLauncher({
+    dataDir,
+    appDataDir: d.app.getPath('appData'),
+    log: d.log,
+    onChanged: () => { d.onLocalLibraryChanged(); send('library:changed', { localLib: 1, quiex: 1 }); }
+  });
   let perfilVisto = '', escaneioVisto = ''; // onChanged vem a cada favorito e jogo aberto, não só na troca de conta
   profiles = createProfiles({
     dataDir,
@@ -3119,7 +3149,7 @@ function init(d) {
       const loc = localLib.getShelfEntries().find(g => g.id === id || g.id === rawId);
       if (loc && loc.dir) return loc.dir;
     }
-    const rList = [...(recomp ? recomp.entries() : []), ...(quiver ? quiver.entries() : []), ...(recompManual ? recompManual.entries() : [])];
+    const rList = [...(recomp ? recomp.entries() : []), ...(quiver ? quiver.entries() : []), ...(recompManual ? recompManual.entries() : []), ...(quiex ? quiex.entries() : [])];
     const rc = rList.find(g => g.id === id || g.id === rawId);
     if (rc && (rc.dir || rc.exe)) return rc.dir || path.dirname(rc.exe);
     if (d.pcgames && d.pcgames.byId) {
@@ -3716,10 +3746,11 @@ function startup(globalShortcut) {
     if (bootCoord) bootCoord.enqueue(name, fn);
     else Promise.resolve().then(fn).catch(e => logf(name, 'failed:', e.message));
   };
-  if (recomp || quiver) {
+  if (recomp || quiver || quiex) {
     runStage3('recomp-start', async () => {
       if (recomp) await recomp.start().catch(e => logf('recomp start failed:', e.message));
       if (quiver) await quiver.start().catch(e => logf('quiver start failed:', e.message));
+      if (quiex) await quiex.start().catch(e => logf('quiex start failed:', e.message));
       if (recompManual) {
         await recompManual.scan().catch(e => logf('recomp manual scan failed:', e.message));
         if (!recompManualTimer) recompManualTimer = setInterval(() => { recompManual.scan().catch(e => logf('recomp manual scan failed:', e.message)); }, 30 * 60 * 1000);
@@ -3921,7 +3952,7 @@ function stop() {
   quitStep('stop.discordHub', () => { if (vivo(discordHub)) discordHub.dispose(); });
   quitStep('stop.guide', () => { if (guide) guide.stop(); });
   quitStep('stop.fanGames', () => { clearInterval(fanTimer); if (fanGames) fanGames.cancel(); });
-  quitStep('stop.recomp', () => { if (recompUpdater) recompUpdater.cancel(); if (recomp) recomp.stop(); if (quiver) quiver.stop(); if (downloadPower) downloadPower.dispose(); if (vivo(windowsDisplay)) windowsDisplay.stop(); if (vivo(ollamaAi)) ollamaAi.dispose(); if (recompManualTimer) { clearInterval(recompManualTimer); recompManualTimer = null; } });
+  quitStep('stop.recomp', () => { if (recompUpdater) recompUpdater.cancel(); if (recomp) recomp.stop(); if (quiver) quiver.stop(); if (quiex) quiex.stop(); if (downloadPower) downloadPower.dispose(); if (vivo(windowsDisplay)) windowsDisplay.stop(); if (vivo(ollamaAi)) ollamaAi.dispose(); if (recompManualTimer) { clearInterval(recompManualTimer); recompManualTimer = null; } });
   quitStep('stop.saveVault', () => {
     if (saveVaultTimer) { clearInterval(saveVaultTimer); saveVaultTimer = null; }
     if (saveVaultInitTimer) { clearTimeout(saveVaultInitTimer); saveVaultInitTimer = null; }
@@ -3985,7 +4016,7 @@ module.exports = {
       allyFocusWins.add(w);
       w.on('minimize', () => allyCtx({ onDesktop: true }, 'área de trabalho do Windows'));
       w.on('restore', () => allyCtx({ onDesktop: false }, 'Orbitals de volta'));
-      w.on('focus', () => { allyCtx({ onDesktop: false }, 'Orbitals em foco'); healAllyKeys('Orbitals em foco'); if (recomp) recomp.refresh().catch(e => logf('recomp ao voltar ao Orbitals:', e.message)); });
+      w.on('focus', () => { allyCtx({ onDesktop: false }, 'Orbitals em foco'); healAllyKeys('Orbitals em foco'); if (recomp) recomp.refresh().catch(e => logf('recomp ao voltar ao Orbitals:', e.message)); if (quiex) quiex.refresh().catch(e => logf('quiex ao voltar ao Orbitals:', e.message)); });
     }
     return startupFocus ? startupFocus.onWindowShown(w) : false;
   },
@@ -4030,6 +4061,7 @@ module.exports = {
   pcScan: pc => pcScan.scan(pc), pcStores: pc => pcScan.status(pc), pcFindQuiver: () => pcScan.findQuiver(), // jogos das lojas, numa thread
   libraryScanStep,
   recompShelfEntries,
+  quiexShelfEntries,
   webShelfEntries,
   webArgs: id => (webGames ? webGames.argsFor(id) : ''),
   recompCover,

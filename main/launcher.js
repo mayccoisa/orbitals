@@ -29,13 +29,13 @@ function cleanEnv(src) {
     if (!e[k]) continue; const v = e[k].split(':').filter(p => p && !p.startsWith(dir)).join(':'); if (v) e[k] = v; else delete e[k]; }
   return e;
 }
-function start(exe, args, onExit, env) { // env: the emulator's own environment (PS5: the KytyJets preset); else Orbitals Game's
+function start(exe, args, onExit, env, extraOpts = null) { // env: the emulator's own environment (PS5: the KytyJets preset); else Orbitals Game's
   exe = exe && expand(String(exe).trim().replace(/^"(.*)"$/, '$1')); // same rules as the Settings check: %VAR%, {app}, pasted "quotes"
   if (!exe || !isFile(exe)) throw new Error(`Can't find ${exe || 'the program'}. Check its path in Settings.`);
   if (running) throw new Error(busyMessage());
   // detached: on Windows a normal child sits in Node's kill-on-close job object, so an Orbitals Game crash or update restart
   // would take the emulator (and its unsaved game) with it. Not unref'd: the 'exit' event must still reach us.
-  const opts = Object.assign({ cwd: path.dirname(exe), windowsHide: false, stdio: 'ignore', detached: true }, env ? { env } : process.platform === 'linux' ? { env: cleanEnv(process.env) } : {});
+  const opts = Object.assign({ cwd: (extraOpts && extraOpts.cwd) || path.dirname(exe), windowsHide: !!(extraOpts && extraOpts.windowsHide), stdio: 'ignore', detached: true }, env ? { env } : process.platform === 'linux' ? { env: cleanEnv(process.env) } : {});
   // a .bat / .cmd can't be spawned directly (Node refuses them with EINVAL since its 2024 security fix): run it through
   // cmd.exe with every argument quoted, so a ROM name with & or spaces stays one argument
   // [FORK] o Ryujinx é programa de console e cai ao abrir se não achar um: detached não dá nenhum, o cmd.exe dá
@@ -70,7 +70,7 @@ function launchEmulator(sysCfg, onExit) {
   return start(sysCfg.emulator, buildArgs(sysCfg.emulatorArgs, ''), onExit);
 }
 
-function launchApp(exe, onExit, args) { return start(exe, Array.isArray(args) ? args : [], onExit); }
+function launchApp(exe, onExit, args, extraOpts = null) { return start(exe, Array.isArray(args) ? args : [], onExit, null, extraOpts); }
 // (beta.12) a game through RocketLauncher: started like an app, and closed through its emulator (closeRunning)
 function launchRocket(exe, args, onExit) { const r = start(exe, args, onExit); if (running) running.closeKids = true; return r; }
 

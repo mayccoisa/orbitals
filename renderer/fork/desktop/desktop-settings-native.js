@@ -1,9 +1,5 @@
 'use strict';
-// [FORK] Seções nativas das Configurações do Desktop (rascunho-2, telas 3 a 5): Biblioteca, Conquistas,
-// Perfis e conta, Aparência e som, Controle e Saves e capturas. Regra: só campo que o app já grava,
-// pelas mesmas APIs do Console (console-settings.js, console-ach-notify.js) e do painel antigo
-// (settings.js: cfg.systems, cfg.steam, cfg.pc, cfg.ra via saveConfig; testApi; raEmulators).
-// Carregado sob demanda pelo desktop-settings.js, nunca pelo index.html.
+// [FORK] Seções nativas das Configurações do Desktop. Carregado sob demanda pelo desktop-settings.js.
 
 window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
   const esc = window.FORK_ESC || (s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
@@ -12,7 +8,6 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
   const bridge = () => window.BS_FORK_BRIDGE || null;
   const getCfg = () => (bridge() && bridge().getConfig && bridge().getConfig()) || {};
 
-  // [FORK] idioma (util/i18n.js); sem o núcleo (testes no node), devolve o pt com os {param} preenchidos
   const t = (k, p) => window.FORK_I18N ? window.FORK_I18N.t(k, p) : String(k && typeof k === 'object' ? (p && +p.n === 1 ? k.one : k.other) : k).replace(/\{(\w+)\}/g, (m, x) => p && p[x] != null ? p[x] : m);
 
   const PAD_BUTTONS = [['auto', t('Do meu controle')], ['xbox', 'Xbox (A B X Y)'], ['ps', 'PlayStation (✕ ○ □ △)'], ['nintendo', 'Nintendo Switch (B A Y X)']];
@@ -34,11 +29,12 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     const f = api();
     const safe = p => Promise.resolve(p).catch(() => null);
     if (!f) { snap = { loaded: true }; return; }
-    const [ach, guide, prof, recomp, caps, raEmu, info, emuVal, ally, scan, contas] = await Promise.all([
+    const [ach, guide, prof, recomp, quiex, caps, raEmu, info, emuVal, ally, scan, contas] = await Promise.all([
       f.achievementsList ? safe(f.achievementsList({ page: 0 })) : null,
       f.guideGetConfig ? safe(f.guideGetConfig()) : null,
       f.profilesList ? safe(f.profilesList()) : null,
       f.recompState ? safe(f.recompState()) : null,
+      f.quiexState ? safe(f.quiexState()) : null,
       f.capturesGetConfig ? safe(f.capturesGetConfig()) : null,
       bs() && bs().raEmulators ? safe(bs().raEmulators()) : null,
       bs() && bs().getConfig ? safe(bs().getConfig()) : null,
@@ -49,7 +45,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
       window.FORK_HUB && window.FORK_HUB.loadLibraryScan ? safe(window.FORK_HUB.loadLibraryScan()) : null
     ]);
     const consoles = new Map(((info && Array.isArray(info.consoles)) ? info.consoles : []).filter(c => c && c.id).map(c => [c.id, c]));
-    snap = { loaded: true, achSettings: (ach && ach.settings) || {}, guide: guide || {}, profiles: prof, recomp, caps: caps || {}, raEmu: Array.isArray(raEmu) ? raEmu : null, consoles, emuVal: emuVal || {}, ally, scan, contas };
+    snap = { loaded: true, achSettings: (ach && ach.settings) || {}, guide: guide || {}, profiles: prof, recomp, quiex, caps: caps || {}, raEmu: Array.isArray(raEmu) ? raEmu : null, consoles, emuVal: emuVal || {}, ally, scan, contas };
   }
 
   function saveCfg() {
@@ -85,8 +81,6 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     }).sort((a, b) => (b.games - a.games) || a.name.localeCompare(b.name, 'pt-BR'));
   }
 
-  // Jogos não instalados (IMPORTAR-LOJAS-PLAN D15): uma linha por biblioteca com loja de conta ligada, mesmo valor
-  // do controle de dentro da biblioteca (env.lojas é o ctx do manager). Sem loja com conta, uma linha explica.
   function niSection(env) {
     const LR = window.FORK_LOJAS_RULES;
     const sd = (env.steamDl && env.steamDl.config) || {};
@@ -97,7 +91,6 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
       : row(t('Nenhuma loja com conta ainda'), t('Aparece aqui quando você entra na conta de uma loja.'), '')));
   }
 
-  // Contas das lojas (D7): Entrar, a conta conectada, Atualizar e Desconectar; textos em util/lojas-contas.js
   function contasSection() {
     const C = window.FORK_LOJAS_CONTAS;
     if (!C || !snap.contas) return '';
@@ -108,7 +101,6 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     }).join('')));
   }
 
-  // Varredura (VARREDURA-BIBLIOTECA D1, D4): frequência da conta ativa, varrer agora e o histórico
   function scanSection() {
     const M = window.FORK_LIBRARY_SCAN;
     if (!M || !snap.scan) return '';
@@ -179,6 +171,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
         + (rc.dirs || []).map(d => row(esc(d), t('Pasta monitorada'), `<button type="button" class="fkds-btn danger" data-dn-rmrecomp="${esc(d)}">${t('Remover')}</button>`)).join('')
         + `<div class="fkds-dashed-row">${btn('recompAdd', '+ ' + t('Adicionar pasta'), ' fkds-dashed-btn')}</div>`))
       + (recGames.length ? sec(t('Recompilar depois de atualizar'), t('Escolha jogo por jogo. Roda em segundo plano, sem abrir o RecompLauncher.'), card(recGames.map(g => row(esc(g.title), esc(g.sub), g.need ? btn(`recompFile:${g.id}:${g.need}`, t('Escolher')) : sw('recomp.' + g.id, g.on, g.title))).join(''))) : '')
+      + window.FORK_RECOMP_SETROWS.quiexSec(snap.quiex, busy.quiexRefresh, { sec, card, row, btn, esc }, t)
       + sec(t('Na biblioteca'), '', card(
         row(t('Capas 3D'), t('Caixinhas em 3D ao navegar pela Biblioteca.'), sw('ui.lib3d', ui.lib3d !== false, t('Capas 3D')))
         + row(t('Aba Repacks'), t('Mostra a aba de repacks na Biblioteca.'), sw('ui.repackTab', ui.repackTab !== false, t('Aba Repacks')))));
@@ -394,6 +387,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     const cfg = getCfg();
     const step = async (k, fn) => { busy[k] = true; rerender(); try { return await fn(); } finally { busy[k] = false; } };
     if (act.startsWith('recompFile:')) return window.FORK_RECOMP_SETROWS.pickFile(f, snap, act, t);
+    if (act.startsWith('quiex')) return window.FORK_RECOMP_SETROWS.quiexAct(act, f, snap, fn => step('quiexRefresh', fn), t);
     if (act.startsWith('fan')) return window.FORK_FAN_GAMES.act(act, s => env.set('local', s));
     if (act.startsWith('lc:')) {
       const [, what, id] = act.split(':');
