@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const {
   createWindowsDisplayManager,
   parseWindowsOutput,
+  mergeWindowThumbnails,
   parseDisplayRates,
   normalizePowerPlan
 } = require('../../main/fork/windows-display');
@@ -120,4 +121,58 @@ test('windows-display: ações internas (brilho, HDR, energia, Lossless Scaling)
   assert.equal((await mgr.setPowerPlan('desempenho')).ok, true);
   assert.deepEqual(await mgr.toggleLosslessScaling(), { ok: true, launched: false, running: true });
   assert.ok(sent.some(([c]) => c === 'sendLosslessKey'));
+});
+
+test('windows-display: mescla miniaturas reais por HWND e renderiza carrossel tela cheia com controles', async () => {
+  const sampleThumb = 'data:image/jpeg;base64,' + 'A'.repeat(64);
+  const sampleIcon = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const merged = mergeWindowThumbnails(
+    [
+      { hwnd: '101', title: 'Jogo A', processName: 'jogo', minimized: false, icon: sampleIcon, thumbnail: '' },
+      { hwnd: '202', title: 'Chrome', processName: 'chrome', minimized: true, icon: sampleIcon, thumbnail: '' }
+    ],
+    [
+      { id: 'window:101:0', name: 'Jogo A', thumbnail: sampleThumb },
+      { id: 'window:999:0', name: 'Invalido', thumbnail: 'javascript:alert(1)' }
+    ]
+  );
+  assert.equal(merged[0].thumbnail, sampleThumb);
+  assert.equal(merged[1].thumbnail, '');
+
+  const mgr = createWindowsDisplayManager({
+    callFn: async cmd => (cmd === 'listWindows' ? { ok: true, windows: [{ hwnd: '101', pid: 1, processName: 'jogo', title: 'Jogo A', icon: sampleIcon }] } : { ok: true }),
+    captureWindows: async () => [{ id: 'window:101:0', name: 'Jogo A', thumbnail: sampleThumb }]
+  });
+  const live = await mgr.listOpenWindows();
+  assert.equal(live.windows[0].thumbnail, sampleThumb);
+
+  const actions = [];
+  const ctrl = winUi.create({
+    api: {
+      listWindows: async () => ({ ok: true, windows: merged }),
+      focusWindow: async h => { actions.push(['focus', h]); return { ok: true }; },
+      closeWindow: async h => { actions.push(['close', h]); return { ok: true }; }
+    },
+    changed: () => {},
+    showToast: m => actions.push(['toast', m]),
+    closeGuide: () => actions.push(['closed'])
+  });
+  await ctrl.load();
+  const html = ctrl.renderFull({ glyph: k => (k === 'ok' ? 'A' : 'B'), glyphX: k => k.toUpperCase() });
+  assert.ok(html.includes('ws-stage') && html.includes('ws-shot') && html.includes('ws-fallback') && html.includes('Alternar para janela'));
+  assert.equal(ctrl.index(), 0);
+  assert.equal(ctrl.move(1), true);
+  assert.equal(ctrl.index(), 1);
+  assert.equal(ctrl.move(1), false); // clamped at end
+  ctrl.onPress('x');
+  await new Promise(r => setTimeout(r, 20));
+  assert.deepEqual(actions[0], ['close', '202']);
+  ctrl.onPress('left');
+  assert.equal(ctrl.index(), 0);
+  ctrl.onPress('a');
+  await new Promise(r => setTimeout(r, 20));
+  assert.ok(actions.some(([k, v]) => k === 'focus' && v === '101'));
+  let left = false;
+  ctrl.onPress('b', { leaveSubView: () => { left = true; } });
+  assert.equal(left, true);
 });

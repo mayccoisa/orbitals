@@ -134,3 +134,32 @@ body.reduce-motion :is(.gtab,.g-item) { transition: none; }
 /* a leitura não vira "linha clara" ao ganhar foco: só o contorno muda, o texto segue legível */
 .g-item.g-note-card, .g-item.g-note-card.sel { background: var(--bg-row) !important; color: var(--ink) !important; border-color: var(--line) !important; box-shadow: none; }
 .g-item.g-note-card.sel { outline-color: rgba(243, 239, 232, 0.6); }
+
+/* [FORK] Modo tela cheia do alternador de janelas abertas (vence compact.css) */
+body.in-wins .dim {
+  background: rgba(6, 7, 11, 0.94);
+  backdrop-filter: blur(18px);
+}
+body.in-wins .guide-shell {
+  inset: 0;
+  width: 100vw;
+  max-width: none;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+body.in-wins .guide-tabs-bar,
+body.in-wins .blade-header,
+body.in-wins .foot,
+body.in-wins .guide-legend {
+  display: none;
+}
+body.in-wins .panel,
+body.in-wins .blade-body {
+  padding: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}

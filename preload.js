@@ -414,6 +414,10 @@ contextBridge.exposeInMainWorld('boxshelf', {
     recompState: () => call('fork:recomp:state'),
     recompAddDir: () => call('fork:recomp:addDir'),
     recompRemoveDir: dir => call('fork:recomp:removeDir', { dir: String(dir || '') }),
+    quiexState: () => call('fork:quiex:state'), // [FORK] Quiex Launcher
+    quiexPickDir: () => call('fork:quiex:pickDir'),
+    quiexRemoveDir: () => call('fork:quiex:removeDir'),
+    quiexRefresh: () => call('fork:quiex:refresh'),
     recompApplyManual: id => call('fork:recomp:applyManual', { id: String(id || '') }),
     recompUndoManual: index => call('fork:recomp:undoManual', { index: Number(index) }),
     recompCheck: id => call('fork:recomp:check', { id: String(id || '') }),

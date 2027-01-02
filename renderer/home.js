@@ -353,6 +353,7 @@
     cancelHold();
     stopRepeat();
     if (subView === 'ach') achReset();
+    document.body.classList.remove('in-wins');
     subView = null;
     const tabs = visibleTabs();
     if (typeof dirOrId === 'string') {
@@ -429,6 +430,7 @@
       leaveAch();
       return;
     }
+    document.body.classList.remove('in-wins');
     subView = null;
     sel = parentSelMemory[activeTab] || 0;
     render();
@@ -1363,10 +1365,10 @@
       $('bladeSub').textContent = h.sub;
       corner.rows({ addRow, addSep, leaveSubView });
     } else if (subView === 'windows' && guideWindows) {
-      const t = guideWindows.title();
-      $('bladeTitle').textContent = t.title;
-      $('bladeSub').textContent = t.sub;
-      guideWindows.rows({ addRow, addSep, addLabel, htmlParts, leaveSubView });
+      document.body.classList.add('in-wins');
+      body.innerHTML = guideWindows.renderFull({ glyph, glyphX });
+      guideWindows.bind(body, { leaveSubView });
+      return;
     } else if (subView === 'displayPower' && guideDisplayPower) {
       const t = guideDisplayPower.title();
       $('bladeTitle').textContent = t.title;
@@ -2426,6 +2428,7 @@
       }
     }
 
+    document.body.classList.remove('in-wins');
     if (sel >= rows.length) sel = Math.max(0, rows.length - 1);
     body.innerHTML = htmlParts.join('');
     if (subView === 'controller') pads.mount(document, sys.pads);
@@ -2608,7 +2611,7 @@
     pads?.stop();
     open = false;
     subView = null;
-    document.body.classList.remove('open', 'in-ach');
+    document.body.classList.remove('open', 'in-ach', 'in-wins');
     api.act(action || 'resume');
     clearTimeout(sndT);
     sndT = setTimeout(() => {
@@ -3000,6 +3003,16 @@
       achPress(norm, down);
       return;
     }
+    if (subView === 'windows' && guideWindows) {
+      if (!down) {
+        if (norm === 'left' || norm === 'right') stopRepeat(norm);
+        return;
+      }
+      if (norm === 'left') return startRepeat('left', () => { if (guideWindows.move(-1)) cue('tick', { dir: -1 }); });
+      if (norm === 'right') return startRepeat('right', () => { if (guideWindows.move(1)) cue('tick', { dir: 1 }); });
+      guideWindows.onPress(norm, { leaveSubView });
+      return;
+    }
 
     if (!down) {
       if (norm === 'a') activateCurrent(false);
@@ -3062,6 +3075,11 @@
     c: 'rb',
     C: 'rb',
     Tab: 'rb',
+    x: 'x',
+    X: 'x',
+    Delete: 'x',
+    r: 'y',
+    R: 'y',
     y: 'y',
     Y: 'y'
   };

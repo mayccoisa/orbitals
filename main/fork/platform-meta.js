@@ -120,6 +120,16 @@ const DEFAULTS = {
     textLight: true,
     brandStyle: 'local'
   },
+  quiex: {
+    name: 'Quiex Launcher',
+    short: 'QUIEX',
+    tagline: 'Meus jogos em desenvolvimento · Quiex',
+    description: 'Jogos autorais em desenvolvimento integrados diretamente do Quiex Launcher, com capas, artes e abertura direta pelo Orbitals.',
+    accent: '#10b981',
+    cardBg: 'linear-gradient(160deg, #065f46 0%, #0c2c24 58%, #0b0d14 100%)',
+    textLight: true,
+    brandStyle: 'local'
+  },
   web: {
     name: 'Web',
     short: 'WEB',

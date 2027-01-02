@@ -58,7 +58,41 @@
     return r && r.ok ? t('Arquivo guardado.') : '';
   }
 
-  const api = { view, games, updateAll, setGame, pickFile };
+  function quiexSec(qx, busy, ui, t) {
+    const s = qx || {};
+    const sub = s.enabled === false
+      ? t('Desativado')
+      : s.found
+        ? (s.root ? t({ one: '{n} jogo em {pasta}', other: '{n} jogos em {pasta}' }, { n: Number(s.games) || 0, pasta: ui.esc(s.root) }) : t({ one: '{n} jogo', other: '{n} jogos' }, { n: Number(s.games) || 0 }))
+        : t('Não encontrado neste PC');
+    const acts = ui.btn('quiexPick', s.found && s.enabled !== false ? t('Alterar pasta') : t('Adicionar pasta'))
+      + (s.enabled !== false && s.found ? ui.btn('quiexRefresh', busy ? t('Atualizando…') : t('Atualizar')) + ui.btn('quiexRemove', t('Remover'), ' danger') : '');
+    return ui.sec('Quiex Launcher', t('Jogos em desenvolvimento do seu Quiex Launcher, com capas e abertura direta.'), ui.card(ui.row('Quiex Launcher', sub, acts)));
+  }
+
+  async function quiexAct(act, f, snap, step, t) {
+    if (act === 'quiexPick') {
+      if (!f.quiexPickDir) return '';
+      const r = await f.quiexPickDir();
+      if (r && !r.canceled) snap.quiex = r;
+      return r && r.canceled ? '' : t('Pasta do Quiex Launcher salva.');
+    }
+    if (act === 'quiexRefresh') {
+      if (!f.quiexRefresh) return '';
+      const r = await step(() => f.quiexRefresh());
+      if (r) snap.quiex = r;
+      return t('Quiex Launcher atualizado.');
+    }
+    if (act === 'quiexRemove') {
+      if (!f.quiexRemoveDir) return '';
+      const r = await f.quiexRemoveDir();
+      if (r) snap.quiex = r;
+      return t('Quiex Launcher removido da biblioteca.');
+    }
+    return '';
+  }
+
+  const api = { view, games, updateAll, setGame, pickFile, quiexSec, quiexAct };
   root.FORK_RECOMP_SETROWS = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

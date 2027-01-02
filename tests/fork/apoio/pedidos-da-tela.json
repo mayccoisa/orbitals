@@ -394,6 +394,10 @@
   "fork:mods:cloudCancel": {"pede":[{"gameId":"gameId"}],"chama":[["modsCloud.cancel",{"gameId":"gameId"}]],"volta":{"ok":true,"de":"modsCloud.cancel"}},
   "fork:mods:importScan": {"pede":[{"gameId":"gameId"}],"chama":[["modsImport.scan",{"gameId":"gameId"}]],"volta":{"ok":true,"de":"modsImport.scan"}},
   "fork:mods:importPickRoot": {"pede":[{"gameId":"gameId"}],"chama":[["modsImport.pickRoot",{"gameId":"gameId"}]],"volta":{"ok":true,"de":"modsImport.pickRoot"}},
-  "fork:mods:importRun": {"pede":[{"gameId":"gameId","perfis":["a","b"]}],"chama":[["modsImport.run",{"gameId":"gameId","perfis":["a","b"]}]],"volta":{"ok":true,"de":"modsImport.run"}}
+  "fork:mods:importRun": {"pede":[{"gameId":"gameId","perfis":["a","b"]}],"chama":[["modsImport.run",{"gameId":"gameId","perfis":["a","b"]}]],"volta":{"ok":true,"de":"modsImport.run"}},
+  "fork:quiex:state": {"pede":[],"chama":[["quiex.refresh"],["quiex.getState"]],"volta":{"ok":true,"de":"quiex.getState"}},
+  "fork:quiex:pickDir": {"pede":[],"chama":[["deps.openDialog","[janela]",{"title":"Escolha a pasta do Quiex Launcher","properties":["openDirectory"]}],["quiex.setDir","C:\\escolhida\\arquivo.exe"]],"volta":{"ok":true,"de":"quiex.setDir"}},
+  "fork:quiex:removeDir": {"pede":[],"chama":[["quiex.removeDir"]],"volta":{"ok":true,"de":"quiex.removeDir"}},
+  "fork:quiex:refresh": {"pede":[],"chama":[["quiex.refresh"],["quiex.getState"]],"volta":{"ok":true,"de":"quiex.getState"}}
  }
 }
